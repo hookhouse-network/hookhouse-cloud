@@ -149,6 +149,27 @@ def resolve(prefix: str, now: float | None = None) -> int:
     return n
 
 
+RESOLVE_FILE = ROOT / "config" / "heal_resolve.yaml"
+
+
+def resolve_listed(path=None, log=print) -> int:
+    """29 Nov: items Claude fixed whose own step can't re-test them (e.g. a check that is now skipped) are listed in
+    config/heal_resolve.yaml (code repo, reviewed in git); every cloud run closes them (idempotent)."""
+    import yaml
+    try:
+        listed = (yaml.safe_load((path or RESOLVE_FILE).read_text(encoding="utf-8")) or {}).get("resolve") or []
+    except (OSError, ValueError, yaml.YAMLError):
+        return 0
+    n = 0
+    for row in listed:
+        prefix = str((row or {}).get("signature") or "") if isinstance(row, dict) else str(row or "")
+        if prefix:
+            n += resolve(prefix)
+    if n:
+        log(f"heal: {n} item(s) closed from config/heal_resolve.yaml")
+    return n
+
+
 def sweep(now: float | None = None) -> int:
     """Close items that stopped happening (not seen for STALE_DAYS) and re-file old gate holds as content items."""
     now, q, n = now or time.time(), _load(), 0

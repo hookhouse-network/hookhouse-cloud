@@ -678,6 +678,11 @@ def tick(log=_log, light: bool = False) -> None:
         state.merge_secrets(store, log=log)
     except Exception as e:  # noqa: BLE001
         log(f"secrets inbox: {type(e).__name__}: {e}")
+    try:                                                   # 29 Nov: heal items Claude closed in config (fixed, but
+        from .. import heal                                # their own step can no longer re-test them)
+        heal.resolve_listed(log=log)
+    except Exception as e:  # noqa: BLE001
+        log(f"heal resolve list: {type(e).__name__}: {e}")
     kv = _kv()
     from .. import books
     if light:

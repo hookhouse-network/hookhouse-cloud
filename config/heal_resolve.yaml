@@ -1,0 +1,5 @@
+# Heal-queue items closed by every cloud run (engine/heal.py resolve_listed). Only for items that are FIXED but whose
+# own step can no longer re-test them; each line says why. Normal items close themselves when their step works again.
+resolve:
+  - signature: "preflight:Instagram stream_clips"
+    why: "29 Nov: Stream Clips' campaign brief never allows Instagram; the preflight no longer tests that login (72e56a7, a559442)"
