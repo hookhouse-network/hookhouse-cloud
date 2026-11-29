@@ -31,7 +31,7 @@ facebook:
   content: [story, brainrot, clips]
   money: "Content Monetization (invite-only; request it monthly on each Page); Reels 3-90 s via the API"
 dailymotion:
-  post: auto
+  post: later          # 29 Nov (owner: act on the analytics of all platforms): 41 uploads in 7 days earned 2 views in total (Brain Snack: 17 uploads, 0 views); parked, the posted ones stay and are measured (stats_fetch); back to auto when they show views
   content: [story, brainrot, kids, clips]
   money: "Partner revenue share (reported to start around 1,000 views; $100 payout by bank, PayPal or Payoneer)"
   notes: "our own videos; clips only from public-domain / CC sources (never campaign or permission-only footage)"

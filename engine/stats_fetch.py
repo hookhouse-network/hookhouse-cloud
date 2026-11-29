@@ -21,6 +21,24 @@ from engine.core.http import HTTP
 BUCKETS = (2, 24, 48, 168)
 
 
+# 29 Nov (owner: "update the system according to analytics of all the platforms"): ~6 videos a day went to Dailymotion
+# with no numbers collected, so no review or allocator could see it. Its public API gives views without a login.
+MEASURED = ("youtube", "instagram", "dailymotion")
+
+
+def _dailymotion(v: dict, session) -> dict | None:
+    """Public counters of a Dailymotion video (no login needed). None while it is still processing / not public."""
+    r = session.get(f"https://api.dailymotion.com/video/{v['id']}", params={"fields": "views_total,likes_total,status"},
+                    timeout=30)
+    if getattr(r, "status_code", 200) == 404:
+        return None
+    r.raise_for_status()
+    j = r.json() or {}
+    if j.get("status") not in (None, "published", "ready"):
+        return None
+    return {"views": int(j.get("views_total") or 0), "likes": int(j.get("likes_total") or 0)}
+
+
 def posted_videos() -> list[dict]:
     """Every successful real upload: {platform, channel, id, item, title, posted_at}."""
     out = []
@@ -39,8 +57,8 @@ def posted_videos() -> list[dict]:
             continue
         if not a.get("done") or det.get("dry_run"):
             continue
-        vid = res.get("video_id") if a.get("platform") == "youtube" else res.get("media_id")
-        if not vid or a.get("platform") not in ("youtube", "instagram") or not str(a.get("what", "")).startswith(
+        vid = res.get("video_id") if a.get("platform") in ("youtube", "dailymotion") else res.get("media_id")
+        if not vid or a.get("platform") not in MEASURED or not str(a.get("what", "")).startswith(
                 ("upload", "publish")):
             continue
         if "story" in str(a.get("what", "")).lower():    # 19 Nov: Story teasers vanish after 24 h (insights then say
@@ -53,7 +71,7 @@ def posted_videos() -> list[dict]:
                 pass
         out.append({"platform": a["platform"], "channel": a["channel"], "id": vid, "item": a.get("item_id") or vid,
                     "title": det.get("title", ""), "posted_at": posted,
-                    "format": det.get("format") or ("short" if a["platform"] == "instagram" else None)})
+                    "format": det.get("format") or ("short" if a["platform"] in ("instagram", "dailymotion") else None)})
     return out
 
 
@@ -162,7 +180,7 @@ def fetch(session=HTTP, log=print, conn=None) -> int:
                         (v["item"], v["platform"], b)).fetchone():
             continue
         try:
-            m = (_youtube if v["platform"] == "youtube" else _instagram)(v, session)
+            m = {"youtube": _youtube, "instagram": _instagram, "dailymotion": _dailymotion}[v["platform"]](v, session)
         except Exception as e:  # noqa: BLE001 - one failed video must not stop the rest
             log(f"  {v['platform']} {v['id']}: {e}")
             continue

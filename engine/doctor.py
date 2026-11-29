@@ -64,8 +64,17 @@ def youtube(session=HTTP) -> list[dict]:
                                  " · not verified for videos over 15 min"),
                               "" if st.get("longUploadsStatus") == "allowed" else "verify the channel: youtube.com/verify"))
             else:
-                out.append(_r(f"YouTube {cid}", "bad", f"login works but no channel (HTTP {r.status_code})",
-                              "reconnect and pick the channel's Brand Account in Google's window"))
+                # 29 Nov heal: a 403 was reported as 'no channel' although the channel was live; YouTube's own reason
+                # (quotaExceeded = the daily API quota, resets; forbidden/channelSuspended = a real account problem)
+                # now goes into the finding, and a used-up quota is a warning, not a broken login
+                reasons = [e.get("reason") for e in ((r.json() or {}).get("error") or {}).get("errors") or []]
+                if any(x in ("quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded") for x in reasons):
+                    out.append(_r(f"YouTube {cid}", "warn", f"daily YouTube API quota used up ({', '.join(reasons)})",
+                                  "nothing to do: it resets at midnight Pacific time"))
+                else:
+                    why = f", {', '.join(r for r in reasons if r)}" if any(reasons) else ""
+                    out.append(_r(f"YouTube {cid}", "bad", f"login works but no channel (HTTP {r.status_code}{why})",
+                                  "reconnect and pick the channel's Brand Account in Google's window"))
         except Exception as e:  # noqa: BLE001
             out.append(_r(f"YouTube {cid}", "bad", f"login failed: {str(e)[:80]}",
                           f"python cli.py connect youtube --channel {cid}"))
