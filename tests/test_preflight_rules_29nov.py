@@ -17,3 +17,20 @@ def test_one_success_or_another_reason_keeps_the_test():
     assert not preflight.rule_blocked("stream_clips", "instagram", rows=[BLOCK, quality])
     assert not preflight.rule_blocked("stream_clips", "instagram", rows=[BLOCK])        # too little history
     assert not preflight.rule_blocked("brain_snack", "instagram", rows=[BLOCK, BLOCK])  # another channel
+
+
+def test_a_rule_blocked_pair_closes_its_old_alarm(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from engine import autopilot, heal, platforms
+    now = datetime(2026, 11, 29, 6, 0, tzinfo=timezone(timedelta(hours=5, minutes=30)))
+    it = {"id": "1129_0700_stream_clips_short", "channel": "stream_clips", "status": "approved",
+          "publish_at": "2026-11-29T07:00:00+05:30"}
+    monkeypatch.setattr(autopilot, "items", lambda back, ahead: [("s", it)])
+    monkeypatch.setattr(autopilot, "_now", lambda: now)
+    monkeypatch.setattr(platforms, "by_mode", lambda ch, mode: ["youtube", "instagram"])
+    monkeypatch.setattr(preflight, "rule_blocked", lambda ch, p, rows=None, last=6: p == "instagram")
+    closed = []
+    monkeypatch.setattr(heal, "resolve", lambda prefix: closed.append(prefix))
+    targets = preflight.due_targets(now)
+    assert "instagram" not in targets and targets["youtube"] == {"stream_clips"}
+    assert closed == ["preflight:Instagram stream_clips:"]

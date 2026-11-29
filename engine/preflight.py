@@ -99,7 +99,13 @@ def due_targets(now=None) -> dict[str, set[str]]:
             plats = ["youtube"]
         for p in plats:
             if p != "youtube" and rule_blocked(it["channel"], p):
-                continue                              # the rules never let this channel post there: no test
+                try:                                  # the rules never let this channel post there: no test, and an
+                    from . import heal                # old login alarm for it closes (it protected no post)
+                    heal.resolve(f"preflight:{p.capitalize()} {it['channel']}:")
+                except Exception as e:  # noqa: BLE001
+                    from .core.quiet import noted
+                    noted("preflight.resolve", e)
+                continue
             out.setdefault(p, set()).add(it["channel"])
     return out
 
