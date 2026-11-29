@@ -55,3 +55,21 @@ def test_every_set_has_moving_life():
         assert kids.scene_plate("room", np.random.default_rng(1))[1]["bunting"] < 0       # on the free wall
     finally:
         kids.use_layout("long")
+
+
+def test_the_counting_close_up_never_cuts_through_a_head():
+    """29 Nov: in the first published toddler episode the close-up on the counting spots showed the taller toddlers'
+    hair at the bottom edge. The frame now either stays above every head or shows the characters whole."""
+    for lay in ("long", "short"):
+        kids.use_layout(lay, swap={"Mo": "Benji", "Dee": "Amara"} if lay == "long" else None,
+                        duo=("Bloop", "Lulu") if lay == "short" else None)
+        try:
+            g = vars(kids)
+            slots = [(g["CW"] // 2 + (k - 2) * 200, 420 + 160 * (k // 3)) for k in range(6)]
+            lines = [{"kind": "together", "section": "count", "who": "Bloop", "start": 0.0, "hold": 5.0}]
+            (_t0, _t1, (cx, cy, z)), = kids.plan_shots(lines, 5.0, slots)
+            bottom = cy + g["CH"] / (2 * z)
+            heads = min(g["FEET_Y"] - int(0.8 * spec[2]) for spec in g["CAST"].values())
+            assert bottom <= heads or bottom >= g["FEET_Y"], (lay, bottom, heads)
+        finally:
+            kids.use_layout("long")

@@ -1071,6 +1071,12 @@ def plan_shots(lines: list[dict], total: float, slots) -> list[tuple[float, floa
     top, bottom = DIGIT_Y - 140, max(y for _, y in slots) + SLOT_R + 60
     width = max(x for x, _ in slots) - min(x for x, _ in slots) + 2 * SLOT_R + 140
     z = min(1.7 if CW > CH else 1.25, CW / width, CH / (bottom - top))
+    # 29 Nov: the taller toddler cast's heads reached into this close-up and showed as hair at the bottom edge. If
+    # the frame would cut through heads, it is widened down to the feet: everyone whole, never half a head.
+    heads_top = min(FEET_Y - int(0.8 * spec[2]) - 40 for spec in CAST.values())
+    if (top + bottom) / 2 + CH / (2 * z) > heads_top:
+        bottom = FEET_Y + 40
+        z = max(1.0, min(z, CH / (bottom - top)))
     wide, stage = (CW / 2, CH / 2, 1.0), (CW / 2, STAGE[0], STAGE[1])
     close = (CW / 2, (top + bottom) / 2, z)
     slots_on = next((ln["start"] for ln in lines if ln["section"] == "problem"), 0.0)
