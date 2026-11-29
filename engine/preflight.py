@@ -48,6 +48,34 @@ def _channel_of(area: str) -> str:
     return parts[1].strip() if len(parts) == 2 else ""
 
 
+RULE_BLOCK = "not allowed on"
+
+
+def rule_blocked(channel: str, platform: str, rows: list[dict] | None = None, last: int = 6) -> bool:
+    """29 Nov heal: Stream Clips' campaign brief never allows Instagram, yet the preflight tested its Instagram login
+    and raised a HIGH heal item when that login broke. True when this channel's recent tries on this platform were
+    ALL refused by the platform/campaign rules and none was posted: a login test there protects no post."""
+    if rows is None:
+        from . import publish
+        rows = []
+        try:
+            with open(publish.LOG, encoding="utf-8") as f:
+                for line in f:
+                    if f'"{channel}"' in line and f'"{platform}"' in line:
+                        try:
+                            rows.append(json.loads(line))
+                        except ValueError:
+                            continue
+        except OSError:
+            return False
+    mine = [r for r in rows if r.get("channel") == channel and r.get("platform") == platform
+            and (r.get("done") or "BLOCKED" in str(r.get("what") or ""))][-last:]
+    if len(mine) < 2:
+        return False
+    return not any(r.get("done") for r in mine) and all(RULE_BLOCK in json.dumps(r.get("details") or r.get("result") or {})
+                                                        for r in mine)
+
+
 def due_targets(now=None) -> dict[str, set[str]]:
     """platform -> channels with an approved video due within LEAD_H hours (connected platforms only)."""
     from . import autopilot, platforms
@@ -70,6 +98,8 @@ def due_targets(now=None) -> dict[str, set[str]]:
         except Exception:  # noqa: BLE001
             plats = ["youtube"]
         for p in plats:
+            if p != "youtube" and rule_blocked(it["channel"], p):
+                continue                              # the rules never let this channel post there: no test
             out.setdefault(p, set()).add(it["channel"])
     return out
 
