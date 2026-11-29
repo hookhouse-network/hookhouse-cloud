@@ -1557,10 +1557,10 @@ def find_beat_visual(beat: dict, seconds: float, palette: list[str], work: Path,
             first_ok = i == 0 and bank and any(storyboard.same_shot(beat.get("see"), b.get("see")) for b in bank)
             got = storyboard.reuse(beat, bank, era_text, log, i) if bank and (i > 0 or first_ok) else None
             drawn = sum(1 for u in used if str(u).startswith(AI_MARK))
-            lib_first = (not got and AI_BUDGET > 0 and drawn >= AI_BUDGET and i > 0 and era != "ancient"
-                         and size[1] > size[0])
-            if lib_first:                          # 29 Nov (plan 5.10 layer 1): past the per-Short AI budget the
-                log(f"  beat {i + 1}: AI picture budget used ({drawn}/{AI_BUDGET}); real libraries first")  # libraries
+            budget = AI_BUDGET if size[1] > size[0] else AI_BUDGET_LONG
+            lib_first = not got and budget > 0 and drawn >= budget and i > 0 and era != "ancient"
+            if lib_first:                          # 29 Nov (plan 5.10 layer 1): past the video's AI budget the
+                log(f"  beat {i + 1}: AI picture budget used ({drawn}/{budget}); real libraries first")  # libraries
             else:                                  # are searched first; the draw below is the last resort
                 got = got or storyboard.scene(beat, era_text, size, log, i, tries=3 if size[1] > size[0] else 2)
                 if got:
@@ -1697,6 +1697,9 @@ SPARE_MIN = 5                                      # eyes score (0-10) an AI pic
 # ends as a word card more often than before. Real media is the better picture for space, ocean, wildlife, sport and
 # money anyway; mythology (era 'ancient') keeps drawing (stock photos are modern).
 AI_BUDGET = 6
+# 29 Nov 17:05: a 119-beat Cricket long video drew one PC picture per beat (~2 min each, 73 of the day's 120 by beat
+# 24), so one video of a ~23-views-a-week channel used the whole day's supply. Long videos get a budget too.
+AI_BUDGET_LONG = 24
 AI_MARK = "aiscene:"
 
 

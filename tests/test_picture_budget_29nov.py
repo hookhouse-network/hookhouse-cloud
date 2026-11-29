@@ -47,8 +47,11 @@ def test_past_the_budget_a_fitting_library_photo_saves_a_picture(monkeypatch):
     assert got["source"] == "pixabay" and "scene" not in calls
 
 
-def test_mythology_and_long_videos_keep_drawing_first(monkeypatch):
+def test_mythology_keeps_drawing_and_long_videos_get_a_bigger_budget(monkeypatch):
     calls, used = _setup(monkeypatch, drawn=story.AI_BUDGET)
     assert _visual(used, era="ancient")["source"] == "ai_scene_flux" and calls[0] == "scene"
-    calls2, used2 = _setup(monkeypatch, drawn=story.AI_BUDGET)
+    calls2, used2 = _setup(monkeypatch, drawn=story.AI_BUDGET)              # a long video: still under its budget
     assert _visual(used2, size=(1920, 1080))["source"] == "ai_scene_flux" and calls2[0] == "scene"
+    calls3, used3 = _setup(monkeypatch, drawn=story.AI_BUDGET_LONG)         # 29 Nov: past it, libraries first
+    _visual(used3, size=(1920, 1080))
+    assert calls3.index("library") < calls3.index("scene")
