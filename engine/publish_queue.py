@@ -108,6 +108,23 @@ def enqueue_undo(item_id: str, channel: str, video_id: str, led=None) -> bool:
                        max_attempts=UNDO_MAX_ATTEMPTS)
 
 
+def _frozen_item(item_id) -> bool:
+    """Is this plan item a campaign post already submitted (frozen: never edited, re-uploaded or deleted)?"""
+    if not item_id:
+        return False
+    try:
+        from . import autopilot
+        from .campaign_submit import is_frozen
+        for _s, it in autopilot.items(14, 14):
+            if it.get("id") == item_id:
+                return is_frozen(it)
+    except Exception as e:  # noqa: BLE001 - unknown = not frozen would be unsafe: keep the post
+        from .core.quiet import noted
+        noted("publish_queue.frozen_check", e)
+        return True
+    return False
+
+
 def drain_undo(log=print, worker: str = "cloud", led=None, deleter=None, notify=None) -> dict:
     """Run due undo jobs: delete the remote copy; a failure retries with backoff; the last failure goes to the heal
     queue and the owner is told once."""
@@ -117,6 +134,11 @@ def drain_undo(log=print, worker: str = "cloud", led=None, deleter=None, notify=
     counts = {"undone": 0, "retry": 0, "dead": 0}
     for j in led.claim(worker, kinds=[UNDO_KIND], lease_s=600.0, limit=10):
         p = j["payload"]
+        if _frozen_item(p.get("item")):            # 29 Nov (P4/S4): submitted to its campaign after the undo was
+            led.complete(j["id"], worker, {"skipped": "frozen campaign post: never deleted"})   # queued: Content
+            counts["frozen"] = counts.get("frozen", 0) + 1                                     # Rewards rejects
+            log(f"undo: kept {p.get('video_id')} of {p.get('item')}: submitted to its campaign (frozen)")   # deletes
+            continue
         try:
             ok = bool(deleter(p["channel"], p["video_id"]))
             err = "" if ok else "the platform did not confirm the delete"

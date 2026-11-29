@@ -39,6 +39,16 @@ def classify(rows: list[dict]) -> list[dict]:
     return out
 
 
+PLATFORM_OF = {"facebook.com": "facebook", "instagram.com": "instagram", "meta.com": "facebook", "github.com": "github",
+               "cloudflare.com": "cloudflare", "pinterest.com": "pinterest", "youtube.com": "youtube",
+               "google.com": "google", "tiktok.com": "tiktok", "dailymotion.com": "dailymotion", "payhip.com": "payhip"}
+
+
+def platform_of(r: dict) -> str:
+    sender = (r.get("from") or "").lower()
+    return next((p for d, p in PLATFORM_OF.items() if sender.endswith(d)), "email")
+
+
 def _key(r: dict) -> str:
     return hashlib.sha1(f"{r.get('from')}|{r.get('subject')}|{r.get('date')}".encode("utf-8")).hexdigest()[:16]
 
@@ -77,7 +87,40 @@ def read_inbox(days: int = 2, port: int = 9333) -> list[dict]:
             page.close()
 
 
-def run(log=print, send=None, rows: list[dict] | None = None) -> int:
+def file_reports(reps: list[dict]) -> None:
+    """Into this machine's heal queue (the cloud's, when it runs there; tests)."""
+    from . import heal
+    for r in reps:
+        heal.report(r["area"], r["error"], platform=r.get("platform", ""))
+
+
+PC_PREFIX = "pc-heal-"
+
+
+def upload_reports(store, reps: list[dict]) -> None:
+    """On the PC: its heal copy is overwritten by every pull, so the reports go to the cloud store; the cloud files
+    them into the real heal queue (merge_reports) and deletes the upload."""
+    from .cloud import media
+    store.put(media.TAG, f"{PC_PREFIX}{int(time.time())}.json", json.dumps(reps).encode("utf-8"), "application/json")
+
+
+def merge_reports(store, log=print) -> int:
+    """Cloud: file the PC's uploaded mail warnings into the heal queue, then delete the uploads."""
+    from .cloud import media
+    n = 0
+    for name in [k for k in store.assets(media.TAG) if k.startswith(PC_PREFIX)]:
+        try:
+            file_reports(json.loads((store.get(media.TAG, name) or b"[]").decode("utf-8")))
+            n += 1
+        except (ValueError, KeyError, TypeError) as e:
+            log(f"mail reports {name}: {type(e).__name__}")
+        store.delete(media.TAG, name)
+    if n:
+        log(f"mail watch: {n} PC report file(s) filed into the heal queue")
+    return n
+
+
+def run(log=print, send=None, rows: list[dict] | None = None, reporter=None) -> int:
     """Once a day on the PC. Returns how many new warnings were reported."""
     today = time.strftime("%Y-%m-%d")
     if rows is None and STATE.exists() and STATE.read_text(encoding="utf-8").strip() == today:
@@ -93,6 +136,13 @@ def run(log=print, send=None, rows: list[dict] | None = None) -> int:
             from .telegram_bot import notify as send
         send(message(warns))
         log(f"mail watch: {len(warns)} new warning email(s) reported")
+        reps = [{"area": f"mail:{platform_of(r)}", "platform": platform_of(r),   # P9 (S5): every warning mail is a
+                 "error": f"{r.get('name') or r.get('from')}: {r.get('subject', '')}"} for r in warns]  # heal item too
+        try:
+            (reporter or file_reports)(reps)
+        except Exception as e:  # noqa: BLE001 - the Telegram message already went out
+            from .core.quiet import noted
+            noted("mail_watch.heal", e)
     seen |= {_key(r) for r in classify(rows)}
     from .core.atomic import write_json
     write_json(SEEN, sorted(seen)[-2000:])

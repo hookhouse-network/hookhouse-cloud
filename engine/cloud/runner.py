@@ -702,6 +702,7 @@ def tick(log=_log, light: bool = False) -> None:
              # owner 15 Nov: approvals failed with "video file missing": each run starts empty, so the videos must be
              # merged and downloaded BEFORE the owner's taps are handled (approve checks the file)
              ("merge", lambda: merge_helper(store, log)),
+             ("mail_reports", lambda: __import__("engine.mail_watch", fromlist=["x"]).merge_reports(store, log)),
              ("media", lambda: ensure_media(store, log)),
              ("inbox", lambda: process_inbox(kv, log)),
              ("buttons", lambda: _dash_buttons(kv, log)),         # dashboard taps (Worker /cmd)
@@ -878,8 +879,8 @@ def _daily_mail_watch(log=_log) -> int:
     except OSError:
         return 0
     from .. import mail_watch
-    try:
-        return mail_watch.run(log=log)
+    try:                                                   # the PC's heal copy is overwritten on every pull: the
+        return mail_watch.run(log=log, reporter=lambda reps: mail_watch.upload_reports(Store(), reps))   # cloud files them
     except Exception as e:  # noqa: BLE001 - the mail check never stops video making
         log(f"mail watch: {type(e).__name__}: {str(e)[:120]}")
         return 0

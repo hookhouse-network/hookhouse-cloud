@@ -38,3 +38,43 @@ def test_each_mail_is_reported_once(monkeypatch, tmp_path):
     assert mw.run(log=lambda *a: None, send=sent.append, rows=ROWS) == 4
     assert "4 new warning email(s)" in sent[0]
     assert mw.run(log=lambda *a: None, send=sent.append, rows=ROWS) == 0 and len(sent) == 1
+
+
+def test_warning_mails_become_heal_items(monkeypatch, tmp_path):
+    from engine import heal
+    monkeypatch.setattr(mw, "SEEN", tmp_path / "seen.json")
+    monkeypatch.setattr(mw, "STATE", tmp_path / "state.txt")
+    filed = []
+    monkeypatch.setattr(heal, "report", lambda area, err, channel="", platform="": filed.append((area, platform)))
+    mw.run(log=lambda *a: None, send=lambda t: None, rows=ROWS)
+    assert ("mail:facebook", "facebook") in filed and ("mail:pinterest", "pinterest") in filed
+    assert ("mail:github", "github") in filed and len(filed) == 4
+
+
+class FakeStore:
+    def __init__(self):
+        self.files = {}
+
+    def put(self, tag, name, data, content_type=""):
+        self.files[(tag, name)] = data
+
+    def assets(self, tag):
+        return {n: {} for (t, n) in self.files if t == tag}
+
+    def get(self, tag, name):
+        return self.files.get((tag, name))
+
+    def delete(self, tag, name):
+        return self.files.pop((tag, name), None) is not None
+
+
+def test_pc_reports_reach_the_cloud_heal_queue(monkeypatch):
+    from engine import heal
+    store = FakeStore()
+    reps = [{"area": "mail:pinterest", "platform": "pinterest", "error": "Pinterest: Your account status has changed"}]
+    mw.upload_reports(store, reps)                          # the PC uploads ...
+    filed = []
+    monkeypatch.setattr(heal, "report", lambda area, err, channel="", platform="": filed.append((area, err)))
+    assert mw.merge_reports(store, log=lambda *a: None) == 1   # ... the cloud files them
+    assert filed == [("mail:pinterest", "Pinterest: Your account status has changed")]
+    assert not store.files                                  # and the upload is gone

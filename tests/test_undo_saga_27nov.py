@@ -40,3 +40,17 @@ def test_the_last_failure_goes_to_heal_and_the_owner_once(tmp_path, monkeypatch)
         pq.drain_undo(lambda m: None, led=led, deleter=lambda ch, vid: False, notify=told.append)
         led.clock.t += 24 * 3600
     assert len(healed) == 1 and len(told) == 1 and "VID2" in told[0]
+
+
+def test_a_post_submitted_to_its_campaign_is_never_deleted(tmp_path, monkeypatch):
+    """29 Nov (P4/S4): submitted after the undo was queued -> the saga keeps the post (Content Rewards rejects
+    edited or deleted posts) and closes the job."""
+    from engine import autopilot
+    led = _led(tmp_path)
+    pq.enqueue_undo("1126_0500_stream_clips_short", "stream_clips", "VID3", led=led)
+    monkeypatch.setattr(autopilot, "items", lambda back, ahead: [("s", {
+        "id": "1126_0500_stream_clips_short", "campaign_submitted_at": 1_800_000_000.0})])
+    calls = []
+    out = pq.drain_undo(lambda m: None, led=led, deleter=lambda ch, vid: calls.append(vid) or True,
+                        notify=lambda t: None)
+    assert calls == [] and out["frozen"] == 1 and out["undone"] == 0
