@@ -1549,15 +1549,24 @@ def find_beat_visual(beat: dict, seconds: float, palette: list[str], work: Path,
     of this video's last version (P3b), tried before drawing a scene; the opening shot is drawn new unless the bank
     holds the very same shot (a retry of the same script after the picture limit, 22 Nov)."""
     kind = beat.get("visual", "photo")
+    lib_first = False
     if beat.get("_prompt") and kind in ("scene", "photo", "ai", "footage"):
         from . import storyboard
         era_text = beat.get("_era", "")
         if kind == "scene":                        # drawn + checked shot of exactly this moment
             first_ok = i == 0 and bank and any(storyboard.same_shot(beat.get("see"), b.get("see")) for b in bank)
             got = storyboard.reuse(beat, bank, era_text, log, i) if bank and (i > 0 or first_ok) else None
-            got = got or storyboard.scene(beat, era_text, size, log, i, tries=3 if size[1] > size[0] else 2)  # long: lighter
-            if got:
-                return got
+            drawn = sum(1 for u in used if str(u).startswith(AI_MARK))
+            lib_first = (not got and AI_BUDGET > 0 and drawn >= AI_BUDGET and i > 0 and era != "ancient"
+                         and size[1] > size[0])
+            if lib_first:                          # 29 Nov (plan 5.10 layer 1): past the per-Short AI budget the
+                log(f"  beat {i + 1}: AI picture budget used ({drawn}/{AI_BUDGET}); real libraries first")  # libraries
+            else:                                  # are searched first; the draw below is the last resort
+                got = got or storyboard.scene(beat, era_text, size, log, i, tries=3 if size[1] > size[0] else 2)
+                if got:
+                    if str(got.get("source") or "").startswith("ai_"):
+                        used.add(f"{AI_MARK}{i}")
+                    return got
             kind = "photo"                         # no free picture left today: the library search (checked below)
     if kind != "chart" and DATA_MARK in used:      # 28 Nov: in a data story a beat that SAYS numbers gets a chart built
         from .media.auto_chart import auto_chart   # from them (honest by construction, no picture needed) before the
@@ -1667,10 +1676,12 @@ def find_beat_visual(beat: dict, seconds: float, palette: list[str], work: Path,
                 continue
         if got:
             return got
-    if beat.get("_prompt") and beat.get("visual") != "scene":   # a real photo was wanted but none fits: draw it
+    if beat.get("_prompt") and (beat.get("visual") != "scene" or lib_first):   # no real photo fits: draw it
         from . import storyboard
         got = storyboard.scene(beat, beat.get("_era", ""), size, log, i)
         if got:
+            if str(got.get("source") or "").startswith("ai_"):
+                used.add(f"{AI_MARK}{i}")
             return got
     if spare:
         log(f"  beat {i + 1}: keeping the {spare[0].get('source')} picture (eyes {spare[1]}/10); a text card shows "
@@ -1680,6 +1691,13 @@ def find_beat_visual(beat: dict, seconds: float, palette: list[str], work: Path,
 
 
 SPARE_MIN = 5                                      # eyes score (0-10) an AI picture needs to be kept as the last resort
+# 29 Nov (plan 5.10 layer 1, "need fewer generated pictures"): a Short drew 13-14 AI pictures and the free picture
+# quotas ran out by afternoon (10 slots unmade on 27 Nov). After AI_BUDGET drawn scenes, a scene beat searches the
+# real libraries first (eyes-checked against the narration, as always) and draws only when none fits, so a beat never
+# ends as a word card more often than before. Real media is the better picture for space, ocean, wildlife, sport and
+# money anyway; mythology (era 'ancient') keeps drawing (stock photos are modern).
+AI_BUDGET = 6
+AI_MARK = "aiscene:"
 
 
 def _spare_ok(got: dict, verdict: dict) -> bool:
