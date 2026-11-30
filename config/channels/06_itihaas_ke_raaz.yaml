@@ -22,6 +22,10 @@ style:
   highlight_color: "#FF9933"
   hook_box: {bg: "#FF9933", text: "#2B1B0E"}
   mood: ancient temples, golden light, epic
+  # P3s, 30 Nov: the owner's human-story template (docs/templates/human_story.md, engine/human_story.py): ONE person's
+  # scene, a cold open, legends told as legends, acted lines in their own voices. First channel on; measured in the
+  # experiment log (config/experiments.yaml). Off-switch: delete this line.
+  telling: human_story
 hashtags: ["#itihaas", "#mythology", "#history"]
 content_rules: {respectful_of_religions: true, fact_check: true, sources_in_description: true}
 look:

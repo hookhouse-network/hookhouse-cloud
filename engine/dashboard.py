@@ -1611,8 +1611,51 @@ def build() -> Path:
     pages = (overview + "".join(_channel_page(ch, ctx) for ch in chans) + money + learn_page + plat_page + prod_page
              + camp_page + plan_page + todo_page)
     page = (f"<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
+            f"{_phone_head()}"
             f"<title>HookHouse monitoring pad</title><style>{CSS}{_studio_css()}</style></head><body><div class=layout>{nav}<main>{pages}"
             f"<p class=muted style='margin-top:30px'>Rebuild: python cli.py dashboard · the Telegram bot sends a fresh copy every morning (/dashboard any time)</p>"
             f"</main></div><script>{JS}{_studio_js()}</script></body></html>")
     OUT.write_text(page, encoding="utf-8")
     return OUT
+
+
+def _phone_icon() -> str:
+    """A 180 px home-screen icon (data URL, built once per process): the owner's phone shows HookHouse as an app."""
+    global _ICON
+    if _ICON is None:
+        import base64
+        import io
+
+        from PIL import Image, ImageDraw, ImageFont
+        img = Image.new("RGB", (180, 180), "#0f1115")
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle((14, 14, 166, 166), radius=34, fill="#ff7a1a")
+        try:
+            font = ImageFont.truetype(str(ROOT / "assets" / "fonts" / "Anton-Regular.ttf"), 92)
+        except OSError:
+            font = ImageFont.load_default()
+        d.text((90, 92), "HH", fill="#0f1115", font=font, anchor="mm")
+        buf = io.BytesIO()
+        img.save(buf, "PNG", optimize=True)
+        _ICON = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+    return _ICON
+
+
+_ICON: str | None = None
+
+
+def _phone_head() -> str:
+    """P10 phone view (30 Nov): 'Add to Home Screen' opens the pad full-screen like an app (iOS + Android meta tags,
+    theme colour, the touch icon). A web-app manifest needs a Worker route, so it waits for the next Worker deploy;
+    these tags travel inside the page the cloud already publishes."""
+    try:
+        icon = _phone_icon()
+    except Exception as e:  # noqa: BLE001 - the pad works without an icon (said, never silent)
+        from .core.quiet import noted
+        noted("dashboard:phone_icon", e)
+        icon = ""
+    tags = ("<meta name=theme-color content='#0f1115'><meta name=mobile-web-app-capable content=yes>"
+            "<meta name=apple-mobile-web-app-capable content=yes>"
+            "<meta name=apple-mobile-web-app-status-bar-style content=black-translucent>"
+            "<meta name=apple-mobile-web-app-title content=HookHouse><meta name=application-name content=HookHouse>")
+    return tags + (f"<link rel=apple-touch-icon href='{icon}'><link rel=icon href='{icon}'>" if icon else "")

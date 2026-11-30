@@ -77,6 +77,15 @@ RULES = {
             "golden kavach armour and kundal earrings fused to his body); ancient Indian palaces, forests, chariots - "
             "never Mughal domes, minarets or modern objects; no invented rituals.",
     "kids": "",
+    # P3s step 3 (30 Nov): the human-story template (one hero's scene, acted lines) needs the speaking people ON screen
+    # and the same hero in every shot; the plan prompt saw only narration lines, never who speaks them.
+    "human": "Human-story telling: the person at the heart of the story is the HERO. Give every speaking person a cast "
+             "entry whose ID is their name exactly as written in [brackets]; the hero's entry says face, age, hair, "
+             "clothes and the ONE defining detail the narration mentions (a scar, a worn cloak), in the same words for "
+             "every shot. A beat marked [Name] is spoken by that person: show them speaking (close-up or medium shot) "
+             "and list them in that shot's cast; the two lines of the turning-point exchange alternate the two "
+             "speakers (shot, reverse shot). Close-ups for feelings, wide shots for the place, a detail shot of the "
+             "defining detail once.",
 }
 
 
@@ -92,7 +101,10 @@ def _rules(channel: dict) -> str:
         out += [RULES["no_faces"], RULES["sport"]]
     if channel["id"] == "itihaas_ke_raaz":
         out.append(RULES["myth"])
-    from .style_cards import visual_text            # S8 A16: one consistent look per channel (not random stock)
+    from . import human_story
+    if human_story.enabled(channel):
+        out.append(RULES["human"])
+    from .style_cards import visual_text           # S8 A16: one consistent look per channel (not random stock)
     look = visual_text(channel["id"])
     if look:
         out.append(look)
@@ -108,9 +120,11 @@ def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chun
     style = channel.get("style") or {}
     bible = dict(script.get("bible") or {})
     t0 = time.time()
+    from .human_story import speaker as _speaker
     for start in range(0, len(beats), chunk):
         part = beats[start:start + chunk]
-        lines = "\n".join(f"{start + k + 1}. {b.get('narration', '')}" for k, b in enumerate(part))
+        lines = "\n".join(f"{start + k + 1}. " + (f"[{_speaker(b)}] " if _speaker(b) else "") + str(b.get('narration', ''))
+                          for k, b in enumerate(part))
         if bible:
             lines = f"(Keep this bible: {json.dumps(bible, ensure_ascii=False)})\n" + lines
         prompt = PLAN_PROMPT.format(channel=channel.get("name", channel["id"]), fmt=fmt, title=script.get("title", ""),
@@ -124,7 +138,10 @@ def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chun
             return False
         if not isinstance(data, dict):
             return False
-        bible = {**(data.get("bible") or {}), **bible} if bible else dict(data.get("bible") or {})
+        got = data.get("bible") if isinstance(data.get("bible"), dict) else {}
+        # 30 Nov (P3s sagas): the kept bible's cast wins per person, but people the writer adds stay in the cast
+        bible = {**got, **bible, "cast": {**(got.get("cast") or {}), **(bible.get("cast") or {})}} if bible \
+            else dict(got)
         shots = {int(s.get("i", 0)): s for s in data.get("shots") or [] if isinstance(s, dict) and str(s.get("i", "")).isdigit()}
         for k, b in enumerate(part):
             s = shots.get(start + k + 1)
@@ -132,6 +149,9 @@ def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chun
                 continue
             b["see"] = str(s["see"]).strip()
             b["cast"] = [c for c in (s.get("cast") or []) if isinstance(c, str)]
+            who = _speaker(b)                     # a speaking person is in their own shot, in their fixed look
+            if who and who in (bible.get("cast") or {}) and who not in b["cast"]:
+                b["cast"].append(who)
             b["shot"] = s.get("type") if s.get("type") in TYPES else "scene"
             b["action"] = s.get("action") if s.get("action") in ACTIONS else ""
     script["bible"] = bible

@@ -299,7 +299,18 @@ GROWTH = ENV.from_string("""<table><tr><th>Channel</th>{% for w in weeks %}<th>{
 {% for r in rows %}<tr><td>{{ r.name }}</td>{% for v in r.views %}<td>{{ '{:,.0f}'.format(v) }}</td>{% endfor %}
 <td class="{{ 'ok' if r.trend > 0 else ('bad' if r.trend < 0 else 'muted') }}">{{ '▲' if r.trend > 0 else ('▼' if r.trend
 < 0 else '–') }}</td></tr>{% else %}<tr><td colspan="6" class="muted">no measured videos yet</td></tr>{% endfor %}
-</table><p class="muted">Views of the videos posted in each week (newest week on the right), all platforms.</p>""")
+</table><p class="muted">Views of the videos posted in each week (newest week on the right), all platforms.</p>
+<h3>Top videos per platform (last 14 days)</h3>{% for p in tops %}<h4>{{ p.platform }}</h4><table><tr><th>Video</th>
+<th>Channel</th><th>Views</th></tr>{% for r in p.rows %}<tr><td>{% if r.link %}<a href="{{ r.link }}" target="_blank"
+rel="noopener" style="color:#8fb3ff">{{ r.title or 'untitled' }}</a>{% else %}{{ r.title or 'untitled' }}{% endif %}</td>
+<td>{{ r.channel }}</td><td>{{ '{:,}'.format(r.views) }}</td></tr>{% endfor %}</table>{% else %}<p class="muted">no
+measured videos in the last 14 days</p>{% endfor %}
+<h3>What changed in each channel</h3><table><tr><th>Channel</th><th>Today</th><th>Proven rules</th><th>Last test</th>
+</tr>{% for c in changes %}<tr><td>{{ c.channel }}</td><td>{{ c.now }}{% for m in c.manual %}<div class="muted">also
+measuring: {{ m }}</div>{% endfor %}</td><td>{{ c.kept }}</td><td class="muted">{{ c.last or '–' }}</td></tr>{% else %}
+<tr><td colspan="4" class="muted">no decisions yet (the first come with the 21:00 review)</td></tr>{% endfor %}</table>
+<p class="muted">Every evening each channel gets one change from its own numbers, or a reason for none; a test is kept
+only if its number improved by 10 % or more.</p>""")
 
 PRODUCTS = ENV.from_string("""<h3>Store products ({{ products|length }})</h3><table><tr><th>Product</th><th>Price</th>
 <th>Store</th></tr>{% for p in products %}<tr><td>{{ p.title }}</td><td>{{ p.price }}</td><td>{% if p.url %}<a
@@ -342,8 +353,22 @@ def _weekly_views(weeks: int = 4) -> tuple[list[str], list[dict]]:
 
 
 async def growth(request):
+    from .insights import channel_changes, top_videos
     weeks, rows = _weekly_views()
-    return _page("Growth", GROWTH.render(weeks=weeks, rows=rows))
+    return _page("Growth", GROWTH.render(weeks=weeks, rows=rows, tops=top_videos(), changes=channel_changes()))
+
+
+COMMENTS = ENV.from_string("""<p>What viewers wrote under our videos, newest first (all platforms). The evening review
+reads these for the next videos; replies are drafted for you, never sent by themselves.</p><table><tr><th>When</th>
+<th>Where</th><th>Comment</th><th>Draft reply</th></tr>{% for c in rows %}<tr><td class="muted">{{ c.when }}</td>
+<td>{{ c.channel }}<div class="muted">{{ c.platform }}</div></td><td><b>{{ c.author }}</b>: {{ c.text }}{% if c.kind %}
+<div class="muted">{{ c.kind }}</div>{% endif %}</td><td class="muted">{{ c.draft or '–' }}</td></tr>{% else %}<tr>
+<td colspan="4" class="muted">no comments fetched yet</td></tr>{% endfor %}</table>""")
+
+
+async def comments_page(request):
+    from .insights import recent_comments
+    return _page("Comments", COMMENTS.render(rows=recent_comments()))
 
 
 async def products(request):
@@ -372,7 +397,9 @@ async def products(request):
 SETTINGS = ENV.from_string("""{% for r in rows %}<div class="card" style="margin-bottom:10px"><div class="muted">
 {{ r.label }}</div><div class="big {{ 'ok' if r.now == 'on' else 'bad' }}">{{ r.now|upper }}</div><div>{{ r.why }}.</div>
 <div class="muted">If {{ r.other }}: {{ r.other_why }}.</div></div>{% endfor %}<p>To change one: send <b>/settings</b>
-to the bot in Telegram and tap the switch (the cloud uses it from its next run; /settings again undoes it).</p>""")
+to the bot in Telegram and tap the switch (the cloud uses it from its next run; /settings again undoes it).</p>
+<h3>Who does what</h3><table><tr><th>Task</th><th>Who</th><th>How</th></tr>{% for w in who %}<tr><td>{{ w.task }}</td>
+<td><b>{{ w.who }}</b></td><td class="muted">{{ w.how }}</td></tr>{% endfor %}</table>""")
 
 
 async def settings_page(request):
@@ -381,7 +408,8 @@ async def settings_page(request):
         rs, err = rows(), ""
     except Exception as e:  # noqa: BLE001 - degraded, never a crash page
         rs, err = [], f"settings unreadable ({type(e).__name__})"
-    return _page("Settings", SETTINGS.render(rows=rs), err)
+    from .insights import who_does_what
+    return _page("Settings", SETTINGS.render(rows=rs, who=who_does_what()), err)
 
 
 def md_html(text: str) -> str:
@@ -446,6 +474,7 @@ TABS.append(("/budgets", "Budgets"))
 TABS.append(("/calendar", "Calendar"))
 TABS.append(("/money", "Money"))
 TABS.append(("/growth", "Growth"))
+TABS.append(("/comments", "Comments"))
 TABS.append(("/products", "Products"))
 TABS.append(("/settings", "Settings"))
 TABS.append(("/help", "Help"))
@@ -464,6 +493,7 @@ app = Starlette(exception_handlers={500: friendly_error, Exception: friendly_err
                         Route("/queue", queue), Route("/workers", workers), Route("/budgets", budgets_page),
                         Route("/calendar", calendar), Route("/money", money), Route("/help", help_page),
                         Route("/growth", growth), Route("/products", products), Route("/settings", settings_page),
+                        Route("/comments", comments_page),
                         Route("/workers/{what:str}", set_pause, methods=["POST"])])
 
 

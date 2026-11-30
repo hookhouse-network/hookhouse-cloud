@@ -107,7 +107,8 @@ def test_a_stopped_try_keeps_its_pictures_and_its_script(tmp_path, monkeypatch):
     (out / "shots.json").write_text(json.dumps(shots), encoding="utf-8")
     script = {"title": "Saturn loses its rings", "beats": [{"see": "Saturn's rings edge-on", "_prompt": "p"}]}
 
-    def make(brain, ch, topic=None, fmt="short", script=None, memory=None, log=print, on_script=None, bank=None):
+    def make(brain, ch, topic=None, fmt="short", script=None, memory=None, log=print, on_script=None, bank=None,
+             saga=None):
         on_script(dict(script or {}, title="Saturn loses its rings"))
         e = storyboard.NoPictures("10/13 shots would be word cards")
         e.out_dir = out

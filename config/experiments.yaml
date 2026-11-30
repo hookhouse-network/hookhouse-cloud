@@ -1,0 +1,11 @@
+# Changes made by hand (Claude in a session, or the owner) that the learning loop measures like its own automatic
+# changes (engine/experiments.py record_listed, called by every cloud tick). Each entry is recorded ONCE in the ledger
+# (learn.change), dated `since` (IST): the baseline is the channel's 14 days before it, and the morning brief shows
+# the verdict (helped / hurt / no clear change / too few videos) 7 days after it. Never edit an entry once recorded;
+# add a new one for the next change.
+manual:
+  - id: itihaas_human_story
+    channel: itihaas_ke_raaz
+    kind: format
+    what: "human-story telling on (style.telling: human_story): one person's scene, cold open, legends as legends, acted lines in their own voices"
+    since: "2026-11-30 14:30"

@@ -60,6 +60,8 @@ def freshen_due(brain, hints: dict | None = None, now=None, log=print) -> int:
     for start, it in window:
         if it.get("status") != "planned" or it.get("kind") not in ("short", "long") or it.get("fresh_day") == today:
             continue
+        if it.get("saga"):                           # 30 Nov: a saga part / teaser is never swapped for a trend
+            continue
         when = autopilot._when(it)
         if not (now <= when <= now + timedelta(hours=cfg["window_h"])):
             continue

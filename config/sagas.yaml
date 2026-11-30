@@ -1,0 +1,6 @@
+# Story sagas for long videos (engine/saga.py, plan P3s steps 4-5). A channel listed here tells its long videos as
+# parts of one true saga (one hero, the same cast looks in every part, a cliffhanger per part, Part N titles) and the
+# spoke Shorts after each part become its teaser scenes. The cloud tick assigns the parts; delete a channel's line to
+# switch it off (its running saga stays in data/state/sagas.json and resumes if switched on again).
+channels:
+  itihaas_ke_raaz: {parts: 3}      # 30 Nov pilot: the owner's human-story template channel (history, acted scenes)

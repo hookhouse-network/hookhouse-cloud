@@ -1090,6 +1090,11 @@ def build_description(channel: dict, script: dict, credits: list[str], chapters:
              f"🔔 Follow {channel['name']} for a new story every day."]
     if channel.get("catchphrase"):                                               # signature line (brand recall)
         lines.append(f"“{channel['catchphrase']}”")
+    if script.get("saga"):                                                       # P3s: the saga's earlier parts
+        from .saga import description_lines
+        saga_lines = description_lines(script, channel.get("language", "en"))
+        if saga_lines:
+            lines += [""] + saga_lines
     if chapters:
         block = chapters_block(chapters)
         if block:
@@ -1550,16 +1555,22 @@ def find_beat_visual(beat: dict, seconds: float, palette: list[str], work: Path,
     holds the very same shot (a retry of the same script after the picture limit, 22 Nov)."""
     kind = beat.get("visual", "photo")
     lib_first = False
+    long_ = size[0] > size[1]
+    drawn = sum(1 for u in used if str(u).startswith(AI_MARK))
+    capped = long_ and drawn >= AI_CAP_LONG and i > 0     # 30 Nov: a long video never draws past its cap
     if beat.get("_prompt") and kind in ("scene", "photo", "ai", "footage"):
         from . import storyboard
         era_text = beat.get("_era", "")
         if kind == "scene":                        # drawn + checked shot of exactly this moment
             first_ok = i == 0 and bank and any(storyboard.same_shot(beat.get("see"), b.get("see")) for b in bank)
             got = storyboard.reuse(beat, bank, era_text, log, i) if bank and (i > 0 or first_ok) else None
-            drawn = sum(1 for u in used if str(u).startswith(AI_MARK))
             budget = AI_BUDGET if size[1] > size[0] else AI_BUDGET_LONG
-            lib_first = not got and budget > 0 and drawn >= budget and i > 0 and era != "ancient"
-            if lib_first:                          # 29 Nov (plan 5.10 layer 1): past the video's AI budget the
+            # mythology Shorts keep drawing (stock photos are modern); a long video has a budget in every era
+            lib_first = not got and budget > 0 and drawn >= budget and i > 0 and (era != "ancient" or long_)
+            if capped and not got:                 # (a picture of the last version, `got`, costs no drawing)
+                log(f"  beat {i + 1}: long-video picture cap reached ({drawn}/{AI_CAP_LONG}); real pictures or an "
+                    "earlier picture in a new crop")
+            elif lib_first:                        # 29 Nov (plan 5.10 layer 1): past the video's AI budget the
                 log(f"  beat {i + 1}: AI picture budget used ({drawn}/{budget}); real libraries first")  # libraries
             else:                                  # are searched first; the draw below is the last resort
                 got = got or storyboard.scene(beat, era_text, size, log, i, tries=3 if size[1] > size[0] else 2)
@@ -1658,6 +1669,8 @@ def find_beat_visual(beat: dict, seconds: float, palette: list[str], work: Path,
         order = [try_paintings] + [f for f in order if f is not try_paintings]
     if era == "ancient":                           # stock footage is modern (a pier with lightning played "Indra")
         order = [f for f in order if f is not try_footage]
+    if capped:                                     # past the long-video cap: no cloud drawing either
+        order = [f for f in order if f is not try_ai]
     spare = None                                   # the best AI picture the eyes check turned down (see _spare_ok)
     for fn in order:
         try:
@@ -1676,7 +1689,7 @@ def find_beat_visual(beat: dict, seconds: float, palette: list[str], work: Path,
                 continue
         if got:
             return got
-    if beat.get("_prompt") and (beat.get("visual") != "scene" or lib_first):   # no real photo fits: draw it
+    if beat.get("_prompt") and (beat.get("visual") != "scene" or lib_first) and not capped:   # none fits: draw it
         from . import storyboard
         got = storyboard.scene(beat, beat.get("_era", ""), size, log, i)
         if got:
@@ -1700,6 +1713,11 @@ AI_BUDGET = 6
 # 29 Nov 17:05: a 119-beat Cricket long video drew one PC picture per beat (~2 min each, 73 of the day's 120 by beat
 # 24), so one video of a ~23-views-a-week channel used the whole day's supply. Long videos get a budget too.
 AI_BUDGET_LONG = 24
+# 30 Nov (P3s saga pilot): mythology / history (era 'ancient') had no budget at all, and an Itihaas long part is
+# 1,400-2,000 words = 140-200 shots, more than the PC's whole day (120 pictures). Past AI_CAP_LONG drawn pictures a long
+# video draws nothing more: real pictures, else an earlier picture of the video in a new crop (the renderer's reuse, at
+# most twice per picture) or a documentary graphic. 56 pictures x 2 shots covers a 140-shot part with 20 % graphics.
+AI_CAP_LONG = 56
 AI_MARK = "aiscene:"
 
 
@@ -2931,7 +2949,7 @@ def _facts_pass(script: dict) -> bool:
 
 
 def make(brain, channel: dict, topic: str | None = None, fmt: str = "short", script: dict | None = None,
-         memory=None, log=print, on_script=None, bank: list | None = None) -> tuple[Path, dict]:
+         memory=None, log=print, on_script=None, bank: list | None = None, saga: dict | None = None) -> tuple[Path, dict]:
     fresh = script is None
     if script is None:
         plan = _writing_plan(channel, topic, fmt, log)
@@ -2975,6 +2993,9 @@ def make(brain, channel: dict, topic: str | None = None, fmt: str = "short", scr
         except Exception as e:  # noqa: BLE001 - SEO text must never stop a render
             log(f"SEO fill skipped: {e}")
     script = normalize_script(script)
+    if saga:                                       # P3s: the saga's cast looks + era before the shot plan, Part N title
+        from . import saga as _saga
+        script = _saga.seed(script, saga, channel.get("language", "en"))
     from . import storyboard                       # owner 15 Nov: every shot shows what is being said
     if storyboard.enabled(channel) and not all(b.get("see") for b in script.get("beats") or []):
         if brain is None:

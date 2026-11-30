@@ -104,7 +104,8 @@ def test_make_item_remembers_each_version_and_offers_it_to_the_remake(tmp_path, 
     monkeypatch.setattr("engine.training_data.record", lambda item: None)
     offered, n = [], [0]
 
-    def make(brain, ch, topic=None, fmt="short", script=None, memory=None, log=print, on_script=None, bank=None):
+    def make(brain, ch, topic=None, fmt="short", script=None, memory=None, log=print, on_script=None, bank=None,
+             saga=None):
         offered.append([b["see"] for b in bank or []])
         n[0] += 1
         out = tmp_path / f"out{n[0]}"

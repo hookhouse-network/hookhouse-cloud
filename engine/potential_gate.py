@@ -239,6 +239,10 @@ def deterministic(it: dict, ch: dict, meta: dict, past_titles: list[str] | None 
     # makes two different titles a repeat (uniq.repeat_ratio).
     from .uniq import _norm, repeat_ratio
     low = _norm(title)
+    # 30 Nov: the list holds every planned topic, this video's own too, so a title close to its own brief ('Jhalkari
+    # Bai ki Gatha: Durga Dal | भाग 2' for the topic 'Jhalkari Bai ki Gatha: भाग 2, Durga Dal': 0.94) was "a repeat"
+    own = {_norm(str(x)[:120]) for x in (it.get("topic"), it.get("planned_topic")) if x}
+    past_titles = [t for t in past_titles if _norm(str(t)[:120]) not in own]
     for old in past_titles:
         if old and _norm(old) != low and repeat_ratio(low, old) >= float(cfg["title_repeat_ratio"]):
             p.append(f"{PREFIX}: title nearly repeats an earlier one (\"{str(old)[:60]}\")")

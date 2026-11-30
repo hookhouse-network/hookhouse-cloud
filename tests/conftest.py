@@ -63,6 +63,11 @@ def _no_real_experiments(monkeypatch, tmp_path):
     monkeypatch.setattr(patterns, "STATE", tmp_path / "pattern_rotation_test.json")
     import engine.media.parler_voice as pv
     monkeypatch.setattr(pv, "RATE_FILE", tmp_path / "parler_rate_test.json")
+    import engine.saga as saga                       # 30 Nov: no real saga state; no saga channel unless a test sets one
+    monkeypatch.setattr(saga, "STATE", tmp_path / "sagas_test.json")
+    monkeypatch.setattr(saga, "FILE", tmp_path / "sagas_test.yaml")
+    import engine.experiments as exps                # 30 Nov: the hand-made change list is the test's own
+    monkeypatch.setattr(exps, "LISTED", tmp_path / "experiments_listed_test.yaml")
 
 
 @pytest.fixture(autouse=True)

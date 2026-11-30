@@ -684,6 +684,8 @@ def tick(log=_log, light: bool = False) -> None:
         heal.resolve_listed(log=log)
     except Exception as e:  # noqa: BLE001
         log(f"heal resolve list: {type(e).__name__}: {e}")
+    from .. import experiments                             # 30 Nov: hand-made changes measured like automatic ones
+    experiments.record_listed(log=log)
     kv = _kv()
     from .. import books
     if light:
@@ -724,6 +726,7 @@ def tick(log=_log, light: bool = False) -> None:
              # 24 Nov (owner: "do as you recommendations"): a channel whose Shorts a day rose gets this week's new slots
              ("top_up", lambda: __import__("engine.weekly", fromlist=["x"]).top_up_week(log=log)),
              # 23 Nov (owner: "too old trending topics"): slots made in the next 36 h get today's on-brand trends
+             ("sagas", lambda: __import__("engine.saga", fromlist=["x"]).top_up(autopilot.default_brain()[0], log=log)),
              ("fresh_topics", lambda: log("fresh topics: %d slot(s) switched" % __import__(
                  "engine.fresh_topics", fromlist=["x"]).freshen_due(autopilot.default_brain()[0], log=log))),
              ("queue", lambda: _queue_sync(log)),         # Phase 2: the shared job queue mirrors what is due

@@ -59,3 +59,32 @@ def test_record_never_raises_and_empty_brief(tmp_path):
             raise RuntimeError("down")
     ex.record("rule", "snack", "x", led=Broken(), db=tmp_path / "none.db")
     assert "no automatic change" in ex.brief_text(led=Ledger(tmp_path / "l.db"), db=tmp_path / "none.db")
+
+
+def test_hand_made_changes_are_recorded_once_dated_at_their_start(tmp_path):
+    # 30 Nov: config/experiments.yaml (e.g. Itihaas human-story telling switched on in a Claude session)
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    db = tmp_path / "a.db"
+    since = datetime(2026, 11, 30, 14, 30, tzinfo=ZoneInfo("Asia/Kolkata")).timestamp()
+    _db(db, [(f"b{i}", "itihaas", "youtube", since - (i + 1) * DAY, 72, 80) for i in range(3)])
+    cfg = tmp_path / "exp.yaml"
+    cfg.write_text('manual:\n  - {id: hs, channel: itihaas, kind: format, what: "human story on", '
+                   'since: "2026-11-30 14:30"}\n  - {id: broken}\n', encoding="utf-8")
+    led = Ledger(tmp_path / "l.db")
+    assert ex.record_listed(cfg, led=led, db=db, log=lambda *a: None) == 1
+    assert ex.record_listed(cfg, led=led, db=db, log=lambda *a: None) == 0          # never twice
+    rows = ex.effects(led=led, now=since + 3 * DAY, db=db)
+    assert len(rows) == 1 and rows[0]["at"] == since and rows[0]["kind"] == "format"
+    assert rows[0]["baseline"]["views_per_video"] == 80.0 and rows[0]["verdict"] == "measuring"
+
+
+def test_the_real_list_parses():
+    import yaml
+    from pathlib import Path
+    real = Path(ex.__file__).resolve().parents[1] / "config" / "experiments.yaml"     # conftest points LISTED away
+    entries = yaml.safe_load(real.read_text(encoding="utf-8"))["manual"]
+    from datetime import datetime
+    for e in entries:
+        assert e["id"] and e["channel"] and e["what"]
+        datetime.strptime(str(e["since"]), "%Y-%m-%d %H:%M")

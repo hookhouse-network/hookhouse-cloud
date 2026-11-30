@@ -50,3 +50,16 @@ def test_title_repair_uses_the_same_measure(tmp_path):
     assert cg.repair_title(it, {"id": "bloop_and_friends"}, probs, past=[OLD])
     m = json.loads((tmp_path / "upload.json").read_text(encoding="utf-8"))
     assert m["title"] == "Five Shiny Apples Song" + TAG           # the first option that is not a repeat
+
+
+def test_a_title_close_to_its_own_planned_topic_is_no_repeat(tmp_path):
+    # 30 Nov: the past list holds every planned topic, this video's own too ('Jhalkari Bai ki Gatha: Durga Dal | भाग 2'
+    # against its own topic 'Jhalkari Bai ki Gatha: भाग 2, Durga Dal' = 0.94)
+    topic = "Jhalkari Bai ki Gatha: भाग 2, Durga Dal"
+    it = {"id": "1205_1900_itihaas_ke_raaz_long", "channel": "itihaas_ke_raaz", "out_dir": str(tmp_path),
+          "file": "video.mp4", "topic": topic, "planned_topic": "Old topic"}
+    ch = {"id": "itihaas_ke_raaz", "type": "story"}
+    meta = {"title": "Jhalkari Bai ki Gatha: Durga Dal | भाग 2"}
+    assert not any("nearly repeats" in p for p in pg.deterministic(it, ch, meta, past_titles=[topic, "Old topic"]))
+    other = dict(it, topic="something else", planned_topic=None)            # someone else's near-copy still counts
+    assert any("nearly repeats" in p for p in pg.deterministic(other, ch, meta, past_titles=[topic]))

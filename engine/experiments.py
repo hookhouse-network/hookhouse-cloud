@@ -29,7 +29,8 @@ def _numbers(cid: str, since: float, until: float | None = None, db: Path | None
             **{k: sig.get(k) for k in ("hook", "watch", "shares", "likes")}}
 
 
-def record(kind: str, channel: str, what: str, led=None, now: float | None = None, db: Path | None = None) -> None:
+def record(kind: str, channel: str, what: str, led=None, now: float | None = None, db: Path | None = None,
+           ref: str = "") -> None:
     """Log one automatic change (kind: rule | volume | slots | ...). Never raises."""
     try:
         now = now or time.time()
@@ -37,10 +38,45 @@ def record(kind: str, channel: str, what: str, led=None, now: float | None = Non
             from .core import ledger
             led = ledger.default()
         led.event(EVENT, channel=channel, data={"kind": kind, "what": what[:300], "at": now,
-                                                "baseline": _numbers(channel, now - BASE_DAYS * 86400, db=db)})
+                                                "baseline": _numbers(channel, now - BASE_DAYS * 86400, db=db),
+                                                **({"ref": ref} if ref else {})})
     except Exception as e:  # noqa: BLE001 - logging a change never stops it
         from .core.quiet import noted
         noted("experiments.record", e)
+
+
+LISTED = Path(__file__).resolve().parents[1] / "config" / "experiments.yaml"
+
+
+def record_listed(path: Path | None = None, led=None, db: Path | None = None, log=print) -> int:
+    """30 Nov: changes made by hand (Claude in a session, or the owner) are measured like the automatic ones. Each
+    entry of config/experiments.yaml (id, channel, kind, what, since 'YYYY-MM-DD HH:MM' IST) is recorded ONCE, dated
+    `since`, so its baseline is the 14 days before the change and the brief gives its verdict 7 days after it. The
+    cloud tick calls this on every run. Returns how many were newly recorded; never raises."""
+    import yaml
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    try:
+        entries = (yaml.safe_load(Path(path or LISTED).read_text(encoding="utf-8")) or {}).get("manual") or []
+        if led is None:
+            from .core import ledger
+            led = ledger.default()
+        have = {str((r.get("data") or {}).get("ref") or "") for r in led.events(EVENT)}
+        n = 0
+        for e in entries:
+            ref = f"manual:{e.get('id')}"
+            if not e.get("id") or not e.get("channel") or ref in have:
+                continue
+            at = datetime.strptime(str(e["since"]), "%Y-%m-%d %H:%M").replace(tzinfo=ZoneInfo("Asia/Kolkata"))
+            record(str(e.get("kind") or "manual"), str(e["channel"]), str(e.get("what") or e["id"]), led=led,
+                   now=at.timestamp(), db=db, ref=ref)
+            have.add(ref)
+            n += 1
+            log(f"experiments: recorded the hand-made change '{e['id']}' ({e['channel']}, since {e['since']})")
+        return n
+    except Exception as e:  # noqa: BLE001 - a broken list never stops the tick (said, never silent)
+        log(f"experiments: listed changes not recorded ({type(e).__name__}: {e})")
+        return 0
 
 
 def verdict(base: dict, after: dict) -> str:

@@ -55,6 +55,28 @@ def test_sports_and_myth_rules_reach_the_writer():
     assert "Mughal" in br.prompts[0]
 
 
+def test_human_story_speakers_are_on_screen_in_their_fixed_look():
+    # P3s step 3, 30 Nov: the plan saw only narration, never who speaks; the hero's look and speakers now reach it
+    data = {"bible": {"era": "Jhansi 1858", "cast": {"Jhalkari Bai": "young Koli woman, a scar on her left brow"}},
+            "shots": [{"i": 1, "type": "scene", "see": "fort walls at dawn", "cast": []},
+                      {"i": 2, "type": "scene", "see": "she faces the general", "cast": []},
+                      {"i": 3, "type": "scene", "see": "a British officer", "cast": []}]}
+    s = {"title": "Jhalkari", "beats": [{"narration": "The fort is surrounded."},
+                                        {"narration": "I am the queen!", "speaker": "Jhalkari Bai"},
+                                        {"narration": "Are you the queen?", "speaker": "General Rose"}]}
+    br = FakeBrain(data)
+    hs = dict(CH, id="itihaas_ke_raaz", style={"ai_style": "epic anime", "telling": "human_story"})
+    assert sb.plan(br, s, hs, log=lambda *a: None)
+    assert "HERO" in br.prompts[0] and "2. [Jhalkari Bai] I am the queen!" in br.prompts[0]
+    assert "1. The fort is surrounded." in br.prompts[0]                 # narrator lines stay unmarked
+    b0, b1, b2 = s["beats"]
+    assert b1["cast"] == ["Jhalkari Bai"] and "scar on her left brow" in b1["_prompt"]
+    assert b2["cast"] == [] and b0["cast"] == []                       # no cast entry for him: nothing invented
+    br2 = FakeBrain({"shots": []})
+    sb.plan(br2, _script(), dict(CH, id="itihaas_ke_raaz"), log=lambda *a: None)
+    assert "HERO" not in br2.prompts[0]                                 # only opted-in channels
+
+
 def test_quota_block_skips_source_until_tomorrow(tmp_path, monkeypatch):
     monkeypatch.setattr(sb, "QUOTA", tmp_path / "q.json")
     monkeypatch.setattr(sb, "QUOTA_PC", tmp_path / "q_pc.json")

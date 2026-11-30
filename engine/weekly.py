@@ -1145,6 +1145,8 @@ def make_item(plan: dict, item: dict, brain, memory=None, log=print) -> None:
         topic = f"{topic}\nThe feeling this video must deliver: {item['feeling']}"
     topic += now_line(item)
     topic += redo_text(item, ch)
+    from . import saga as _saga                        # P3s (30 Nov): a saga part / teaser scene gets its brief
+    topic += _saga.writer_text(item.get("saga"))
     if ch["type"] == "story":
         if not item.get("topic"):                      # never write a script about nothing
             raise RuntimeError("No topic was planned for this slot. Run 'python cli.py week plan' again.")
@@ -1155,7 +1157,7 @@ def make_item(plan: dict, item: dict, brain, memory=None, log=print) -> None:
         try:
             out, _ = story.make(brain, ch, topic=topic, fmt="long" if item["kind"] == "long" else "short",
                                 memory=memory, log=log, script=(ck or {}).get("script"),
-                                on_script=lambda s: save_checkpoint(item, s), bank=bank)
+                                on_script=lambda s: save_checkpoint(item, s), bank=bank, saga=item.get("saga"))
         except storyboard.NoPictures as e:             # 22 Nov: stopped at the picture limit; the script stays
             if getattr(e, "out_dir", None):            # (checkpoint) and the pictures that came wait for the retry
                 n = remember_shots(item, Path(e.out_dir), log)

@@ -49,7 +49,8 @@ def maker(monkeypatch):
                         refreshed.append(it["id"]) or it.update(topic="A fresher topic", refreshed=True))
     calls, fail = [], []
 
-    def make(brain, ch, topic=None, fmt="short", script=None, memory=None, log=print, on_script=None, bank=None):
+    def make(brain, ch, topic=None, fmt="short", script=None, memory=None, log=print, on_script=None, bank=None,
+             saga=None):
         calls.append({"topic": topic, "script": script, "bank": bank})
         if on_script:
             on_script(script or dict(SCRIPT, title=f"fresh about {topic.splitlines()[0]}"))
