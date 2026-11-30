@@ -12,14 +12,15 @@ topic_hints:   # research 10 Nov: AI-tools content has high ad rates and sponsor
   - "A free AI tool that replaces a paid one, and what it costs the old company"
   - "The real cost of running AI: chips, power and data centres explained"
   - "A famous company's money mistake, explained in numbers"
-  # 19-30 Nov 2026 (owner: GTA 6 is the hottest topic; it launched 19 Nov): money/business angles only, NO game
-  # footage, no Rockstar art or characters, no story spoilers (Rockstar policy: footage is non-commercial fan use only).
-  # Visuals: our charts, real-world Miami/Florida photos, stock, Penny the mascot.
-  - "PRIORITY THIS WEEK: GTA 6 launch money - how much it made in its first 24 hours vs the biggest movie openings ever"
-  - "PRIORITY THIS WEEK: why GTA 6 cost about $2 billion to make, and how Take-Two earns that back (in numbers)"
-  - "PRIORITY THIS WEEK: the $70 vs $100 game price fight: what GTA 6's price means for your wallet and every other game"
-  - "PRIORITY THIS WEEK: how GTA V's online mode made more money than most movies ever did, and what GTA 6 copies"
-  - "PRIORITY THIS WEEK: the real Miami behind Vice City: housing prices, tourism and the money of the city it copies"
+  # 30 Nov S6: the GTA 6 launch hints (19-30 Nov) expired; evergreen hints in the shape of the channel's best video
+  - "An everyday object that costs more to make than it is worth (the penny costs more than a cent to mint)"
+  - "How a famous store really makes its money (Costco earns most of its profit from membership fees)"
+  - "A money trap built into daily life, in numbers: free trials, subscriptions, shrinkflation, store layouts"
+# 30 Nov S6 (the day's weakest channel): best video by far 'The US Penny Money Trap' (125 views, 16 Nov); this week's
+# stock-move stories (Dell buyback, Nasdaq bear market, AI chip stocks) got 1-56 views, stayed 20 %, and one script
+# blamed the chip-stock fall on 'AI malware heists' (unverifiable: the fact check reads Wikipedia, which has no
+# this-week market news). The note below is read by the topic picker and the morning trend refresh.
+topic_style: "Our best video is a surprising money fact about an everyday thing ('The US Penny Money Trap'); explainers of why a stock or the market moved did worst. Pick everyday money facts with a number that surprises (what a thing really costs to make or run), how a famous company really makes its money, and money traps built into daily life (subscriptions, free trials, shrinkflation, store layouts), each true and checkable in solid sources. Use a current hook only when it is a real everyday-money story people talk about. Never explain why a stock, a crypto coin or the market moved recently: those reasons cannot be checked in solid sources and read as investment advice."
 bio: "Money tricks school never taught you."
 earns_from: [youtube_ads]
 schedule: {shorts_per_day: 1, long_per_week: 1}

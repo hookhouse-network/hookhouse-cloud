@@ -131,3 +131,33 @@ def test_the_writer_may_open_with_a_stakes_question_but_never_a_stale_opener():
     assert "at most 12 words" in p and "direct question that names the stakes" in p
     for stale in ('"did you know"', '"what if I told you"', '"imagine"'):
         assert stale in p                                       # listed as banned openers
+
+
+def test_a_draft_with_empty_lines_never_wins_and_is_written_again(loop, monkeypatch):
+    # 30 Nov: a Money draft with 13 of 15 lines empty won on facts (no line, no wrong claim) and rendered silent
+    verdicts, writes = loop
+    full = {"title": "draft 1", "beats": [{"narration": f"line {i}"} for i in range(10)],
+            "_fact_check": {"checked": True, "ok": False}}                      # facts fail, every line spoken
+    empty = {"title": "draft 2", "beats": [{"narration": "only line"}] + [{"narration": ""}] * 9,
+             "_fact_check": {"checked": True, "ok": True}}
+    drafts = [empty, dict(empty, title="draft 3")]
+    monkeypatch.setattr(story, "_write_fresh", lambda *a, **k: writes.append(k.get("notes", "")) or drafts.pop(0))
+    verdicts += [_v(7, {"hook": 7}), _v(1, {"clarity": 1}), _v(1, {"clarity": 1})]
+    logs = []
+    out = story._judge_loop(object(), CH, full, "Dell", "short", None, logs.append, {})
+    assert out["title"] == "draft 1"                                          # the spoken draft is kept
+    assert "empty lines" in writes[1] and any("lines missing" not in m for m in logs)
+
+
+def test_empty_lines_are_dropped_and_a_thin_script_is_never_rendered():
+    script = {"beats": [{"narration": "Hook line", "chapter": "Intro"}, {"narration": " ", "chapter": "Part two"},
+                        {"narration": "Next line"}, {"narration": ""}]}
+    out = story.drop_empty_beats(script, log=lambda *a: None)
+    assert [b["narration"] for b in out["beats"]] == ["Hook line", "Next line"]
+    assert out["beats"][1]["chapter"] == "Part two"                           # the chapter moves to the next line
+    ch = {"spec": {"short_words": "135-165 words"}}
+    with pytest.raises(story.ThinScript, match="only 11 words"):
+        story.check_words(ch, {"beats": [{"narration": "Dell delivered strong earnings."},
+                                         {"narration": "This week, the tech giant reported earnings."}]}, "short")
+    assert story.check_words(ch, {"beats": [{"narration": "word " * 90}]}, "short") == 90
+    assert story.check_words({}, {"beats": [{"narration": "x"}]}, "short") == 1  # no researched range: no floor

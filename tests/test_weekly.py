@@ -60,6 +60,20 @@ def test_only_finished_videos_can_be_decided(tmp_weeks):
         weekly.decide("2026-11-16", first, "publish")
 
 
+def test_a_replan_keeps_the_channels_made_videos(tmp_weeks):
+    # 30 Nov: a re-plan (config/replan.yaml, plan_week only=) used to discard the channel's whole week, made videos too
+    plan = weekly.plan_week(None, date(2026, 11, 16), only=["brain_snack"], log=lambda m: None)
+    first, second = plan["items"][0]["id"], plan["items"][1]["id"]
+    plan["items"][0].update(status="made", out_dir="out/v1", file="video.mp4")
+    plan["items"][1]["status"] = "missed"
+    weekly.save_plan(plan)
+    again = weekly.plan_week(None, date(2026, 11, 16), only=["brain_snack"], log=lambda m: None)
+    items = {it["id"]: it for it in again["items"]}
+    assert items[first]["status"] == "made" and items[first]["out_dir"] == "out/v1"     # kept with its video
+    assert items[second]["status"] == "planned"                                          # a missed slot re-planned
+    assert len(items) == len(again["items"])                                             # no duplicate slot
+
+
 def test_files_outside_output_are_never_served(tmp_weeks):
     (tmp_weeks / "output" / "a.mp4").write_bytes(b"x")
     (tmp_weeks / "secret.env").write_text("KEY=1")

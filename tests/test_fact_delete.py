@@ -174,3 +174,18 @@ def test_drafts_without_a_fact_check_are_judged_on_scores_alone():
     assert story._facts_pass({}) and story._facts_pass({"_fact_check": {}})
     assert not story._facts_pass({"_fact_check": {"checked": False, "ok": False, "problems": ["No sources"]}})
     assert not story._facts_pass({"_fact_check": _bad(WRONG)}) and story._facts_pass({"_fact_check": CLEAN})
+
+
+def test_a_correction_never_empties_a_line_and_no_fix_guts_the_script():
+    # 30 Nov: the Money Dell Short's fix pass applied '15 targeted edits' and left 13 of its 15 lines empty
+    five = {"beats": [{"narration": f"Dell line {k} says something long enough to count."} for k in range(5)],
+            "claims": ["c"]}
+    blank_one = Brain([{"edits": [{"i": 2, "old": "Dell line 2 says something long enough to count.", "new": ""},
+                                  {"i": 0, "old": "line 0", "new": "line zero"}]}])
+    out, applied = story.fix_script(blank_one, story.copy.deepcopy(five), ["x"])
+    assert applied == 1 and out["beats"][2]["narration"].startswith("Dell line 2")   # the emptying edit skipped
+    assert out["beats"][0]["narration"].startswith("Dell line zero")
+    gut = Brain([{"edits": [{"i": k, "old": f"Dell line {k} says something long enough to count.", "new": ""}
+                            for k in range(1, 5)], "claims": []}])
+    out2, applied2 = story.drop_wrong(gut, story.copy.deepcopy(five), ["x"])
+    assert applied2 == 0 and len(out2["beats"]) == 5 and out2["claims"] == ["c"]      # refused whole: nothing lost

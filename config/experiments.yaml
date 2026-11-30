@@ -9,3 +9,8 @@ manual:
     kind: format
     what: "human-story telling on (style.telling: human_story): one person's scene, cold open, legends as legends, acted lines in their own voices"
     since: "2026-11-30 14:30"
+  - id: money_topics_everyday
+    channel: money_cheat_codes
+    kind: topics
+    what: "topics moved from this week's stock moves to everyday money facts, how companies make money and daily money traps (topic_style)"
+    since: "2026-11-30 16:00"

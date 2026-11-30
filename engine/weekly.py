@@ -570,10 +570,18 @@ def plan_week(brain, start: date | None = None, only: list[str] | None = None, m
     if only and (week_dir(start) / "plan.json").exists():  # add/replace these channels, keep everyone else's items
         old = load_plan(start)
         planned = {it["channel"] for it in items}
-        keep = [it for it in old["items"] if it["channel"] not in planned]
+        # 30 Nov: a re-plan replaces only the slots still waiting to be made; a made, approved, scheduled or posted
+        # video of the channel stays with its slot (a re-plan used to discard it with the rest of the week)
+        made = [it for it in old["items"] if it["channel"] in planned and it.get("status") not in REPLANNABLE]
+        made_ids = {it["id"] for it in made}
+        keep = [it for it in old["items"] if it["channel"] not in planned] + made
+        items = [it for it in items if it["id"] not in made_ids]
         plan = dict(old, items=sorted(keep + items, key=lambda x: (x["publish_at"], x["number"] or 0)))
     save_plan(plan)
     return plan
+
+
+REPLANNABLE = ("planned", "not_built", "missed", "failed")
 
 
 # ---------- make ----------

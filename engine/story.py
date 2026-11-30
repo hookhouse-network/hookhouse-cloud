@@ -988,28 +988,54 @@ date or name. Keep the same language and style. Return ONLY JSON:
 "claims": ["every factual claim still in the script, one per line"]}}"""
 
 
+FIX_KEEP = 0.6           # a fix (or a deletion) may remove at most 40 % of the script's spoken words ...
+FIX_MIN_CUT = 25         # ... when that is 25+ words (a 2-line script may lose one clause)
+FIX_EMPTY_LINES = 0.3    # and may leave at most 30 % of its lines without words (3+ lines; one may go)
+
+
+def _words_of(beats: list) -> int:
+    return sum(len(str(b.get("narration") or "").split()) for b in beats)
+
+
 def fix_script(brain, script: dict, problems: list[str], prompt: str = "") -> tuple[dict, int]:
     """Targeted fix for long scripts: small find/replace edits instead of rewriting 100+ lines
-    (a full rewrite is slow and can bring in new mistakes). prompt=DROP_PROMPT deletes instead of correcting."""
+    (a full rewrite is slow and can bring in new mistakes). prompt=DROP_PROMPT deletes instead of correcting.
+    30 Nov: the Money Dell Short's second fix pass applied '15 targeted edits' to its 15 lines and left 13 of them
+    empty (the only reference was a news headline, so 'remove the detail' removed almost everything); that draft then
+    passed the fact check (nothing left to be wrong) and rendered as a near-silent clip. A correction now never empties
+    a line (only the delete step may), and an edit set that would remove more than 40 % of the words is refused."""
     beats = script.get("beats") or []
     lines = "\n".join(f"{i}: {b.get('narration', '')}" for i, b in enumerate(beats))
     data, _ = brain.ask_json("writer", (prompt or FIX_PROMPT).format(problems="\n".join(f"- {p}" for p in problems),
                                                                      lines=lines), temperature=0.2)
+    deleting = prompt == DROP_PROMPT
+    work = copy.deepcopy(beats)
     applied = 0
-    for e in data.get("edits") or []:
+    for e in (data or {}).get("edits") or []:
         try:
             i = int(e.get("i"))
         except (TypeError, ValueError):
             continue
         old, new = str(e.get("old") or ""), str(e.get("new") or "")
-        if not old or not 0 <= i < len(beats) or old not in beats[i].get("narration", ""):
+        if not old or not 0 <= i < len(work) or old not in work[i].get("narration", ""):
             continue
-        beats[i]["narration"] = _tidy(beats[i]["narration"].replace(old, new, 1), beats[i]["narration"])
+        line = _tidy(work[i]["narration"].replace(old, new, 1), work[i]["narration"])
+        if not deleting and not re.search(r"\w", line):              # a correction that leaves the line wordless
+            continue
+        work[i]["narration"] = line
         for key in ("big_text", "sub", "label"):                     # on-screen words repeating the detail
-            if isinstance(beats[i].get(key), str) and old in beats[i][key]:
-                beats[i][key] = _tidy(beats[i][key].replace(old, new), beats[i][key])
+            if isinstance(work[i].get(key), str) and old in work[i][key]:
+                work[i][key] = _tidy(work[i][key].replace(old, new), work[i][key])
         applied += 1
-    if data.get("claims"):
+    before, after = _words_of(beats), _words_of(work)
+    emptied = sum(1 for b, w in zip(beats, work) if re.search(r"\w", str(b.get("narration") or ""))
+                  and not re.search(r"\w", str(w.get("narration") or "")))
+    if applied and ((emptied > FIX_EMPTY_LINES * len(beats) and emptied >= 3)
+                    or (after < FIX_KEEP * before and before - after >= FIX_MIN_CUT)):   # gutted: keep it as it was
+        return script, 0
+    if beats:
+        script["beats"] = work
+    if applied and (data or {}).get("claims"):
         script["claims"] = [str(c) for c in data["claims"]]
     return script, applied
 
@@ -2910,16 +2936,23 @@ def _judge_loop(brain, channel: dict, script: dict, topic: str | None, fmt: str,
             if s1:
                 low["structure"] = 6.0
                 v = dict(v, fixes=s1 + list(v.get("fixes") or []))
-        key = (facts, human, not s1, weakest)       # 23 Nov: a draft the fact gate or S10 holds never wins
+        complete = _complete(script)
+        # 23 Nov: a draft the fact gate or S10 holds never wins. 30 Nov: nor one with empty lines (a Money draft with
+        # 13 of 15 lines empty won on facts, since no line means no wrong claim, and rendered as a near-silent clip)
+        key = (complete, facts, human, not s1, weakest)
         if best_key is None or key > best_key:
             best, best_key = script, key
         shown = ", ".join(f"{c} {s:g}" for c, s in sorted(v["scores"].items(), key=lambda x: x[1]))
-        if not low and facts:
+        if not low and facts and complete:
             log(f"Script judge: passes ({shown})")
             return script
         if r == rounds:
             break
-        if low:
+        if not complete:
+            notes = ("The last draft came back with empty lines (beats without words). Write the whole script again: "
+                     "every beat is one full spoken line.")
+            log(f"Script judge: the draft has empty lines; writing it again ({r + 1}/{rounds})")
+        elif low:
             fixes = "; ".join(v.get("fixes") or [])
             notes = (f"A strict head of content judged the last draft of this script below the bar (needs "
                      f"{v['need']:g}/10 on every point): "
@@ -2935,9 +2968,50 @@ def _judge_loop(brain, channel: dict, script: dict, topic: str | None, fmt: str,
                      f"details: {wrong}. Write it again without them and keep everything that is true.")
             log(f"Script judge: passes ({shown}) but its facts fail the check; rewriting without them ({r + 1}/{rounds})")
         script = _write_fresh(brain, channel, topic, fmt, memory, log, plan, notes=notes)
-    log(f"Script judge: best draft kept (weakest point {best_key[3]:g}" + ("" if best_key[0] else ", facts still wrong")
-        + ("" if best_key[1] else ", still reads AI-made") + "); the video gate decides after the render")
+    log(f"Script judge: best draft kept (weakest point {best_key[4]:g}" + ("" if best_key[0] else ", lines missing")
+        + ("" if best_key[1] else ", facts still wrong") + ("" if best_key[2] else ", still reads AI-made")
+        + "); the video gate decides after the render")
     return best
+
+
+def _complete(script: dict) -> bool:
+    """Every line of the draft has words (at least 90 % of its beats; a draft without beats is judged elsewhere)."""
+    beats = script.get("beats") or []
+    return not beats or sum(1 for b in beats if str(b.get("narration") or "").strip()) >= 0.9 * len(beats)
+
+
+def drop_empty_beats(script: dict, log=print) -> dict:
+    """Beats without words are dropped before the shot plan (a chapter title moves to the next spoken line)."""
+    beats = script.get("beats") or []
+    keep, carry = [], ""
+    for b in beats:
+        if not str(b.get("narration") or "").strip():
+            carry = carry or str(b.get("chapter") or "")
+            continue
+        if carry and not b.get("chapter"):
+            b = dict(b, chapter=carry)
+        carry = ""
+        keep.append(b)
+    if len(keep) == len(beats):
+        return script
+    log(f"Script: {len(beats) - len(keep)} empty line(s) dropped")
+    return dict(script, beats=keep)
+
+
+class ThinScript(RuntimeError):
+    """The finished script has far too few words to be a video: never voiced, drawn or rendered."""
+
+
+def check_words(channel: dict, script: dict, fmt: str) -> int:
+    """Raises ThinScript under 60 % of the channel's researched minimum (Shorts) or half the long minimum."""
+    words = sum(len(str(b.get("narration") or "").split()) for b in script.get("beats") or [])
+    spec = channel.get("spec") or {}
+    rng = _range(spec.get("long_words" if fmt == "long" else "short_words", ""))
+    floor = (rng[0] if rng else (LONG_MIN_WORDS if fmt == "long" else 0)) * (0.5 if fmt == "long" else 0.6)
+    if words < floor:
+        raise ThinScript(f"the script has only {words} words (needs at least {floor:.0f}); not rendered, written "
+                         "again on the next try")
+    return words
 
 
 def _facts_pass(script: dict) -> bool:
@@ -2993,6 +3067,8 @@ def make(brain, channel: dict, topic: str | None = None, fmt: str = "short", scr
         except Exception as e:  # noqa: BLE001 - SEO text must never stop a render
             log(f"SEO fill skipped: {e}")
     script = normalize_script(script)
+    script = drop_empty_beats(script, log)         # 30 Nov: a 13-of-15-empty-lines draft rendered as a silent clip
+    check_words(channel, script, fmt)              # far too few words: stop before voice, pictures and render
     if saga:                                       # P3s: the saga's cast looks + era before the shot plan, Part N title
         from . import saga as _saga
         script = _saga.seed(script, saga, channel.get("language", "en"))

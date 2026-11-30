@@ -13,7 +13,7 @@ from __future__ import annotations
 import time
 from datetime import timedelta
 
-PROMPT = """You plan a {kind} video for the channel "{channel}" ({niche}).
+PROMPT = """You plan a {kind} video for the channel "{channel}" ({niche}).{style}
 Planned topic (picked on the week's first day): {topic}
 Planned angle: {angle}
 What people are looking up TODAY that fits this channel:
@@ -75,6 +75,8 @@ def freshen_due(brain, hints: dict | None = None, now=None, log=print) -> int:
             data, _ = brain.ask_json("writer", PROMPT.format(
                 kind="long" if it.get("kind") == "long" else "short", channel=ch.get("name", it["channel"]),
                 niche=ch.get("niche", ""), topic=it.get("topic") or "", angle=it.get("angle") or "",
+                # 30 Nov: the channel's format notes too (the planner had them, the morning switch did not)
+                style=f"\nChannel format notes: {ch['topic_style']}" if ch.get("topic_style") else "",
                 trends="\n".join(f"- {t}" for t in tips[:5]), feelings="|".join(FEELINGS),
                 taken="; ".join(o[:80] for o in others[:12]) or "none",
                 repeat=REPEAT_LINE.format(twin=twin[:80]) if twin else ""), temperature=0.3)
