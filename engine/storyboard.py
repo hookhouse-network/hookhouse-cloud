@@ -131,13 +131,28 @@ def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chun
                                     lang=channel.get("language", "en"), era=style.get("visual_era") or "from the story",
                                     rules=_rules(channel), beats=lines,
                                     max_numbers=max(1, round(len(part) * (0.12 if fmt == "short" else 0.06))))
-        try:
-            data, _ = brain.ask_json("writer", prompt, temperature=0.4)
-        except Exception as e:  # noqa: BLE001 - no plan = old behaviour
-            log(f"  storyboard: writer failed ({e}); using the picture search")
-            return False
-        if not isinstance(data, dict):
-            return False
+        # 30 Nov: a Deep Blue long got 64 of 123 shots planned (a batch came back short) and one failed batch used to
+        # abort every batch after it; unplanned beats fall back to the photo search, which for Itihaas' 'ancient' era
+        # (Indian, non-stock, painting sources only) rarely fits. A short batch is asked once more (the better answer
+        # wins); a batch that still fails keeps the picture search and the other batches are planned anyway.
+        data, best_n = None, -1
+        for attempt in range(2):
+            try:
+                ans, _ = brain.ask_json("writer", prompt, temperature=0.4 if attempt == 0 else 0.2)
+            except Exception as e:  # noqa: BLE001 - this batch keeps the old picture search
+                log(f"  storyboard: writer failed on beats {start + 1}-{start + len(part)} ({type(e).__name__})")
+                continue
+            if not isinstance(ans, dict):
+                continue
+            n = sum(1 for s in ans.get("shots") or [] if isinstance(s, dict) and str(s.get("see", "")).strip())
+            if n > best_n:
+                data, best_n = ans, n
+            if n >= 0.6 * len(part):
+                break
+            if attempt == 0:
+                log(f"  storyboard: beats {start + 1}-{start + len(part)} came back with {n} shot(s); asking again")
+        if data is None:
+            continue
         got = data.get("bible") if isinstance(data.get("bible"), dict) else {}
         # 30 Nov (P3s sagas): the kept bible's cast wins per person, but people the writer adds stay in the cast
         bible = {**got, **bible, "cast": {**(got.get("cast") or {}), **(bible.get("cast") or {})}} if bible \

@@ -189,3 +189,14 @@ def test_a_correction_never_empties_a_line_and_no_fix_guts_the_script():
                             for k in range(1, 5)], "claims": []}])
     out2, applied2 = story.drop_wrong(gut, story.copy.deepcopy(five), ["x"])
     assert applied2 == 0 and len(out2["beats"]) == 5 and out2["claims"] == ["c"]      # refused whole: nothing lost
+
+
+def test_a_script_the_gate_would_hold_for_its_facts_is_never_rendered():
+    # 30 Nov: a Deep Blue long kept a wrong detail and still took 4.5 h of PC time before the gate held it
+    ch = {"content_rules": {"fact_check": True}}
+    with pytest.raises(story.FactsWrong, match="MBARI first filmed"):
+        story.check_facts(ch, {"_fact_check": _bad(WRONG)})
+    story.check_facts(ch, {"_fact_check": dict(CLEAN, warnings=["unsupported detail"])})   # warnings never block
+    story.check_facts(ch, {"_fact_check": {"checked": False, "ok": False, "problems": ["no sources"]}})
+    story.check_facts({"content_rules": {}}, {"_fact_check": _bad(WRONG)})                  # no fact rule: the gate
+    story.check_facts(ch, {})                                                                 # never asks either

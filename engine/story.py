@@ -3014,6 +3014,22 @@ def check_words(channel: dict, script: dict, fmt: str) -> int:
     return words
 
 
+class FactsWrong(RuntimeError):
+    """The finished script still states details the sources contradict: the content gate would hold the video."""
+
+
+def check_facts(channel: dict, script: dict) -> None:
+    """30 Nov: a story script whose fact check ran and failed is not rendered (the content gate holds exactly these:
+    'fact-check failed' -> a remake). The Deep Blue long of 30 Nov kept a wrong detail ('deleting did not help; the
+    video gate will hold it') and still spent 4.5 h of PC time (pictures, voice, a 1-hour render) before the hold.
+    The next try writes the script again instead, which is what the remake would have done after the render."""
+    fc = script.get("_fact_check")
+    if (channel.get("content_rules") or {}).get("fact_check") and isinstance(fc, dict) and fc.get("checked") \
+            and not fc.get("ok"):
+        wrong = "; ".join(str(x) for x in (fc.get("problems") or [])[:2])[:300]
+        raise FactsWrong(f"the facts still fail after the fixes ({wrong}); not rendered, written again on the next try")
+
+
 def _facts_pass(script: dict) -> bool:
     """Would the gate's fact part pass this draft? (no fact-check result yet: nothing is known against it)"""
     fc = script.get("_fact_check")
@@ -3069,6 +3085,7 @@ def make(brain, channel: dict, topic: str | None = None, fmt: str = "short", scr
     script = normalize_script(script)
     script = drop_empty_beats(script, log)         # 30 Nov: a 13-of-15-empty-lines draft rendered as a silent clip
     check_words(channel, script, fmt)              # far too few words: stop before voice, pictures and render
+    check_facts(channel, script)                   # facts the gate would hold: stop before voice, pictures, render
     if saga:                                       # P3s: the saga's cast looks + era before the shot plan, Part N title
         from . import saga as _saga
         script = _saga.seed(script, saga, channel.get("language", "en"))

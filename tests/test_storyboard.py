@@ -221,3 +221,26 @@ def test_pollinations_draws_and_blocks_when_pollen_is_gone(monkeypatch, tmp_path
     sb._block("cloudflare")
     monkeypatch.delenv("HF_TOKEN", raising=False)
     assert sb.images_blocked()
+
+
+def test_a_short_batch_is_asked_again_and_a_failed_one_never_stops_the_others():
+    # 30 Nov: a Deep Blue long got 64 of 123 shots planned; one failed batch used to abort every batch after it
+    s = _script(6)
+    answers = [RuntimeError("busy"), RuntimeError("busy"),                                  # beats 1-3: fail twice
+               {"shots": [{"i": 4, "type": "scene", "see": "a diver"}]},                    # beats 4-6: 1 of 3 ...
+               {"shots": [{"i": k, "type": "scene", "see": f"shot {k}"} for k in (4, 5, 6)]}]   # ... asked again
+
+    class B:
+        calls = 0
+
+        def ask_json(self, task, prompt, **k):
+            B.calls += 1
+            a = answers.pop(0)
+            if isinstance(a, Exception):
+                raise a
+            return a, None
+    logs = []
+    ok = sb.plan(B(), s, CH, log=logs.append, chunk=3)
+    assert B.calls == 4 and [b.get("see") for b in s["beats"]][3:] == ["shot 4", "shot 5", "shot 6"]
+    assert all("see" not in b for b in s["beats"][:3]) and not ok                # 3 of 6 planned: under 70 %
+    assert any("asking again" in m for m in logs)
