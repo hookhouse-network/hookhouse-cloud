@@ -336,11 +336,11 @@ def payhip_add(p, pid: str) -> str:
     # created it; only the product list says for sure. Listed = its title is on the dashboard (edit link returned).
     page_text = p.evaluate("() => document.body.innerText")[:300]
     want = _title_key(title_for(pid))
-    for _ in range(3):
+    for _ in range(6):            # 30 Nov: the Chore Chart Kit appeared on the list only after the 3 x 5 s checks
         mine = [u for u, t, _pub in payhip_rows(p) if _title_key(t) == want]
         if mine:
             return mine[0]
-        p.wait_for_timeout(5000)
+        p.wait_for_timeout(15000)
     raise RuntimeError(f"Payhip did not create the product (page after saving: {page_text!r})")
 
 

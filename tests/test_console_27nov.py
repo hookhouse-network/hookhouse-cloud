@@ -125,6 +125,7 @@ def test_queue_screen_has_no_internal_ids(monkeypatch):
 
 def test_accessibility_basics_and_friendly_failures(monkeypatch):
     monkeypatch.setattr(console, "_dash", lambda: "")
+    monkeypatch.setattr(console, "_log_tail", lambda n=25: "")   # 30 Nov: the live PC log had a real ConnectionError
     monkeypatch.setattr(console, "_sched", lambda: ({}, "shared queue unreachable (ConnectionError)"))
     monkeypatch.setattr(autopilot, "items", lambda back=3, ahead=9: [])
     c = TestClient(console.app, raise_server_exceptions=False)
