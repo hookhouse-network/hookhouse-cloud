@@ -106,15 +106,39 @@ class Client:
 
     def call(self, payload: dict) -> dict:
         body = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
-        ts = int(self.clock())
-        headers = {"content-type": "application/json", "x-hh-ts": str(ts), "x-hh-sig": sign(self.key, ts, body)}
-        if self.transport:
-            return self.transport(body, headers)
         import requests
-        r = requests.post(f"{self.url}/api/ledger", data=body.encode(), headers=headers, timeout=20)
-        if r.status_code != 200:
-            raise RuntimeError(f"ledger API {r.status_code}: {r.text[:200]}")
-        return r.json()
+        for attempt in range(2):
+            ts = int(self.clock() + CLOCK_OFFSET[0])
+            headers = {"content-type": "application/json", "x-hh-ts": str(ts), "x-hh-sig": sign(self.key, ts, body)}
+            if self.transport:
+                return self.transport(body, headers)
+            r = requests.post(f"{self.url}/api/ledger", data=body.encode(), headers=headers, timeout=20)
+            if r.status_code == 401 and attempt == 0:          # a drifted clock (the Worker allows +-300 s)?
+                skew = server_skew(r, self.clock())
+                if skew is not None and abs(skew - CLOCK_OFFSET[0]) > SKEW_FIX_S:
+                    CLOCK_OFFSET[0] = skew                     # signed with the server's time from now on
+                    continue
+            if r.status_code != 200:
+                raise RuntimeError(f"ledger API {r.status_code}: {r.text[:200]}")
+            return r.json()
+        raise RuntimeError("ledger API 401: no")
+
+
+# 30 Nov: the PC's scheduler got 'ledger API 401' 105 times over about a day (the shared queue unreachable, claim
+# files used instead) while the same key worked from the cloud; the Worker refuses a timestamp more than 300 s off,
+# and a laptop's clock drifts around sleep. On a 401 the client reads the server's Date header and, when the clocks
+# differ, signs with the server's time (a wrong key still fails as before).
+CLOCK_OFFSET = [0.0]
+SKEW_FIX_S = 60
+
+
+def server_skew(resp, now: float) -> float | None:
+    """Seconds to add to this machine's clock to match the server (its Date header), or None."""
+    try:
+        import email.utils
+        return email.utils.parsedate_to_datetime(resp.headers["Date"]).timestamp() - now
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return None
 
 
 def _row(conn: sqlite3.Connection, tbl: str, key: dict) -> dict | None:
