@@ -370,6 +370,7 @@ def catch_up_platforms(store, log=_log, max_per_run: int = 4) -> int:
     catch_up), so a platform that isn't connected can't make it repeat or double post."""
     from .. import autopilot
     from ..publish import upload_item
+    from ..platforms import parked
     s = autopilot._load()
     tried = s.get("catch_up", {})
     cutoff, n = time.time() - CATCH_UP_DAYS * 86400, 0
@@ -379,7 +380,7 @@ def catch_up_platforms(store, log=_log, max_per_run: int = 4) -> int:
         if it.get("status") != "posted" or (it.get("posted_at") or 0) < cutoff:
             continue
         missing = [p for p in CATCH_UP_PLATFORMS
-                   if p not in posted_platforms(it["id"]) and f"{it['id']}|{p}" not in tried]
+                   if not parked(p) and p not in posted_platforms(it["id"]) and f"{it['id']}|{p}" not in tried]
         if not missing:
             continue
         for p in missing:                                  # record first: never twice, even if the upload crashes

@@ -113,6 +113,23 @@ def test_spacing_between_posts_on_one_account():
     assert g.check("telegram", "c1")[0]
 
 
+def test_meta_refusal_means_one_try_a_day_without_using_an_attempt(env, monkeypatch):
+    # 30 Nov: Facebook refused Unsolved's Reels 12 times in 70 min; owner rule: Meta refusals retry once a day at most
+    calls = []
+    no = "Facebook refused the Reel: (#200) Subject does not have permission to post videos on this target"
+    _uploader(monkeypatch, {"facebook": no}, calls)
+    pq.enqueue("2099-01-05", _it(), ["facebook"])
+    pq.drain(lambda m: None)
+    j = pq.queued("a")[0]
+    assert calls == [("facebook",)] and j["state"] == "queued" and j["attempts"] == 0
+    assert j["run_after"] > time.time() + 3600 * 23
+    g = gv.Governor(publish.LOG)                                      # a later run reads the refusal from the log
+    ok, _, why = g.check("facebook", "unsolved_after_dark")
+    assert not ok and "one try a day" in why
+    assert g.check("facebook", "other")[0] and g.check("youtube", "unsolved_after_dark")[0]
+    assert not g.refusal("facebook", "c", "ConnectionError: reset")   # ordinary errors keep their normal retry
+
+
 def test_youtube_quota_waits_until_pacific_midnight():
     g = gv.Governor(now=1_800_000_000.0, youtube_ok=lambda: False)
     ok, retry_at, _ = g.check("youtube", "c1")

@@ -235,6 +235,18 @@ def _yt_reason(resp) -> str:
         return ""
 
 
+def _yt_raise(resp) -> None:
+    """raise_for_status with YouTube's own reason in the message. 30 Nov: playlist / caption calls logged only
+    "403 Forbidden", so quotaExceeded, forbidden and made-for-kids refusals looked the same in the publish log."""
+    try:
+        resp.raise_for_status()
+    except requests.HTTPError as e:
+        why = _yt_reason(resp)
+        if not why:
+            raise
+        raise requests.HTTPError(f"{e} (YouTube reason: {why})", response=resp) from e
+
+
 def youtube_delete(channel_id: str, video_id: str, session=HTTP) -> bool:
     """Removes a scheduled upload (used when the owner changes or rejects a video after approving it)."""
     try:
@@ -415,7 +427,7 @@ def youtube_captions(channel_id: str, video_id: str, srt: Path, language: str, s
     r = session.post("https://www.googleapis.com/upload/youtube/v3/captions?uploadType=multipart&part=snippet",
                      headers={"Authorization": f"Bearer {token}",
                               "Content-Type": f"multipart/related; boundary={boundary}"}, data=body, timeout=120)
-    r.raise_for_status()
+    _yt_raise(r)
     add_quota(CAPTION_UNITS)
     act.done, act.result = True, {"caption_id": r.json().get("id")}
     _log(act)
@@ -441,7 +453,7 @@ def youtube_add_to_playlist(channel_id: str, video_id: str, playlist_id: str, se
             _log(act)
             return act
         time.sleep(20 * (attempt + 1))
-    r.raise_for_status()
+    _yt_raise(r)
     add_quota(50)
     act.done, act.result = True, {"playlist_item": r.json().get("id")}
     _log(act)
@@ -1041,7 +1053,12 @@ def upload_item(it: dict, dry_run: bool = True, session=HTTP, platforms=("youtub
         link = _hub_link(it)
         meta["description"] = (str(meta.get("description") or "").rstrip() + "\n\n▶ The full story on this channel: "
                                + str(it["hub"])[:90] + (f" {link}" if link else ""))
-    from .platforms import allowed as _allowed, campaign_allows as _campaign_ok
+    from .platforms import allowed as _allowed, campaign_allows as _campaign_ok, parked as _parked
+    for p in [p for p in platforms if _parked(p)]:            # post: later (e.g. Dailymotion since 29 Nov)
+        act = Action(p, it["channel"], it["id"], f"SKIPPED: {p} is parked (platforms.yaml post: later)")
+        act.details["dry_run"] = True
+        actions.append(act)
+    platforms = tuple(p for p in platforms if not _parked(p))
     try:
         from .config import channel as _get_channel
         _ch = _get_channel(it["channel"])

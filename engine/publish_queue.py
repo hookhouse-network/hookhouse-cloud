@@ -275,6 +275,8 @@ def _post_one(item_id, js, found, led, gov, worker, counts, log) -> None:
             counts["skipped"] += 1
         else:
             retry_at = time.time() + 3600 if verdict == "quota" else None
+            if gov.refusal(p, it["channel"], why):          # Meta said no (permission / restriction): one try a day,
+                verdict, retry_at = "quota", gov.check(p, it["channel"])[1]   # a wait that costs no attempt
             state = led.fail(j["id"], worker, why, kind=verdict, retry_at=retry_at)
             if state == "dead":
                 dead.append((p, why))

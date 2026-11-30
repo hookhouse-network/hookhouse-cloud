@@ -35,7 +35,7 @@ def test_catch_up_posts_only_missing_platforms_once(tmp_path, monkeypatch):
         return [FakeAct(p, it["id"]) for p in platforms]
     monkeypatch.setattr(publish, "upload_item", fake_upload)
     assert runner.catch_up_platforms(None, log=lambda m: None) == 1
-    assert calls == [("facebook", "threads", "dailymotion")]           # instagram already had it: not again
+    assert calls == [("facebook", "threads")]       # instagram already had it: not again; dailymotion parked (30 Nov)
     assert runner.catch_up_platforms(None, log=lambda m: None) == 0    # tried once: never repeated
     assert len(calls) == 1
 

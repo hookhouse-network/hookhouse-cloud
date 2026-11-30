@@ -406,3 +406,201 @@ meal_planner_kit:                       # 26 Nov (P6 week 2): in season Jan + Se
               "Shop once, with the list"]
     - kind: notes
       title: "NOTES"
+
+chore_chart_kit:                        # 29 Nov (P6 week 3): in season Jan / Jun / Sep (new-year and school-year routines)
+  idea: chore_chart
+  file: Kids_Chore_Reward_Chart_Printable.pdf
+  footer: "Kids Chore & Reward Chart · HookHouse Media"
+  title: "Kids Chore Chart Printable | Reward Chart, Daily Routine & Responsibility Tracker PDF"
+  price_usd: "$3"
+  price_inr: "₹79"
+  channel: bloop_and_friends
+  description: >-
+    Make helping at home a game. 12 printable pages: how to set up chores that stick, an age-by-age chore ideas
+    list (ages 3 to 10), four weekly chore charts with star boxes, morning and bedtime routine checklists, a reward
+    menu to fill in together, a points tracker and a family helper certificate. US Letter and A4 included. Print
+    any page as often as you like.
+  tags: [chore chart printable, kids chore chart, reward chart, kids routine chart, responsibility chart,
+         behavior chart, daily routine printable]
+  promo_angles:
+    - "Ages 3 to 10: the right chores for every age"
+    - "Stars, not nagging: how a reward menu works"
+    - "A calm morning routine in 5 easy steps"
+  cover:
+    top: "PRINTABLE PDF"
+    head: ["KIDS CHORE", "& REWARD CHART"]
+    sub: "Helping at home, made into a game"
+    bg: ["#3A86FF", "#8EC5FF"]
+    accent: "#FFBE0B"
+    pages: [2, 4, 8]
+    feats: ["Chores by age 3-10", "4 weekly star charts", "Routines + reward menu", "US Letter + A4"]
+  copy:
+    hook: "Swap nagging for stars: a chore chart kids actually want to fill in."
+    inside:
+      - "How to set up chores that stick, step by step"
+      - "Chore ideas by age, from 3 to 10"
+      - "4 weekly chore charts with star boxes"
+      - "Morning and bedtime routine checklists"
+      - "A reward menu, a points tracker and a helper certificate"
+    who: "Parents of children aged 3 to 10 who want calmer mornings and a fair way to share jobs at home."
+    how: "Download once, print any page as often as you like and fill it in together."
+    note: "US Letter and A4 included."
+    kdp: "Kids chore and reward chart: chores by age, weekly star charts, routines and a reward menu."
+    social: "Kids chore chart + reward menu"
+  pages:
+    - kind: cover
+      title: "KIDS CHORE & REWARD CHART"
+      sub: "Helping at home, made into a game"
+      lines: ["Small jobs.", "Big stars.", "Calmer mornings."]
+    - kind: steps
+      title: "HOW TO USE IT"
+      sub: "Set it up together in 10 minutes"
+      blocks:
+        - head: "1. Pick 3 to 5 chores"
+          text: "Use the chores-by-age page. Start small: a few jobs done every day beat a long list."
+        - head: "2. Fill in the reward menu together"
+          text: "Let your child choose rewards (a story, a park trip, picking dinner) and agree on the stars each costs."
+        - head: "3. Stars every evening"
+          text: "Colour a star for each job done. Praise the effort, not just the result."
+        - head: "4. Count the points on Sunday"
+          text: "Add up the week on the points tracker and swap stars for a reward from the menu."
+        - head: "5. Celebrate with the certificate"
+          text: "After a great month, fill in the helper certificate and put it on the fridge."
+    - kind: table
+      title: "CHORES BY AGE"
+      sub: "Pick jobs that fit"
+      columns: [["Age", 14], ["Chore ideas", 62], ["Picked", 24]]
+      rows: 8
+      row_labels: ["3-4", "3-4", "5-6", "5-6", "7-8", "7-8", "9-10", "9-10"]
+    - kind: table
+      title: "WEEKLY CHORE CHART"
+      sub: "Colour a star for every job done"
+      fields: ["Name: ______________", "Week of: ______________"]
+      columns: [["Chore", 30], ["Mon", 10], ["Tue", 10], ["Wed", 10], ["Thu", 10], ["Fri", 10], ["Sat", 10], ["Sun", 10]]
+      rows: 8
+      repeat: 4
+    - kind: milestones
+      title: "MORNING ROUTINE"
+      sub: "Tick each step"
+      items: ["Get up and make the bed", "Wash face and brush teeth", "Get dressed", "Eat breakfast",
+              "Pack the school bag"]
+    - kind: milestones
+      title: "BEDTIME ROUTINE"
+      sub: "Tick each step"
+      items: ["Tidy toys away", "Bath or wash", "Pyjamas on", "Brush teeth", "Story time"]
+    - kind: table
+      title: "REWARD MENU"
+      sub: "Choose together: what can stars buy?"
+      columns: [["Reward", 60], ["Stars", 20], ["Got it", 20]]
+      rows: 12
+    - kind: table
+      title: "POINTS TRACKER"
+      sub: "Add up each week"
+      columns: [["Week", 20], ["Stars earned", 25], ["Stars spent", 25], ["Left", 15], ["Note", 15]]
+      rows: 12
+    - kind: notes
+      title: "HELPER CERTIFICATE"
+
+creator_planner_kit:                    # 29 Nov (P6 week 3): in season Jan / Feb / Sep (new-year channel goals)
+  idea: yt_planner
+  file: YouTube_Content_Planner_Printable.pdf
+  footer: "YouTube Content Planner · HookHouse Media"
+  title: "YouTube Content Planner Printable | Video Ideas, Upload Calendar & Channel Growth Tracker PDF"
+  price_usd: "$4"
+  price_inr: "₹99"
+  channel: money_cheat_codes
+  description: >-
+    Plan videos like a channel that posts on schedule. 13 printable pages: a simple weekly workflow, a video ideas
+    bank, four monthly upload calendars, a video planner (hook, title, thumbnail, script outline) to reuse for every
+    video, a Shorts planner, a channel stats tracker and a collaboration log. Works for YouTube, Shorts, Instagram
+    Reels and more. US Letter and A4 included. Print any page as often as you like.
+  tags: [youtube planner printable, content planner, youtuber planner, video planner, content calendar,
+         creator planner, social media planner]
+  promo_angles:
+    - "The 5-part video plan: hook, title, thumbnail, script, call to action"
+    - "One idea bank, never stuck on what to post next"
+    - "Track the numbers that grow a channel"
+  cover:
+    top: "PRINTABLE PDF"
+    head: ["YOUTUBE", "CONTENT PLANNER"]
+    sub: "Plan, film and post on schedule"
+    bg: ["#C1121F", "#FF6B6B"]
+    accent: "#FFFFFF"
+    pages: [2, 4, 8]
+    feats: ["Video ideas bank", "4 upload calendars", "Video + Shorts planners", "US Letter + A4"]
+  copy:
+    hook: "Never stare at a blank screen again: plan every video in one place."
+    inside:
+      - "A simple weekly creator workflow, step by step"
+      - "A video ideas bank"
+      - "4 monthly upload calendars"
+      - "A reusable video planner: hook, title, thumbnail, script outline"
+      - "A Shorts planner, a channel stats tracker and a collaboration log"
+    who: "New and growing YouTubers and creators who want to post on a steady schedule."
+    how: "Download once, print any page as often as you like and fill it in by hand."
+    note: "US Letter and A4 included."
+    kdp: "YouTube content planner: video ideas, upload calendars, video and Shorts planners and a stats tracker."
+    social: "YouTube content planner for creators"
+  pages:
+    - kind: cover
+      title: "YOUTUBE CONTENT PLANNER"
+      sub: "Plan, film and post on schedule"
+      lines: ["Ideas in one place.", "A plan for every video.", "Numbers that show growth."]
+    - kind: steps
+      title: "HOW TO USE IT"
+      sub: "A simple weekly workflow"
+      blocks:
+        - head: "1. Collect ideas all week"
+          text: "Write every idea in the ideas bank the moment you have it, with why viewers would click."
+        - head: "2. Plan the month"
+          text: "Put your best ideas on the upload calendar. A steady schedule beats bursts."
+        - head: "3. Plan each video"
+          text: "Use the video planner: hook in the first 3 seconds, a clear title, a thumbnail idea, then the outline."
+        - head: "4. Film and edit in batches"
+          text: "Record two or three videos in one session to save time."
+        - head: "5. Check the numbers weekly"
+          text: "Fill in the stats tracker and keep doing what works."
+    - kind: table
+      title: "VIDEO IDEAS BANK"
+      sub: "Write every idea down"
+      columns: [["Idea", 46], ["Why they'd click", 34], ["Priority", 20]]
+      rows: 18
+      repeat: 2
+    - kind: table
+      title: "UPLOAD CALENDAR"
+      sub: "One month at a glance"
+      fields: ["Month: ______________"]
+      columns: [["Date", 14], ["Video", 46], ["Status", 20], ["Posted", 20]]
+      rows: 16
+      repeat: 4
+    - kind: steps
+      title: "VIDEO PLANNER"
+      sub: "Copy this page for every video"
+      blocks:
+        - head: "Hook (first 3 seconds)"
+          text: "______________________________________________"
+        - head: "Title"
+          text: "______________________________________________"
+        - head: "Thumbnail idea"
+          text: "______________________________________________"
+        - head: "Script outline"
+          text: "1. ________  2. ________  3. ________"
+        - head: "Call to action"
+          text: "______________________________________________"
+    - kind: table
+      title: "SHORTS PLANNER"
+      sub: "Quick ideas, quick wins"
+      columns: [["Short idea", 50], ["Hook", 30], ["Posted", 20]]
+      rows: 16
+    - kind: table
+      title: "CHANNEL STATS TRACKER"
+      sub: "Check every week"
+      columns: [["Week", 16], ["Subscribers", 20], ["Views", 20], ["Watch time", 22], ["Best video", 22]]
+      rows: 12
+    - kind: table
+      title: "COLLABORATION LOG"
+      sub: "Who you worked with"
+      columns: [["Creator", 30], ["Idea", 40], ["Date", 15], ["Status", 15]]
+      rows: 12
+    - kind: notes
+      title: "NOTES"

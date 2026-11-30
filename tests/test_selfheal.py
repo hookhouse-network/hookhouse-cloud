@@ -358,3 +358,16 @@ def test_gate_holds_are_content_items_rules_are_not_failures_and_old_items_close
     assert r.get("skipped") and len(heal.open_items()) == 1          # a routing rule worked: not queued
     heal.report("upload:x", "weird crash", now=time.time() - 5 * 86400)
     assert all("weird" not in s for s, _ in heal.open_items())       # not seen for 3+ days: closed as stale
+
+
+def test_parked_platforms_get_a_review_but_no_heal_items(monkeypatch):
+    # 30 Nov: Dailymotion (post: later) raised five "0 views" items the day after it was parked
+    vids = [_v(f"z{i}", 0) for i in range(4)]
+    monkeypatch.setattr(daily_review, "collect", lambda now=None, days=7: {("dailymotion", "brain_snack"): vids,
+                                                                           ("youtube", "brain_snack"): vids})
+    monkeypatch.setattr(daily_review, "_registry", lambda: {"dailymotion": {"post": "later"}, "youtube": {"post": "auto"}})
+    raised = []
+    monkeypatch.setattr(heal, "improve", lambda sig, *a, **k: raised.append(sig))
+    out = daily_review.run(ai=False, send=lambda *a: None, log=lambda m: None)
+    assert out["reports"] == 2
+    assert raised == ["not_shown:youtube:brain_snack"]

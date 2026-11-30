@@ -3,3 +3,7 @@
 resolve:
   - signature: "preflight:Instagram stream_clips"
     why: "29 Nov: Stream Clips' campaign brief never allows Instagram; the preflight no longer tests that login (72e56a7, a559442)"
+  - signature: "mail:cloudflare: Cloudflare"
+    why: "30 Nov: KV '50 % reached' notices; engine/cloud/kv_budget.py handles that level (day ended ~300/1,000 writes) and mail_watch now skips them below 90 %"
+  - signature: "improve:not_shown:dailymotion:"
+    why: "30 Nov: Dailymotion is parked (platforms.yaml post: later, 29 Nov); daily_review no longer raises items for parked platforms"

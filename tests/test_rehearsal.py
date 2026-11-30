@@ -156,6 +156,8 @@ def _item():
 
 
 def test_full_posting_day(day, monkeypatch):
+    from engine import platforms
+    monkeypatch.setattr(platforms, "parked", lambda p: False)   # 30 Nov: Dailymotion is parked; keep its upload rehearsed
     net = day["net"]
     autopilot._ask_due(lambda m: None)                                         # 1) the question reaches the phone
     assert net.find("POST", "sendVideo") or net.find("POST", "sendMessage")

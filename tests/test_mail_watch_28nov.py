@@ -78,3 +78,12 @@ def test_pc_reports_reach_the_cloud_heal_queue(monkeypatch):
     assert mw.merge_reports(store, log=lambda *a: None) == 1   # ... the cloud files them
     assert filed == [("mail:pinterest", "Pinterest: Your account status has changed")]
     assert not store.files                                  # and the upload is gone
+
+
+def test_kv_usage_mails_below_90_are_handled_by_the_budget():
+    # 30 Nov: Cloudflare's "50 % reached" mails became unexplained-failure heal items; kv_budget handles that level
+    def row(pct):
+        return {"from": "noreply@notify.cloudflare.com", "name": "Cloudflare", "date": "30 Nov",
+                "subject": f"[Alert] KV daily operation limit {pct}% reached for account: x", "snippet": ""}
+    assert mw.classify([row(50), row(75)]) == []
+    assert len(mw.classify([row(90)])) == 1

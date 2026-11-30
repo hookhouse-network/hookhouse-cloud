@@ -237,6 +237,15 @@ def planner_hints(channel: str) -> list[str]:
             [f"Topic idea from what worked: {x}" for x in i["next_topics"][:3]])
 
 
+def _registry() -> dict:
+    try:
+        from .platforms import registry
+        return registry()
+    except Exception as e:  # noqa: BLE001 - no registry: treat every platform as live (items still raised)
+        noted("daily review: platform registry", e)
+        return {}
+
+
 def run(brain=None, memory=None, log=print, now: float | None = None, send=None, ai: bool = True) -> dict:
     from . import heal
     from .config import channels
@@ -277,13 +286,16 @@ def run(brain=None, memory=None, log=print, now: float | None = None, send=None,
                         else:
                             memory.add("playbook", text, channel=cid,
                                        meta={"source": "daily_review", "day": day, "platform": platform})
+        # 30 Nov: a parked platform (platforms.yaml post: later, e.g. Dailymotion) still gets its review, but no heal
+        # items: nothing new is posted there, so "rework the template" / "check the account" can't be acted on
+        parked = (_registry().get(platform) or {}).get("post") == "later"
         not_shown = [b for b in rep["bad"] if "0 views" in b]
-        if len(not_shown) >= 3:
+        if len(not_shown) >= 3 and not parked:
             heal.improve(f"not_shown:{platform}:{cid}", "reach", f"{ch['name']} on {platform}: {len(not_shown)} "
                          f"videos got 0 views after a day", "Check the account status (restricted? made-for-kids? "
                          "new-account test), first frame and title of these videos.", evidence="; ".join(not_shown[:3]),
                          channel=cid, platform=platform)
-        if len(rep["weak"]) >= 4:
+        if len(rep["weak"]) >= 4 and not parked:
             heal.improve(f"weak:{platform}:{cid}", "content", f"{ch['name']} on {platform}: {len(rep['weak'])} weak "
                          "points this week", "Rework this channel's hook/pacing template using the review's "
                          "lessons.", evidence="; ".join(rep["weak"][:3]), channel=cid, platform=platform)

@@ -21,6 +21,18 @@ WARN = re.compile(r"restrict|deactivat|suspend|disabled|banned|violat|policy|ver
                   re.I)
 NOISE = re.compile(r"tips|how pinterest works|steps away|black friday|sale|join cloudflare|thanksgiving|"
                    r"you.re back on", re.I)
+# Notices the system already handles itself: Cloudflare's KV usage mails below 90 % (engine/cloud/kv_budget.py pauses
+# our writes at 55/75/97 % and alerts the owner at 70 %). 30 Nov: three "50 % reached" mails became "unexplained
+# failure" heal items although the day ended at ~300 of 1,000 writes.
+KV_ALERT = re.compile(r"KV daily operation limit (\d+)\s*%", re.I)
+KV_ALERT_FROM = 90
+
+
+def handled(r: dict) -> bool:
+    m = KV_ALERT.search(f"{r.get('subject', '')} {r.get('snippet', '')}")
+    return bool(m) and int(m.group(1)) < KV_ALERT_FROM
+
+
 TRUSTED = ("facebook.com", "instagram.com", "github.com", "cloudflare.com", "pinterest.com", "google.com",
            "youtube.com", "tiktok.com", "threads.net", "dailymotion.com", "payhip.com", "gumroad.com", "rumble.com",
            "meta.com", "amazon.com")
@@ -32,7 +44,7 @@ def classify(rows: list[dict]) -> list[dict]:
     for r in rows:
         subject, snippet, sender = r.get("subject", ""), r.get("snippet", ""), (r.get("from") or "").lower()
         text = f"{subject} {snippet}"
-        if not WARN.search(text) or NOISE.search(subject):
+        if not WARN.search(text) or NOISE.search(subject) or handled(r):
             continue
         r = dict(r, trusted=any(sender.endswith(d) or f".{d}" in sender or f"@{d}" in sender for d in TRUSTED))
         out.append(r)

@@ -90,6 +90,12 @@ def mode(ch: dict, platform: str) -> str:
     return "winners" if m == "auto" and not connected(ch, platform) else m
 
 
+def parked(platform: str) -> bool:
+    """platforms.yaml post: later = nothing new goes there. 30 Nov: Dailymotion was parked on 29 Nov (41 uploads, 2 views)
+    but kept getting ~11 uploads a day, because the upload path only checked allowed(), never the posting mode."""
+    return (registry().get(platform) or {}).get("post") == "later"
+
+
 def by_mode(ch: dict, mode_: str, meta: dict | None = None) -> list[str]:
     """Platforms of one posting mode (auto / winners / later) this channel's video may use."""
     return [p for p in registry() if mode(ch, p) == mode_ and allowed(ch, p, meta)]

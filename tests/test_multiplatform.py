@@ -42,8 +42,24 @@ def test_upload_skips_platforms_a_campaign_does_not_license(tmp_path, monkeypatc
     acts = publish.upload_item({"id": "i", "channel": "hot_take_hq", "channel_name": "H", "out_dir": str(out),
                                 "file": "clip_01.mp4", "publish_at": ""}, dry_run=True,
                                platforms=("youtube", "instagram", "facebook", "dailymotion"))
-    skipped = {a.platform for a in acts if a.what.startswith("SKIPPED: not for")}
+    skipped = {a.platform for a in acts if a.what.startswith("SKIPPED")}
     assert skipped == {"instagram", "facebook", "dailymotion"}
+
+
+def test_parked_platforms_get_nothing_new(tmp_path, monkeypatch):
+    # 30 Nov: Dailymotion (post: later since 29 Nov) still got ~11 uploads a day
+    monkeypatch.setattr(publish, "LOG", tmp_path / "log.jsonl")
+    reg = {**platforms.registry(), "dailymotion": {**platforms.registry()["dailymotion"], "post": "later"}}
+    monkeypatch.setattr(platforms, "registry", lambda: reg)
+    out = tmp_path / "c"
+    out.mkdir()
+    (out / "reel.mp4").write_bytes(b"x")
+    called = []
+    monkeypatch.setattr(publish, "dailymotion_upload", lambda *a, **k: called.append(1))
+    acts = publish.upload_item({"id": "i", "channel": "unsolved_after_dark", "channel_name": "U", "out_dir": str(out),
+                                "file": "reel.mp4", "publish_at": ""}, dry_run=True, platforms=("dailymotion",))
+    assert any(a.platform == "dailymotion" and "parked" in a.what for a in acts) and not called
+    assert platforms.parked("dailymotion") and not platforms.parked("youtube")
 
 
 class R:
