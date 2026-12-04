@@ -274,9 +274,7 @@ Suggest {n} different video topics. Rules (owner 19 Nov: our videos look outdate
 trending, funny, emotional, nostalgic, interesting):
 - SCROLL-STOP FIRST: a stranger scrolling the feed must stop for the title alone. Score each topic 1-10 for that
   ("scroll_stop"); only topics you honestly score 8+ count.
-- CURRENT: at least 2 of every 3 topics tie into something people talk about THIS week (the live trends below, a match,
-  a film or show, a festival, the season, a viral moment, a new gadget or price). The rest must still connect to the
-  viewer's life today; never a dusty history lesson for its own sake.
+{current}
 - FEELING: each topic delivers ONE strong feeling: funny, emotional, nostalgic, shocking, satisfying, relatable or awe.
   Mix the feelings across the week.
 - Each topic is specific (a named person, event, place, object or question) and true, checkable in solid sources.
@@ -340,6 +338,20 @@ def past_topics(channel_id: str, limit: int = 80) -> list[str]:
     return out[:limit]
 
 
+# 4 Dec: "2 of every 3 topics tie into THIS week" made the free topic models invent news for evergreen subjects ("Why
+# now: National Geographic podcast release", "Starlink data shows a magnetic pulse before Flight 19", "finally
+# declassified"); the fact-check then held the scripts. Current hooks must be real; a channel of famous documented
+# subjects (news_trends: false) gets the evergreen rule instead.
+CURRENT_RULE = """- CURRENT: at least 2 of every 3 topics tie into something people really talk about THIS week (the live trends
+  below, a match, a film or show, a festival, the season, a viral moment, a new gadget or price). The rest must still
+  connect to the viewer's life today; never a dusty history lesson for its own sake. Never invent news, a release, a
+  study, a declassified file or a discovery to make a topic current: when nothing real fits, connect the topic to the
+  viewer's life or the season instead."""
+EVERGREEN_RULE = """- EVERGREEN: this channel tells famous, well-documented subjects, so a topic needs no news hook. Tie one to the
+  season or a real anniversary only when it truly fits, write "evergreen" as its now_hook otherwise, and never invent
+  news, a release, a study, a declassified file or a discovery."""
+
+
 def _weak(t: dict, floor: int = 7) -> bool:
     """A topic the writer scored under `floor` for stopping the scroll (missing score = kept)."""
     try:
@@ -388,6 +400,7 @@ def pick_topics(brain, ch: dict, n: int, memory=None, hints: list[str] | None = 
         audience="United States viewers" if ch["market"] == "US" else "Indian viewers",
         language="Hindi" if ch.get("language") == "hi" else "English",
         today=datetime.now(_zone()).strftime("%d %B %Y"),
+        current=EVERGREEN_RULE if ch.get("news_trends") is False else CURRENT_RULE,
         avoid="; ".join(avoid) if avoid else "(none yet)",
         taken="; ".join(taken) if taken else "(none yet)",
         style=f"Format notes for this channel: {ch['topic_style']}\n" if ch.get("topic_style") else "",

@@ -55,7 +55,30 @@ def test_weak_topics_dropped():
 
 def test_topic_prompt_asks_for_feeling_and_now():
     assert "scroll_stop" in weekly.TOPIC_PROMPT and "feeling" in weekly.TOPIC_PROMPT
-    assert "CURRENT" in weekly.TOPIC_PROMPT
+    assert "{current}" in weekly.TOPIC_PROMPT and "CURRENT" in weekly.CURRENT_RULE
+
+
+def test_current_hooks_must_be_real_and_evergreen_channels_need_none(monkeypatch):
+    """4 Dec: '2 of every 3 topics tie into THIS week' made the models invent news for old mysteries ('Why now:
+    National Geographic podcast release', 'Starlink data ... before Flight 19'); a news_trends: false channel gets the
+    evergreen rule, every other channel the current rule with 'never invent news'."""
+    assert "Never invent news" in weekly.CURRENT_RULE and "never invent" in weekly.EVERGREEN_RULE
+    asked = []
+
+    class Brain:
+        def ask_json(self, role, prompt, temperature=0.9):
+            asked.append(prompt)
+            return {"topics": [{"topic": "The Mary Celeste's untouched cargo", "angle": "a", "scroll_stop": 9}]}, \
+                type("R", (), {"provider": "test"})()
+    monkeypatch.setattr(weekly, "past_topics", lambda cid: [])
+    monkeypatch.setattr("engine.topic_bank.hints", lambda cid, avoid=None: [])
+    monkeypatch.setattr("engine.topic_proof.proof", lambda topic, ch, log=print: {"tier": "unknown"})
+    for news, rule in ((False, "EVERGREEN"), (None, "CURRENT")):
+        ch = {"id": "x", "name": "X", "niche": "mysteries", "market": "US", "type": "story"}
+        if news is not None:
+            ch["news_trends"] = news
+        weekly.pick_topics(Brain(), ch, 1, log=lambda *a: None)
+        assert f"- {rule}:" in asked[-1] and "{current}" not in asked[-1]
 
 
 def test_youtube_trending_hint_and_market():
