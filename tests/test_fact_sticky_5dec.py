@@ -113,6 +113,9 @@ def test_a_miscounted_claim_number_passes_nothing(monkeypatch):
                                  "unsupported": []}]), _script(A, B, C), known=known)
     assert not v["ok"] and known == {}
     assert story._claim_no({"claim": 3, "why": "the battle was fought in 1671"}, [A, B, C]) == 2   # agrees: kept
+    hindi = "मीर जुमला के हमलों ने अहोम साम्राज्य को अंदर से तोड़ दिया था"      # an English explanation of a Hindi
+    assert story._claim_no({"claim": 2, "why": "the reference says Mir Jumla's invasion left the Ahom army and "
+                                               "Lachit Borphukan weakened"}, [A, hindi, C]) == 1   # claim: kept
 
 
 def test_the_checker_is_asked_for_numbered_answers():

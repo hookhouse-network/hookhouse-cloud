@@ -1004,10 +1004,13 @@ def _claim_no(item, claims: list[str]) -> int | None:
                 return None
             # a miscounted number would pass the claim really meant: when the explanation's words clearly belong to
             # another claim and share nothing with this one, the entry is tied to nothing (all are asked again)
+            # (only for a claim written in Latin letters: a Hindi claim shares no words with an English explanation)
             why = _content_words(" ".join(str(v) for key, v in item.items() if key not in _NO_KEYS))
-            own = len(why & _content_words(claims[n - 1]))
+            mine = _content_words(claims[n - 1])
+            own = len(why & mine)
             other = max((len(why & _content_words(c)) for j, c in enumerate(claims) if j != n - 1), default=0)
-            return None if (why and own == 0 and other >= 2) else n - 1
+            latin = sum(1 for w in mine if w.isascii() and not w.isdigit()) >= 2
+            return None if (why and latin and own == 0 and other >= 2) else n - 1
         text = " ".join(str(v) for v in item.values())
     else:
         text = str(item)
