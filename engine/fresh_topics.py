@@ -90,6 +90,13 @@ def freshen_due(brain, hints: dict | None = None, now=None, log=print) -> int:
                 log(f"fresh topics: {it['id']} kept (the switch '{str(data['topic'])[:60]}' repeats '{dup[:60]}')")
                 autopilot.update_item(start, it["id"], **fields)
                 continue
+            from .trends import avoided
+            hit = avoided(it.get("channel", ""), data.get("topic", ""), data.get("angle", ""))
+            if hit:                                  # 5 Dec: 'Salesforce 11% Stock Crash' on Money Cheat Codes
+                log(f"fresh topics: {it['id']} kept (the switch '{str(data['topic'])[:60]}' is about '{hit}', which "
+                    "this channel never makes)")
+                autopilot.update_item(start, it["id"], **fields)
+                continue
             feeling = str(data.get("feeling") or "").strip().lower()
             why = str(data.get("why") or "")[:300]
             # 24 Nov: the new topic's own hook and feeling, never the replaced topic's

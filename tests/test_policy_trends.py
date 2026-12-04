@@ -98,3 +98,19 @@ def test_a_channel_can_opt_out_of_news_trends(monkeypatch, tmp_path):
         '"cosmos_unboxed": [{"title": "Comet", "source": "wikipedia:en"}]}', encoding="utf-8")
     monkeypatch.setattr(trends, "hint_text", lambda it: it["title"])
     assert trends.trend_hints(log=lambda *a: None) == {"cosmos_unboxed": ["Comet"]}
+
+
+def test_money_never_gets_stock_moves_as_trends_or_topics(monkeypatch, tmp_path):
+    """5 Dec: 'Salesforce Tumbles 11% After Earnings' reached Money Cheat Codes and became a stock-crash Short."""
+    assert trends.avoided("money_cheat_codes", "Salesforce 11% Stock Crash")
+    assert trends.avoided("money_cheat_codes", "Nvidia shares tumbled 8%") and trends.avoided("money_cheat_codes", "Bitcoin hits 100k")
+    assert not trends.avoided("money_cheat_codes", "The US Penny Money Trap", "a penny costs more than a cent to mint")
+    assert not trends.avoided("money_cheat_codes", "A creator shares what she earns")
+    assert not trends.avoided("cosmos_unboxed", "Rocket stocks")                   # only where a channel sets it
+    monkeypatch.setattr(trends, "STATE", tmp_path)
+    monkeypatch.setattr(trends, "collect", lambda day=None, log=print: {"day": "2099-01-02", "items": []})
+    (tmp_path / "2099-01-02_channels.json").write_text(
+        '{"money_cheat_codes": [{"title": "Salesforce Tumbles 11% After Earnings"}, {"title": "Egg prices"}]}',
+        encoding="utf-8")
+    monkeypatch.setattr(trends, "hint_text", lambda it: it["title"])
+    assert trends.trend_hints(log=lambda *a: None) == {"money_cheat_codes": ["Egg prices"]}

@@ -428,6 +428,12 @@ def pick_topics(brain, ch: dict, n: int, memory=None, hints: list[str] | None = 
                 log(f"Topic dropped ({', '.join(flags)}): {t.get('topic')}")
                 dropped.append(t["topic"])
                 continue
+            from .trends import avoided
+            hit = avoided(ch.get("id", ""), t.get("topic", ""), t.get("angle", ""))
+            if hit:                                     # 5 Dec: the channel's topic_avoid (e.g. Money: stock moves)
+                log(f"Topic dropped (this channel avoids '{hit}'): {t.get('topic')}")
+                dropped.append(f"{t['topic']} (this channel never makes topics about '{hit}')")
+                continue
             names = franchise_names(t)
             if names:                                   # 20 Nov: the content gate holds these; never make them
                 log(f"Topic dropped (protected franchise: {', '.join(names)}): {t.get('topic')}")

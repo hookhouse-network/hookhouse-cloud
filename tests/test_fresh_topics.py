@@ -68,3 +68,14 @@ def test_the_switch_can_be_turned_off(plan, monkeypatch):
     monkeypatch.setattr(config, "settings", lambda: {"fresh_topics": {"enabled": False}})
     b = Brain("switch")
     assert fresh_topics.freshen_due(b, hints={"cosmos_unboxed": ["x"]}, now=NOW) == 0 and b.prompts == []
+
+
+def test_a_switch_to_a_subject_the_channel_avoids_keeps_the_planned_topic(plan, monkeypatch):
+    """5 Dec: the morning switch turned a Money Cheat Codes slot into 'Salesforce 11% Stock Crash' although the
+    channel's note says never; topic_avoid now stops such a switch whatever the model answers."""
+    items, updates = plan
+    monkeypatch.setattr("engine.trends.topic_avoid", lambda: {"cosmos_unboxed": __import__("re").compile(r"\bcrew\b", 2)})
+    n = fresh_topics.freshen_due(Brain("switch"), hints={"cosmos_unboxed": ["Trending now: Artemis II crew"]}, now=NOW)
+    assert n == 0
+    iid, f = updates[0]
+    assert iid == "it1" and "topic" not in f and f["fresh_day"] == "2026-11-23"   # kept, asked once today

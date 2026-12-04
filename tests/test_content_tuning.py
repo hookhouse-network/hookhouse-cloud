@@ -128,3 +128,17 @@ def test_record_hook_ignores_unknown(tmp_path, monkeypatch):
     monkeypatch.setattr(ct, "HOOKS_FILE", tmp_path / "hooks.json")
     ct.record_hook("x", "c", "made_up")
     assert not (tmp_path / "hooks.json").exists()
+
+
+def test_the_picker_drops_topics_the_channel_avoids(monkeypatch):
+    class Brain:
+        def ask_json(self, role, prompt, temperature=0.9):
+            return {"topics": [{"topic": "Salesforce 11% Stock Crash", "angle": "a", "scroll_stop": 9},
+                               {"topic": "The US Penny Money Trap", "angle": "b", "scroll_stop": 9}]}, \
+                type("R", (), {"provider": "test"})()
+    monkeypatch.setattr(weekly, "past_topics", lambda cid: [])
+    monkeypatch.setattr("engine.topic_bank.hints", lambda cid, avoid=None: [])
+    monkeypatch.setattr("engine.topic_proof.proof", lambda topic, ch, log=print: {"tier": "unknown"})
+    ch = {"id": "money_cheat_codes", "name": "Money Cheat Codes", "niche": "money", "market": "US", "type": "story"}
+    got = weekly.pick_topics(Brain(), ch, 1, log=lambda *a: None)
+    assert [t["topic"] for t in got] == ["The US Penny Money Trap"]

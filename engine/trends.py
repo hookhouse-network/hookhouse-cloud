@@ -349,4 +349,40 @@ def trend_hints(brain=None, day: date | None = None, log=print) -> dict[str, lis
         log(f"Trends unavailable: {e}")
         return {}
     allowed = {p["id"] for p in channel_profiles()}       # also for a day cached before a channel opted out
-    return {ch: [hint_text(it) for it in its] for ch, its in by_channel.items() if its and ch in allowed}
+    avoid = topic_avoid()
+    out = {}
+    for ch, its in by_channel.items():
+        if not its or ch not in allowed:
+            continue
+        hints = [hint_text(it) for it in its]
+        if ch in avoid:
+            hints = [h for h in hints if not avoid[ch].search(h)]
+        if hints:
+            out[ch] = hints
+    return out
+
+
+def topic_avoid() -> dict:
+    """{channel id: compiled `topic_avoid` pattern}: subjects a channel never makes. 5 Dec: Money Cheat Codes' note says
+    never explain why a stock moved (its stock-move videos got 1-56 views and the reasons can't be checked), yet the
+    morning refresh switched a slot to 'Salesforce 11% Stock Crash'. A model cannot be trusted to follow a note, so
+    matching trends are never offered and matching topics are never picked or switched to (avoided(), weekly.py,
+    fresh_topics.py)."""
+    out = {}
+    for ch in channels():
+        pat = ch.get("topic_avoid")
+        if pat:
+            try:
+                out[ch["id"]] = re.compile(str(pat), re.I)
+            except re.error as e:
+                print(f"trends: {ch['id']} topic_avoid is not a valid pattern ({e}); ignored")
+    return out
+
+
+def avoided(channel_id: str, *texts: str) -> str:
+    """The words of a topic (its title, angle) that this channel's topic_avoid matches, or ''."""
+    pat = topic_avoid().get(channel_id)
+    if not pat:
+        return ""
+    m = pat.search(" ".join(str(t or "") for t in texts))
+    return m.group(0) if m else ""
