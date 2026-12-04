@@ -907,6 +907,15 @@ def now_line(item: dict) -> str:
     return f"\nWhy now: {hook}" if hook else ""
 
 
+def _days_late(item: dict, now: float | None = None) -> bool:
+    """The slot passed more than a day ago (a late make: a topic tied to its week may be stale by now)."""
+    try:
+        when = datetime.fromisoformat(str(item.get("publish_at"))).timestamp()
+    except (TypeError, ValueError):
+        return False
+    return (now or time.time()) - when > 24 * 3600
+
+
 def _refresh_topic(plan: dict, item: dict, ch: dict, brain, memory=None, log=print, offer_planned: bool = True) -> None:
     """Right before a Short is made: today's trends vs the topic planned days ago; the stronger one is made (owner
     19 Nov: "our content looks outdated, not trending"). The planned topic stays in the plan as planned_topic.
@@ -919,6 +928,13 @@ def _refresh_topic(plan: dict, item: dict, ch: dict, brain, memory=None, log=pri
         fresh = []
     planned = f"{item['topic']}" + (f" (angle: {item['angle']})" if item.get("angle") else "")
     blocked = franchise_names(item) or not offer_planned    # planned before the shift-left filter / a repeat: replace
+    if not fresh and not blocked and not _days_late(item):
+        # 5 Dec: with no trend for the channel today the picker only drew again from the week plan's own pools (topic
+        # bank, channel hints) and swapped a demand-checked topic for an unchecked one: 'Tiger Woods' 2008 US Open' ->
+        # 'Kobe's 81', 'Avatar' -> 'The Godfather', 'Coelacanth' -> 'Barreleye', now_hook 'evergreen' each time
+        item["refreshed"] = True
+        log(f"Topic for {ch['name']}: kept (no fresh trend for this channel today)")
+        return
     hints = fresh + ([] if blocked else
                      [f"PLANNED EARLIER (keep it only if nothing above beats it on scroll-stop): {planned}"])
     taken = [it.get("topic") for it in plan.get("items", []) if it.get("topic") and it is not item]

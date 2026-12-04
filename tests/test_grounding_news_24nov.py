@@ -153,7 +153,8 @@ def test_the_script_judge_measures_demand_for_the_plan_topic_like_the_video_gate
 
 # ---------------------------------------------------------------- a replaced topic takes its own hook along
 def test_a_make_time_switch_drops_the_old_topics_headline(monkeypatch):
-    monkeypatch.setattr("engine.trends.trend_hints", lambda brain, log=print: {})
+    # 5 Dec: with no trend the planned topic is kept without asking (test_refresh_keep_5dec); a trend asks
+    monkeypatch.setattr("engine.trends.trend_hints", lambda brain, log=print: {"money_cheat_codes": ["Trending: X"]})
     monkeypatch.setattr(weekly, "pick_topics", lambda *a, **k: [{"topic": "A new topic", "feeling": "awe",
                                                                   "now_hook": "a new hook"}])
     item = dict(ITEM, fresh_at=1.0)
