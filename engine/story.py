@@ -653,6 +653,32 @@ def fit_length(brain, channel: dict, script: dict, log=print, _pass: int = 0) ->
     return out
 
 
+def _words_over(channel: dict, script: dict) -> tuple[int, str] | None:
+    """(spoken words, range) when a Short's script is over its channel's researched word range, else None."""
+    rng = (channel.get("spec") or {}).get("short_words", "")
+    nums = [int(x) for x in re.findall(r"\d+", rng)[:2]]
+    n = sum(len(str(b.get("narration", "")).split()) for b in script.get("beats") or [])
+    return (n, rng) if len(nums) == 2 and n > nums[1] else None
+
+
+# 5 Dec (Clutch Tales 1205_0500, held at 79/100): the draft was cut to 141 words for 115-150, then the fact fixes swapped
+# details for longer "safe statements" (10 edits) and the opening edits added words: 180 at the gate, -7 points, and
+# with two other warnings the Short was remade (~1 h of PC time). The length is checked again after every edit.
+def _trim_after_fixes(brain, channel: dict, script: dict, log=print) -> dict:
+    """A Short the later edits pushed over its range is tightened once more. The trim only removes or shortens and
+    leaves the claims list that was just checked, so the fact verdict carries over (a re-check would read the very
+    same claims). A script whose facts failed is left alone: it is not rendered anyway (check_facts)."""
+    over = _words_over(channel, script)
+    fc = script.get("_fact_check")
+    if not over or brain is None or (isinstance(fc, dict) and fc.get("checked") and not fc.get("ok")):
+        return script
+    log(f"Script: {over[0]} words after the edits, over the range ({over[1]}); tightening once more")
+    out = fit_length(brain, channel, script, log)
+    if out is not script and fc is not None and out.get("claims") == script.get("claims"):
+        out["_fact_check"] = fc
+    return out
+
+
 def _put_back(beats: list, new: list, lo: int, hi: int) -> list:
     """A cut that went under the range: original lines come back (smallest additions first, each in its own place)
     until the script reaches lo words, never passing hi. Only words that were already in the script return."""
@@ -2985,6 +3011,8 @@ def _write_fresh(brain, channel: dict, topic: str | None, fmt: str, memory, log,
     script = legends.from_sources(brain, script, channel, log)
     if channel.get("content_rules", {}).get("fact_check"):
         script = check_and_fix(brain, channel, script, topic, fmt, memory, log)
+    if fmt == "short":
+        script = _trim_after_fixes(brain, channel, script, log)
     if data:
         script = repair_charts(brain, script, log)     # every chart says its numbers BEFORE anything is drawn
         script["data_story"] = True                # the renderer allows more charts (kept with the checkpoint)
