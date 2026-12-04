@@ -87,3 +87,23 @@ def test_kv_usage_mails_below_90_are_handled_by_the_budget():
                 "subject": f"[Alert] KV daily operation limit {pct}% reached for account: x", "snippet": ""}
     assert mw.classify([row(50), row(75)]) == []
     assert len(mw.classify([row(90)])) == 1
+
+
+def test_pinterest_idea_mails_are_not_warnings():
+    """4 Dec: three Pinterest idea mails became heal items: 'Privacy Policy' in their footer (and a pin titled
+    'BANNED ...' in one preview) matched the warning words."""
+    ideas = [
+        {"from": "recommendations@discover.pinterest.com", "name": "Pinterest", "date": "4 Dec",
+         "subject": "Clutch Tales, this is gold",
+         "snippet": " - 279K views · 6.4K reactions | On January 20, 2026, the Au... See more Was this email useful? "
+                    "Yes No Help Center · Privacy Policy · Terms & Conditions · Unsubscribe from emails"},
+        {"from": "recommendations@explore.pinterest.com", "name": "Pinterest", "date": "4 Dec",
+         "subject": "Immaculate", "snippet": " - BANNED snacks you loved as a kid"},
+        {"from": "pinbot@pinterest.com", "name": "Pinterest", "date": "4 Dec", "subject": "New ideas for you",
+         "snippet": "See more ideas. Help Center · Privacy Policy · Terms of Service"},
+    ]
+    assert mw.classify(ideas) == []
+    real = {"from": "pinbot@legal.pinterest.com", "name": "Pinterest", "date": "4 Dec",
+            "subject": "Your account status has changed",
+            "snippet": "Your account was suspended. Help Center · Privacy Policy"}
+    assert len(mw.classify([real])) == 1                     # a real notice with the same footer still counts

@@ -21,6 +21,13 @@ WARN = re.compile(r"restrict|deactivat|suspend|disabled|banned|violat|policy|ver
                   re.I)
 NOISE = re.compile(r"tips|how pinterest works|steps away|black friday|sale|join cloudflare|thanksgiving|"
                    r"you.re back on", re.I)
+# 4 Dec: Pinterest's daily idea mails ("Clutch Tales, this is gold") became 'unexplained failure' heal items: their
+# footer says "Privacy Policy" and a pin title in the preview said "BANNED". The footer's legal links never make a
+# mail a warning, and recommendation/newsletter senders never send account notices.
+FOOTER = re.compile(r"privacy policy|cookie policy|terms (?:&|and) conditions|terms of (?:service|use)|"
+                    r"unsubscribe from (?:these |all )?emails", re.I)
+PROMO_FROM = re.compile(r"^(?:recommendations|newsletters?|marketing|promotions?|digest|offers?)@|"
+                        r"@(?:discover|explore|inspire|ideas)\.pinterest\.com$", re.I)
 # Notices the system already handles itself: Cloudflare's KV usage mails below 90 % (engine/cloud/kv_budget.py pauses
 # our writes at 55/75/97 % and alerts the owner at 70 %). 30 Nov: three "50 % reached" mails became "unexplained
 # failure" heal items although the day ended at ~300 of 1,000 writes.
@@ -43,8 +50,8 @@ def classify(rows: list[dict]) -> list[dict]:
     out = []
     for r in rows:
         subject, snippet, sender = r.get("subject", ""), r.get("snippet", ""), (r.get("from") or "").lower()
-        text = f"{subject} {snippet}"
-        if not WARN.search(text) or NOISE.search(subject) or handled(r):
+        text = FOOTER.sub(" ", f"{subject} {snippet}")
+        if PROMO_FROM.search(sender) or not WARN.search(text) or NOISE.search(subject) or handled(r):
             continue
         r = dict(r, trusted=any(sender.endswith(d) or f".{d}" in sender or f"@{d}" in sender for d in TRUSTED))
         out.append(r)

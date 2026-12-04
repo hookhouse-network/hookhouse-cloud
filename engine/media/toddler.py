@@ -46,10 +46,26 @@ def _shade(c, k: float):
 
 
 def _ball(size: tuple[int, int], box, colour, light=(0.35, 0.3)) -> Image.Image:
-    """A glossy 3D-looking ellipse: radial gradient from a soft highlight to a darker rim, as an RGBA layer."""
+    """A glossy 3D-looking ellipse: radial gradient from a soft highlight to a darker rim, as a full-size RGBA layer."""
+    layer, (ox, oy) = _ball_layer(size, box, colour, light)
+    full = Image.new("RGBA", size, (0, 0, 0, 0))
+    if layer is not None:
+        full.paste(layer, (ox, oy))
+    return full
+
+
+def _ball_layer(size: tuple[int, int], box, colour, light=(0.35, 0.3)):
+    """The glossy ball over its own bounding box only: (RGBA layer, (x, y) of its top-left corner on the canvas), or
+    (None, (0, 0)) when it is off the canvas. Every pixel outside the ellipse is fully transparent, so compositing
+    this small layer at its corner gives exactly the full-canvas result. (4 Dec: a dozen full-canvas layers made one
+    toddler pose cost ~2.4 s, and nearly every frame of a kids episode needs a new pose: a 153 s episode took hours.)"""
     w, h = size
     x0, y0, x1, y1 = box
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    ox, oy = max(0, math.floor(min(x0, x1)) - 1), max(0, math.floor(min(y0, y1)) - 1)
+    ex, ey = min(w, math.ceil(max(x0, x1)) + 2), min(h, math.ceil(max(y0, y1)) + 2)
+    if ex <= ox or ey <= oy:
+        return None, (0, 0)
+    yy, xx = np.mgrid[oy:ey, ox:ex].astype(np.float32)          # canvas coordinates: the same values per pixel
     cx, cy, rx, ry = (x0 + x1) / 2, (y0 + y1) / 2, max(1.0, (x1 - x0) / 2), max(1.0, (y1 - y0) / 2)
     d = ((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2
     lx, ly = x0 + (x1 - x0) * light[0], y0 + (y1 - y0) * light[1]
@@ -58,7 +74,25 @@ def _ball(size: tuple[int, int], box, colour, light=(0.35, 0.3)) -> Image.Image:
     hi, lo = np.array(_shade(colour, 0.35), np.float32), np.array(_shade(colour, -0.22), np.float32)
     rgb = hi * (1 - g[..., None]) + lo * g[..., None]
     alpha = np.clip((1.0 - d) * max(rx, ry) * 0.9, 0, 1) * 255     # anti-aliased edge
-    return Image.fromarray(np.dstack([rgb, alpha]).astype(np.uint8), "RGBA")
+    return Image.fromarray(np.dstack([rgb, alpha]).astype(np.uint8), "RGBA"), (ox, oy)
+
+
+def _put_ball(img: Image.Image, box, colour, light=(0.35, 0.3)) -> None:
+    """img.alpha_composite(_ball(img.size, box, colour, light)), touching only the ball's own box."""
+    layer, corner = _ball_layer(img.size, box, colour, light)
+    if layer is not None:
+        img.alpha_composite(layer, dest=corner)
+
+
+def _blur_into(img: Image.Image, layer: Image.Image, radius: float, box) -> None:
+    """img.alpha_composite(layer.filter(GaussianBlur(radius))) for a layer that is empty outside `box`: blurred only
+    there plus a margin wider than the blur reaches (3 box-blur passes), so every pixel comes out the same."""
+    pad = int(4 * radius) + 8
+    x0, y0, x1, y1 = box
+    crop = (max(0, int(x0) - pad), max(0, int(y0) - pad), min(img.size[0], int(x1) + pad + 1),
+            min(img.size[1], int(y1) + pad + 1))
+    if crop[2] > crop[0] and crop[3] > crop[1]:
+        img.alpha_composite(layer.crop(crop).filter(ImageFilter.GaussianBlur(radius)), dest=crop[:2])
 
 
 class Toddler:
@@ -121,17 +155,15 @@ class Toddler:
             lx = cx + side * 6.5 * unit
             d.rounded_rectangle([lx - 4.2 * unit, hip_y - 2 * unit, lx + 4.2 * unit, feet - 3 * unit],
                                 radius=int(3 * unit), fill=skin if s["dress"] else bottom, outline=OUTLINE, width=lw)
-            img.alpha_composite(_ball((W, H), (lx - 6.5 * unit, feet - 7 * unit, lx + 7.5 * unit, feet + 0.5 * unit),
-                                      shoes))
+            _put_ball(img, (lx - 6.5 * unit, feet - 7 * unit, lx + 7.5 * unit, feet + 0.5 * unit), shoes)
         d = ImageDraw.Draw(img)
         # arms (behind the body when down, in front when raised)
         self._arms(img, cx, neck_y, body_h, unit, skin, top, action, t, front=False)
         # body: a glossy rounded torso (dress = a wider bell shape)
         bw = (17 if s["dress"] else 14.5) * unit
-        img.alpha_composite(_ball((W, H), (cx - bw, neck_y - 2 * unit, cx + bw, hip_y + 4 * unit), top))
+        _put_ball(img, (cx - bw, neck_y - 2 * unit, cx + bw, hip_y + 4 * unit), top)
         if not s["dress"]:                                              # overalls / shorts band
-            band = _ball((W, H), (cx - bw * 0.92, hip_y - 7 * unit, cx + bw * 0.92, hip_y + 4 * unit), bottom)
-            img.alpha_composite(band)
+            _put_ball(img, (cx - bw * 0.92, hip_y - 7 * unit, cx + bw * 0.92, hip_y + 4 * unit), bottom)
         d = ImageDraw.Draw(img)
         d.ellipse([cx - bw, neck_y - 2 * unit, cx + bw, hip_y + 4 * unit], outline=OUTLINE, width=lw)
         # head
@@ -139,9 +171,8 @@ class Toddler:
         self._hair_back(img, s["style"], hair, cx, head_cy, head_r, unit)
         for side in (-1, 1):                                            # ears
             ex = cx + side * head_r * 1.0
-            img.alpha_composite(_ball((W, H), (ex - 4.5 * unit, head_cy - 3 * unit, ex + 4.5 * unit, head_cy + 6 * unit),
-                                      skin))
-        img.alpha_composite(_ball((W, H), (hx0, hy0, hx1, hy1), skin, light=(0.38, 0.28)))
+            _put_ball(img, (ex - 4.5 * unit, head_cy - 3 * unit, ex + 4.5 * unit, head_cy + 6 * unit), skin)
+        _put_ball(img, (hx0, hy0, hx1, hy1), skin, light=(0.38, 0.28))
         d = ImageDraw.Draw(img)
         d.ellipse([hx0, hy0, hx1, hy1], outline=OUTLINE, width=lw)
         self._hair_front(img, s["style"], hair, cx, head_cy, head_r, unit)
@@ -181,7 +212,7 @@ class Toddler:
                 ex, ey = sx + side * ln * math.sin(a), sy + ln * math.cos(a)
             d.line([sx, sy, ex, ey], fill=OUTLINE, width=int(7.4 * unit))
             d.line([sx, sy, ex, ey], fill=sleeve, width=int(5.6 * unit))
-            img.alpha_composite(_ball(img.size, (ex - 3.6 * unit, ey - 3.6 * unit, ex + 3.6 * unit, ey + 3.6 * unit), skin))
+            _put_ball(img, (ex - 3.6 * unit, ey - 3.6 * unit, ex + 3.6 * unit, ey + 3.6 * unit), skin)
             d = ImageDraw.Draw(img)
             d.ellipse([ex - 3.6 * unit, ey - 3.6 * unit, ex + 3.6 * unit, ey + 3.6 * unit], outline=OUTLINE, width=lw)
 
@@ -189,29 +220,31 @@ class Toddler:
         if style == "pigtails":
             for side in (-1, 1):
                 x = cx + side * r * 1.12
-                img.alpha_composite(_ball(img.size, (x - 8 * unit, cy - 6 * unit, x + 8 * unit, cy + 12 * unit), hair))
+                _put_ball(img, (x - 8 * unit, cy - 6 * unit, x + 8 * unit, cy + 12 * unit), hair)
         elif style == "puffs":
             for side in (-1, 1):
                 x = cx + side * r * 0.78
-                img.alpha_composite(_ball(img.size, (x - 10 * unit, cy - r - 9 * unit, x + 10 * unit, cy - r + 9 * unit),
-                                          hair))
+                _put_ball(img, (x - 10 * unit, cy - r - 9 * unit, x + 10 * unit, cy - r + 9 * unit), hair)
 
     def _hair_front(self, img, style, hair, cx, cy, r, unit):
         """A cap of hair over the top of the head, plus the style's signature shape."""
-        cap = Image.new("RGBA", img.size, (0, 0, 0, 0))
-        top = _ball(img.size, (cx - r * 1.06, cy - r * 1.06, cx + r * 1.06, cy + r * 0.2), hair, light=(0.35, 0.2))
-        mask = Image.new("L", img.size, 0)
+        top, (ox, oy) = _ball_layer(img.size, (cx - r * 1.06, cy - r * 1.06, cx + r * 1.06, cy + r * 0.2), hair,
+                                    light=(0.35, 0.2))
+        mask = Image.new("L", img.size, 0)                              # drawn full size (cheap), as always
         md = ImageDraw.Draw(mask)
         md.ellipse([cx - r * 1.06, cy - r * 1.06, cx + r * 1.06, cy + r * 1.06], fill=255)
         md.rectangle([0, cy - r * 0.38, img.size[0], img.size[1]], fill=0)     # fringe line
         if style in ("bob", "pigtails"):
             md.ellipse([cx - r * 0.95, cy - r * 0.62, cx + r * 0.95, cy - r * 0.15], fill=255)
-        cap.paste(top, (0, 0), Image.composite(top, Image.new("RGBA", img.size), mask).split()[3])
-        img.alpha_composite(cap)
+        if top is not None:                                             # the cap only where the hair ball is
+            m = mask.crop((ox, oy, ox + top.width, oy + top.height))
+            cap = Image.new("RGBA", top.size, (0, 0, 0, 0))
+            cap.paste(top, (0, 0), Image.composite(top, Image.new("RGBA", top.size), m).split()[3])
+            img.alpha_composite(cap, dest=(ox, oy))
         d = ImageDraw.Draw(img)
         if style == "swoop":                                           # a side-swept fringe (never a single top curl:
-            img.alpha_composite(_ball(img.size, (cx - r * 0.95, cy - r * 0.62, cx + r * 0.25, cy - r * 0.12), hair,
-                                      light=(0.3, 0.2)))                # that is a famous show's baby signature)
+            _put_ball(img, (cx - r * 0.95, cy - r * 0.62, cx + r * 0.25, cy - r * 0.12), hair,
+                      light=(0.3, 0.2))                                 # that is a famous show's baby signature)
         elif style == "spiky":
             for k in (-2, -1, 0, 1, 2):
                 x = cx + k * 6.5 * unit
@@ -248,7 +281,7 @@ class Toddler:
         for side in (-1, 1):
             x = cx + side * 15 * unit
             cd.ellipse([x - 5 * unit, cy + 4 * unit, x + 5 * unit, cy + 8.5 * unit], fill=(255, 120, 130, 110))
-        img.alpha_composite(cheek.filter(ImageFilter.GaussianBlur(1.6 * unit)))
+        _blur_into(img, cheek, 1.6 * unit, (cx - 20 * unit, cy + 4 * unit, cx + 20 * unit, cy + 8.5 * unit))
         d = ImageDraw.Draw(img)
         my = cy + 8 * unit
         if mouth < 0.2:                                                # a smile
