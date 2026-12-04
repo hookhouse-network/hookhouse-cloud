@@ -33,3 +33,4 @@ def test_helper_off_alert_never_points_at_the_full_helper(monkeypatch):
     monkeypatch.setattr(watchdog, "_videos", lambda now: {})
     text = watchdog.problems(S())["helper"]
     assert "helper.cmd" not in text and "charger" in text
+    assert "open the lid" in text                       # 5 Dec: a closed lid put the PC to sleep (4 Dec 20:15-20:53)
