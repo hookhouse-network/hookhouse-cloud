@@ -8,14 +8,19 @@ type: story
 niche: True mysteries and dark history
 topic_hints:   # 4 Dec S6: evergreen hints in the shape of the channel's best video
   - "A famous mystery retold through one overlooked detail most people never noticed (the 'Umbrella Man' at the JFK shooting)"
-  - "A newer finding that changed how a famous old case looks (what researchers found decades later)"
-  - "The one clue investigators still cannot explain in a well-known disappearance"
+  - "A documented clue in a famous case that investigators still cannot explain (a real object, letter or photo)"
+  - "The strangest real detail in the official record of a well-known disappearance"
+# 4 Dec 22:45: the first re-plan under the note below asked for a 'newer finding' and the free topic models invented
+# discoveries ('Starlink data shows a magnetic pulse before Flight 19', 'the fungus that exposed a Soviet radio beacon'
+# at Dyatlov Pass); a news trend still brought back 'The DoorDash Breach'. The note now asks for a detail that is
+# already in the documented record, and this channel takes no news trends (its topics are famous old cases).
+news_trends: false
 # 4 Dec S6 (the day's weakest channel: YouTube median 6 views over 10 days): 7 Shorts in 3 weeks; the best by far
 # 'JFK Umbrella Man 1963 Solved' (98 views, 67 % watched) retold a famous case through one overlooked detail. Obscure
 # cases got 0-7 views (Lake Peigneur sinkhole, a Westminster Abbey skeleton, a Pompeii box) and the plan had drifted
 # to news and trivia ('DoorDash data breach', 'the world's first pub'). The note below is read by the topic picker and
 # the morning trend refresh.
-topic_style: "Our best video retold a famous case through one overlooked detail ('JFK Umbrella Man 1963 Solved'); obscure local stories got almost no views. Pick true mysteries and dark-history cases that many people have already heard of (such as the Mary Celeste, D.B. Cooper, the Dyatlov Pass, the 1962 Alcatraz escape, the Roanoke colony, the Voynich manuscript, Flight 19 or the Tunguska event) and build each video on ONE overlooked detail, clue or newer finding that changes how the case looks, true and checkable in solid sources. Never company news, data breaches or product stories, and never food or drink history or an archaeology find that holds no unsolved question."
+topic_style: "Our best video retold a famous case through one overlooked detail ('JFK Umbrella Man 1963 Solved'); obscure local stories got almost no views. Pick true mysteries and dark-history cases that many people have already heard of (such as the Mary Celeste, D.B. Cooper, the Dyatlov Pass, the 1962 Alcatraz escape, the Roanoke colony, the Voynich manuscript, Flight 19 or the Tunguska event) and build each video on ONE real detail that is already in the documented record (a photo, an object, a witness statement, a letter, a test result) but that most people never noticed. Never invent a discovery, a 'solved' claim, a declassified file or a result from new technology (AI, satellites, DNA, scans) unless it is a real, widely reported finding you can name the source of; when in doubt, tell the documented detail. Never company news, data breaches or product stories, and never food or drink history or an archaeology find that holds no unsolved question."
 bio: "Real stories. No answers. Watch if you dare."
 earns_from: [youtube_ads, dubbing]
 schedule: {shorts_per_day: 1, long_per_week: 0}   # 4 Dec: long videos paused (0 of 29 story longs posted in 3 weeks; each try took the PC 4.5-8 h + half a day's cloud pictures); the Itihaas saga proves long videos first; 1 = back on

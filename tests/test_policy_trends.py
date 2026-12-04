@@ -84,3 +84,17 @@ def test_topic_bank_skips_covered_subjects(tmp_path, monkeypatch):
     monkeypatch.setattr(topic_bank, "BANK", bank)
     out = topic_bank.hints("cosmos_unboxed", avoid=["Apollo 13: the oxygen tank"], k=5, seed=1)
     assert len(out) == 2 and out[0].startswith("Black Hole") and not any("Apollo" in h for h in out)
+
+
+def test_a_channel_can_opt_out_of_news_trends(monkeypatch, tmp_path):
+    """4 Dec: Creepy Case Club (famous old cases) got 'DoorDash data breach' as a mystery topic from the news trends;
+    `news_trends: false` keeps it out of the matching, also when the day's match was cached before it opted out."""
+    ids = {p["id"] for p in trends.channel_profiles()}
+    assert "unsolved_after_dark" not in ids and "cosmos_unboxed" in ids
+    monkeypatch.setattr(trends, "STATE", tmp_path)
+    monkeypatch.setattr(trends, "collect", lambda day=None, log=print: {"day": "2099-01-01", "items": []})
+    (tmp_path / "2099-01-01_channels.json").write_text(
+        '{"unsolved_after_dark": [{"title": "DoorDash data breach", "source": "google_trends:US"}], '
+        '"cosmos_unboxed": [{"title": "Comet", "source": "wikipedia:en"}]}', encoding="utf-8")
+    monkeypatch.setattr(trends, "hint_text", lambda it: it["title"])
+    assert trends.trend_hints(log=lambda *a: None) == {"cosmos_unboxed": ["Comet"]}

@@ -200,6 +200,9 @@ def channel_profiles() -> list[dict]:
     for ch in channels():
         if ch.get("type") in ("clips", "kids", "brainrot"):    # podcast clips, kids and Brain Snack don't chase news
             continue
+        if ch.get("news_trends") is False:      # 4 Dec: a channel of famous old cases (Creepy Case Club) got 'DoorDash
+            continue                            # data breach' as a mystery topic from the news trends
+
         out.append({"id": ch["id"], "market": ch.get("market"), "language": ch.get("language"),
                     "profile": f"{ch['name']}: {ch.get('niche', '')}"})
     return out
@@ -345,4 +348,5 @@ def trend_hints(brain=None, day: date | None = None, log=print) -> dict[str, lis
     except Exception as e:  # noqa: BLE001 - trends are a bonus, never a blocker
         log(f"Trends unavailable: {e}")
         return {}
-    return {ch: [hint_text(it) for it in its] for ch, its in by_channel.items() if its}
+    allowed = {p["id"] for p in channel_profiles()}       # also for a day cached before a channel opted out
+    return {ch: [hint_text(it) for it in its] for ch, its in by_channel.items() if its and ch in allowed}

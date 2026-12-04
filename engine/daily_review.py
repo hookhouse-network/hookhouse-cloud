@@ -147,7 +147,7 @@ def judge(videos: list[dict]) -> dict:
     """Rule-based good / bad / weak points from the numbers alone (works with no AI)."""
     views = [v["views"] for v in videos if v.get("views") is not None and v["hours"] >= NOT_SHOWN_H]
     med = statistics.median(views) if views else None
-    good, bad, weak = [], [], []
+    good, bad, weak, unseen = [], [], [], []
     for v in videos:
         vw = v.get("views")
         v["vs_median"] = round(vw / med, 2) if (med and vw is not None) else None
@@ -155,6 +155,7 @@ def judge(videos: list[dict]) -> dict:
         if vw is not None and vw == 0 and v["hours"] >= NOT_SHOWN_H:
             bad.append(f"{tag}: 0 views after {v['hours']:.0f} h: the platform isn't showing it (first frame / title "
                        "/ a new account still in its test phase)")
+            unseen.append(bad[-1])
             continue
         if v["vs_median"] is not None and len(views) >= 3:
             if v["vs_median"] >= 1.5:
@@ -173,7 +174,7 @@ def judge(videos: list[dict]) -> dict:
                 # 22 Nov: never "add a 'send this to' line": Instagram does not recommend posts that ask for shares
                 weak.append(f"{tag}: nobody shared it: add a moment worth sending (a surprising true detail or a "
                             f"relatable laugh) without asking for shares")
-    return {"median_views": med, "good": good, "bad": bad, "weak": weak}
+    return {"median_views": med, "good": good, "bad": bad, "weak": weak, "unseen": unseen}
 
 
 def ai_lessons(brain, ch: dict, videos: list[dict], said: dict, retention: list[str]) -> dict:
@@ -289,7 +290,9 @@ def run(brain=None, memory=None, log=print, now: float | None = None, send=None,
         # 30 Nov: a parked platform (platforms.yaml post: later, e.g. Dailymotion) still gets its review, but no heal
         # items: nothing new is posted there, so "rework the template" / "check the account" can't be acted on
         parked = (_registry().get(platform) or {}).get("post") == "later"
-        not_shown = [b for b in rep["bad"] if "0 views" in b]
+        # 4 Dec: the videos with really 0 views (a substring test for "0 views" also matched "176.0 views, only 0.49x
+        # the median" and filed 'Brain Snack on instagram: 3 videos got 0 views' for videos with 165-176 views)
+        not_shown = rep.get("unseen") or []
         if len(not_shown) >= 3 and not parked:
             heal.improve(f"not_shown:{platform}:{cid}", "reach", f"{ch['name']} on {platform}: {len(not_shown)} "
                          f"videos got 0 views after a day", "Check the account status (restricted? made-for-kids? "

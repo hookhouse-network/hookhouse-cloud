@@ -40,3 +40,5 @@ requests:
     channels: [money_cheat_codes]               # new topic_style (made videos keep their slots)
   - id: "2026-12-04-creepy-famous-cases"        # S6 4 Dec: the planned news/trivia/obscure-case topics re-picked under
     channels: [unsolved_after_dark]             # the new topic_style (made videos keep their slots)
+  - id: "2026-12-04-creepy-documented-details"  # 22:45: the first re-plan asked for a newer finding and got invented
+    channels: [unsolved_after_dark]             # discoveries + a DoorDash news trend; again under the fixed note

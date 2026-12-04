@@ -371,3 +371,20 @@ def test_parked_platforms_get_a_review_but_no_heal_items(monkeypatch):
     out = daily_review.run(ai=False, send=lambda *a: None, log=lambda m: None)
     assert out["reports"] == 2
     assert raised == ["not_shown:youtube:brain_snack"]
+
+
+def test_only_videos_with_really_zero_views_count_as_not_shown(monkeypatch):
+    """4 Dec: 'Brain Snack on instagram: 3 videos got 0 views after a day' for videos with 165-176 views: the check
+    looked for the text '0 views', which '176.0 views, only 0.49x the median' contains."""
+    vids = [_v("a", 176.0), _v("b", 174.0), _v("c", 170), _v("d", 400.0), _v("e", 420.0), _v("f", 450.0),
+            _v("g", 500.0)]                                               # median 400: the first three under half
+    rep = daily_review.judge(vids)
+    assert len(rep["bad"]) == 3 and rep["unseen"] == []                 # under half the median: weak, but seen
+    monkeypatch.setattr(daily_review, "collect", lambda now=None, days=7: {("instagram", "brain_snack"): vids})
+    monkeypatch.setattr(daily_review, "_registry", lambda: {"instagram": {"post": "auto"}})
+    raised = []
+    monkeypatch.setattr(heal, "improve", lambda sig, *a, **k: raised.append(sig))
+    daily_review.run(ai=False, send=lambda *a: None, log=lambda m: None)
+    assert not any(s.startswith("not_shown:") for s in raised)
+    unseen = daily_review.judge([_v("z1", 0), _v("z2", 0), _v("z3", 0), _v("ok", 50)])["unseen"]
+    assert len(unseen) == 3 and all("0 views after" in u for u in unseen)
