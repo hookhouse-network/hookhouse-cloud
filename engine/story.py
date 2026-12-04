@@ -844,7 +844,7 @@ def check_and_fix(brain, channel: dict, script: dict, topic: str, fmt: str, memo
         if not verdict.get("checked") or not wrong:
             break
         log(f"Fact-check (fix {attempt + 1}/2): wrong={wrong}")
-        script, applied = fix_script(brain, copy.deepcopy(script), wrong)
+        script, applied = fix_script(brain, copy.deepcopy(script), wrong, bad=verdict.get("bad_claims"))
         log(f"Fact-check: {applied} targeted edits applied")
         if applied == 0 and not deep:
             script = write_script(brain, channel, f"{topic}\nFix these factual problems exactly, change nothing else "
@@ -880,7 +880,7 @@ def _delete_wrong(brain, script: dict, verdict: dict, deep: bool, log=print, new
     wrong = verdict.get("problems") or []
     log(f"Fact-check: still wrong after the fixes; deleting these details: {wrong}")
     try:
-        cut, applied = drop_wrong(brain, copy.deepcopy(script), wrong)
+        cut, applied = drop_wrong(brain, copy.deepcopy(script), wrong, bad=verdict.get("bad_claims"))
         if not applied:
             log("Fact-check: no deletion fitted; the video gate will hold this draft")
             return script, verdict
@@ -1041,6 +1041,12 @@ def _entry_text(item, claims: list[str], k: int | None) -> str:
     return text
 
 
+def _overlap(a: str, b: str) -> float:
+    """Shared words of two claims (Jaccard, case aside)."""
+    wa, wb = set(re.findall(r"\w+", str(a).casefold())), set(re.findall(r"\w+", str(b).casefold()))
+    return len(wa & wb) / len(wa | wb) if wa and wb else 0.0
+
+
 def _entries(raw) -> list:
     return [raw] if isinstance(raw, (str, dict)) else list(raw or [])
 
@@ -1088,8 +1094,11 @@ def fact_check(brain, script: dict, deep: bool = False, news: str = "", known: d
             if k not in nos_c:
                 known[_claim_key(c)] = warn.get(k, "")
     # Only contradictions fail the check (they block upload). Unsupported details are warnings for the owner.
-    return {"ok": not contradicted, "problems": contradicted, "warnings": unsupported + kept,
-            "checked": True, "checked_by": result.provider}
+    out = {"ok": not contradicted, "problems": contradicted, "warnings": unsupported + kept,
+           "checked": True, "checked_by": result.provider}
+    if contradicted and None not in nos_c:              # the exact wrong claims: a fix replaces only these
+        out["bad_claims"] = list(dict.fromkeys(ask[k] for k in nos_c))
+    return out
 
 
 FIX_PROMPT = """These details in a video script are wrong according to the sources:
@@ -1101,7 +1110,11 @@ If the sources disagree with each other (different numbers, dates or names for t
 replace it with a safe statement every source supports (e.g. "over 1,000 times the pressure at the surface").
 Keep the same language and style. Return ONLY JSON:
 {{"edits": [{{"i": 0, "old": "exact words copied from that line", "new": "replacement words"}}],
-"claims": ["the corrected full list of factual claims, one per line"]}}"""
+"claims": ["{claims_rule}"]}}"""
+CLAIMS_ALL = "the corrected full list of factual claims, one per line"
+# 5 Dec: the fixer never saw the claims list, so every fix wrote a new one in new words and the next check read (and
+# nitpicked) all of them again; when the checker named its claims, only the corrected ones come back
+CLAIMS_FIXED = "the corrected wording of each wrong claim, one per line (leave one out when you removed its detail)"
 
 
 DROP_PROMPT = """Two attempts to correct these details in a video script failed; the sources still contradict them:
@@ -1124,18 +1137,22 @@ def _words_of(beats: list) -> int:
     return sum(len(str(b.get("narration") or "").split()) for b in beats)
 
 
-def fix_script(brain, script: dict, problems: list[str], prompt: str = "") -> tuple[dict, int]:
+def fix_script(brain, script: dict, problems: list[str], prompt: str = "", bad: list | None = None) -> tuple[dict, int]:
     """Targeted fix for long scripts: small find/replace edits instead of rewriting 100+ lines
     (a full rewrite is slow and can bring in new mistakes). prompt=DROP_PROMPT deletes instead of correcting.
     30 Nov: the Money Dell Short's second fix pass applied '15 targeted edits' to its 15 lines and left 13 of them
     empty (the only reference was a news headline, so 'remove the detail' removed almost everything); that draft then
     passed the fact check (nothing left to be wrong) and rendered as a near-silent clip. A correction now never empties
-    a line (only the delete step may), and an edit set that would remove more than 40 % of the words is refused."""
+    a line (only the delete step may), and an edit set that would remove more than 40 % of the words is refused.
+    bad: the exact claims the checker found wrong (fact_check 'bad_claims'): the other claims stay word for word and
+    only the corrected ones are added (deleting: the wrong ones just go); None = the fixer writes the whole list."""
     beats = script.get("beats") or []
     lines = "\n".join(f"{i}: {b.get('narration', '')}" for i, b in enumerate(beats))
-    data, _ = brain.ask_json("writer", (prompt or FIX_PROMPT).format(problems="\n".join(f"- {p}" for p in problems),
-                                                                     lines=lines), temperature=0.2)
     deleting = prompt == DROP_PROMPT
+    fmt = {"problems": "\n".join(f"- {p}" for p in problems), "lines": lines}
+    if not deleting:
+        fmt["claims_rule"] = CLAIMS_FIXED if bad is not None else CLAIMS_ALL
+    data, _ = brain.ask_json("writer", (prompt or FIX_PROMPT).format(**fmt), temperature=0.2)
     work = copy.deepcopy(beats)
     applied = 0
     for e in (data or {}).get("edits") or []:
@@ -1162,7 +1179,17 @@ def fix_script(brain, script: dict, problems: list[str], prompt: str = "") -> tu
         return script, 0
     if beats:
         script["beats"] = work
-    if applied and (data or {}).get("claims"):
+    if applied and bad is not None:
+        gone = {_claim_key(c) for c in bad}
+        kept = [str(c) for c in script.get("claims") or [] if _claim_key(c) not in gone]
+        have = {_claim_key(c) for c in kept}
+        fixed = [] if deleting else [str(c) for c in (data or {}).get("claims") or [] if str(c).strip()]
+        # a fixer that sends the whole list anyway: a line closer to a kept claim than to any wrong one is that kept
+        # claim reworded (it was checked already), not a correction
+        fixed = [c for c in fixed if _claim_key(c) not in have
+                 and max((_overlap(c, b) for b in bad), default=0) >= max((_overlap(c, k) for k in kept), default=0)]
+        script["claims"] = kept + fixed
+    elif applied and (data or {}).get("claims"):
         script["claims"] = [str(c) for c in data["claims"]]
     return script, applied
 
@@ -1178,9 +1205,9 @@ def _tidy(text: str, before: str = "") -> str:
     return s
 
 
-def drop_wrong(brain, script: dict, problems: list[str]) -> tuple[dict, int]:
+def drop_wrong(brain, script: dict, problems: list[str], bad: list | None = None) -> tuple[dict, int]:
     """Delete details the sources contradict (no replacement facts); a line left without words loses its beat."""
-    script, applied = fix_script(brain, script, problems, prompt=DROP_PROMPT)
+    script, applied = fix_script(brain, script, problems, prompt=DROP_PROMPT, bad=bad)
     beats = script.get("beats") or []
     kept = [b for b in beats if re.search(r"\w", str(b.get("narration", "")))]
     if kept and len(kept) < len(beats):

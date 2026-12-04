@@ -118,6 +118,30 @@ def test_a_miscounted_claim_number_passes_nothing(monkeypatch):
                                                "Lachit Borphukan weakened"}, [A, hindi, C]) == 1   # claim: kept
 
 
+def test_a_fixer_that_rewords_the_whole_list_only_adds_the_correction(monkeypatch):
+    """The fixer never saw the claims list and used to send a new one in new words, so every untouched claim was read
+    (and nitpicked) again. With the checker's wrong claims known, the others stay word for word."""
+    _refs(monkeypatch)
+    b2 = "The Ahom army retook Guwahati in 1667"
+    a_reworded = "In 1667 King Chakradhwaj Singha named Lachit Borphukan commander of the Ahom army"
+    c_reworded = "The Saraighat battle took place on the Brahmaputra river in 1671"
+    brain = Brain([{"contradicted": [{"claim": 2, "why": "the reference gives only the year 1667"}], "unsupported": []},
+                   {"contradicted": [], "unsupported": []}],
+                  [{"edits": [{"i": 1, "old": "in November 1667", "new": "in 1667"}],
+                    "claims": [a_reworded, b2, c_reworded]}])
+    out = story.check_and_fix(brain, {}, _script(A, B, C), "Lachit", "long", log=lambda m: None)
+    assert brain.asked == [[A, B, C], [b2]] and out["claims"] == [A, C, b2] and out["_fact_check"]["ok"]
+
+
+def test_the_verdict_names_its_wrong_claims_only_when_every_answer_is_tied(monkeypatch):
+    _refs(monkeypatch)
+    v = story.fact_check(Brain([{"contradicted": [{"claim": 2, "why": "x"}, {"claim": 2, "why": "y"}],
+                                 "unsupported": []}]), _script(A, B, C))
+    assert v["bad_claims"] == [B]
+    v2 = story.fact_check(Brain([{"contradicted": ["a year is wrong"], "unsupported": []}]), _script(A, B, C))
+    assert "bad_claims" not in v2                         # untied: the fixer writes the whole list as before
+
+
 def test_the_checker_is_asked_for_numbered_answers():
     assert "numbered claim" in story.CHECKER_PROMPT and '"claim": 1' in story.CHECKER_PROMPT
     assert story._claim_key("  The Ahom army retook Guwahati.  ") == story._claim_key("the ahom army  retook guwahati")

@@ -79,7 +79,7 @@ def test_a_failed_deletion_call_keeps_the_best_draft(monkeypatch):
 
 def test_a_clean_draft_never_reaches_the_deletion_step(monkeypatch):
     monkeypatch.setattr(story, "fact_check", lambda brain, script, deep=False, news="", **kw: dict(CLEAN))
-    monkeypatch.setattr(story, "drop_wrong", lambda *a: pytest.fail("nothing to delete"))
+    monkeypatch.setattr(story, "drop_wrong", lambda *a, **k: pytest.fail("nothing to delete"))
     out = story.check_and_fix(Brain([]), {}, _script(), "t", "short", log=lambda m: None)
     assert out["_fact_check"]["ok"]
 

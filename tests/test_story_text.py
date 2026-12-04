@@ -57,7 +57,7 @@ def test_fact_fix_never_makes_a_script_worse(monkeypatch):
                      {"checked": True, "ok": False, "problems": ["new mistake 3", "new mistake 4"], "warnings": []}])
     monkeypatch.setattr(story, "fact_check", lambda brain, script, deep=False, news="", **kw: next(verdicts))
 
-    def fake_fix(brain, script, wrong, prompt=""):
+    def fake_fix(brain, script, wrong, prompt="", **kw):
         if prompt:                                                # 23 Nov: the deletion step finds nothing to cut
             return script, 0
         script["beats"][0]["narration"] = "edited"
@@ -73,7 +73,7 @@ def test_unsupported_details_alone_do_not_trigger_a_rewrite(monkeypatch):
     monkeypatch.setattr(story, "fact_check",
                         lambda brain, script, deep=False, news="", **kw: {"checked": True, "ok": True, "problems": [],
                                                                      "warnings": ["x"]})
-    monkeypatch.setattr(story, "fix_script", lambda *a: (_ for _ in ()).throw(AssertionError("must not fix")))
+    monkeypatch.setattr(story, "fix_script", lambda *a, **k: (_ for _ in ()).throw(AssertionError("must not fix")))
     out = story.check_and_fix(None, {}, {"beats": [{"narration": "a"}]}, "t", "short", log=lambda m: None)
     assert out["_fact_check"]["warnings"] == ["x"]
 
