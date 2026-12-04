@@ -136,8 +136,9 @@ def order_hints(it: dict) -> dict:
     except Exception as e:  # noqa: BLE001 - unknown channel: keep its deadline order
         runner._log(f"queue order: connection check {it.get('id')}: {type(e).__name__}: {e}")
     clip = bool(it.get("channel")) and runner._clip_slot(it)
+    n = recent_counts().get(it.get("channel"), 0)          # per allocated daily slot, as the PC counts (4 Dec)
     return {"redo": it.get("status") == "redo", "clip": clip, "live": live,
-            "recent": recent_counts().get(it.get("channel"), 0)}
+            "recent": n / runner._share(it["channel"]) if n and it.get("channel") else n}
 
 
 _RECENT: dict = {"at": 0.0, "counts": {}}

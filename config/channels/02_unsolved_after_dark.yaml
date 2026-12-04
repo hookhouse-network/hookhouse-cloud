@@ -6,6 +6,16 @@ market: US
 language: en
 type: story
 niche: True mysteries and dark history
+topic_hints:   # 4 Dec S6: evergreen hints in the shape of the channel's best video
+  - "A famous mystery retold through one overlooked detail most people never noticed (the 'Umbrella Man' at the JFK shooting)"
+  - "A newer finding that changed how a famous old case looks (what researchers found decades later)"
+  - "The one clue investigators still cannot explain in a well-known disappearance"
+# 4 Dec S6 (the day's weakest channel: YouTube median 6 views over 10 days): 7 Shorts in 3 weeks; the best by far
+# 'JFK Umbrella Man 1963 Solved' (98 views, 67 % watched) retold a famous case through one overlooked detail. Obscure
+# cases got 0-7 views (Lake Peigneur sinkhole, a Westminster Abbey skeleton, a Pompeii box) and the plan had drifted
+# to news and trivia ('DoorDash data breach', 'the world's first pub'). The note below is read by the topic picker and
+# the morning trend refresh.
+topic_style: "Our best video retold a famous case through one overlooked detail ('JFK Umbrella Man 1963 Solved'); obscure local stories got almost no views. Pick true mysteries and dark-history cases that many people have already heard of (such as the Mary Celeste, D.B. Cooper, the Dyatlov Pass, the 1962 Alcatraz escape, the Roanoke colony, the Voynich manuscript, Flight 19 or the Tunguska event) and build each video on ONE overlooked detail, clue or newer finding that changes how the case looks, true and checkable in solid sources. Never company news, data breaches or product stories, and never food or drink history or an archaeology find that holds no unsolved question."
 bio: "Real stories. No answers. Watch if you dare."
 earns_from: [youtube_ads, dubbing]
 schedule: {shorts_per_day: 1, long_per_week: 0}   # 4 Dec: long videos paused (0 of 29 story longs posted in 3 weeks; each try took the PC 4.5-8 h + half a day's cloud pictures); the Itihaas saga proves long videos first; 1 = back on

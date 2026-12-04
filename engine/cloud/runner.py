@@ -470,6 +470,9 @@ def _due_to_make(kinds: set | None, skip: set, connected_only: bool = False,
     for _s, x in window:
         if x["status"] in ("making", "made", "approved", "posted") and x.get("kind") != "long":
             recent[x["channel"]] = recent.get(x["channel"], 0) + 1
+    # 4 Dec: counted per allocated daily slot (the allocator gives the channels with the most views more Shorts a
+    # day; a raw count put a 4-a-day channel's extra slots behind every 1-a-day channel whenever making fell behind)
+    recent = {ch: n / _share(ch) for ch, n in recent.items()}
     for s, it in window:
         if it["id"] in skip or it["status"] not in weekly.TO_MAKE or (kinds and it.get("kind") not in kinds
                                                                        and not _cloud_long(it, kinds)):
@@ -564,6 +567,18 @@ def _storyboarded(channel_id: str) -> bool:
     except Exception as _swallowed:  # noqa: BLE001
         noted("cloud/runner.py:553", _swallowed)
         return False
+
+
+def _share(channel_id: str) -> int:
+    """The channel's Shorts a day in this week's allocation (engine/allocator.py), at least 1: the fair turn order
+    counts a channel's recent videos per allocated daily slot."""
+    from .. import allocator
+    from ..config import channel
+    try:
+        return max(1, int(allocator.shorts_per_day(channel(channel_id)) or 1))
+    except Exception as _swallowed:  # noqa: BLE001
+        noted("cloud/runner.py:share", _swallowed)
+        return 1
 
 
 def _long_paused(channel_id: str) -> bool:
