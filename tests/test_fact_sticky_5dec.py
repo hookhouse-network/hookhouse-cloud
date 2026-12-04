@@ -103,6 +103,18 @@ def test_a_deleted_detail_lets_the_check_come_out_clean(monkeypatch):
     assert out["_fact_check"]["warnings"] == [f"{C} - the river is not named"]
 
 
+def test_a_miscounted_claim_number_passes_nothing(monkeypatch):
+    """The explanation clearly belongs to claim 3 (Saraighat, Brahmaputra) but names claim 2: tied to nothing, so the
+    claim really meant can never be passed by mistake."""
+    _refs(monkeypatch)
+    known = {}
+    v = story.fact_check(Brain([{"contradicted": [{"claim": 2, "why": "the Battle of Saraighat on the Brahmaputra was "
+                                                                      "fought in 1671, not 1672"}],
+                                 "unsupported": []}]), _script(A, B, C), known=known)
+    assert not v["ok"] and known == {}
+    assert story._claim_no({"claim": 3, "why": "the battle was fought in 1671"}, [A, B, C]) == 2   # agrees: kept
+
+
 def test_the_checker_is_asked_for_numbered_answers():
     assert "numbered claim" in story.CHECKER_PROMPT and '"claim": 1' in story.CHECKER_PROMPT
     assert story._claim_key("  The Ahom army retook Guwahati.  ") == story._claim_key("the ahom army  retook guwahati")

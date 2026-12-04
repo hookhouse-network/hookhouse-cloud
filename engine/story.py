@@ -984,6 +984,11 @@ def _claim_key(claim) -> str:
 
 
 _CLAIM_LEAD = re.compile(r"\s*(?:#|claim\s*)?(\d+)\s*[:.)\-](?:\s|$)", re.I)
+_NO_KEYS = {"claim", "i", "n", "number", "id"}
+
+
+def _content_words(text: str) -> set[str]:
+    return {w for w in re.findall(r"\w+", str(text).casefold()) if len(w) >= 4}
 
 
 def _claim_no(item, claims: list[str]) -> int | None:
@@ -995,7 +1000,14 @@ def _claim_no(item, claims: list[str]) -> int | None:
                 n = int(item.get(k))
             except (TypeError, ValueError):
                 continue
-            return n - 1 if 1 <= n <= len(claims) else None
+            if not 1 <= n <= len(claims):
+                return None
+            # a miscounted number would pass the claim really meant: when the explanation's words clearly belong to
+            # another claim and share nothing with this one, the entry is tied to nothing (all are asked again)
+            why = _content_words(" ".join(str(v) for key, v in item.items() if key not in _NO_KEYS))
+            own = len(why & _content_words(claims[n - 1]))
+            other = max((len(why & _content_words(c)) for j, c in enumerate(claims) if j != n - 1), default=0)
+            return None if (why and own == 0 and other >= 2) else n - 1
         text = " ".join(str(v) for v in item.values())
     else:
         text = str(item)
@@ -2973,6 +2985,68 @@ def _writing_plan(channel: dict, topic: str | None, fmt: str, log=print) -> dict
     return {"ser": ser, "pat": pat, "extra": extra, "ref": ref}
 
 
+def _long_body(brain, channel: dict, script: dict, fmt: str, log=print) -> dict:
+    """A long video's first draft grown to its research length, then cut into chapters (Shorts pass through)."""
+    if fmt != "long":
+        return script
+    lw = _range((channel.get("spec") or {}).get("long_words", ""))
+    script = expand_long(brain, script, log=log, minimum=lw[0] if lw else LONG_MIN_WORDS,
+                         target=(sum(lw) // 2) if lw else LONG_MIN_WORDS + 150, rounds=4)
+    return add_chapters(brain, script, wpm=(channel.get("spec") or {}).get("long_wpm", 175), log=log)
+
+
+def _beat_flags(beat: dict) -> list[str]:
+    return topic_flags(" ".join(str(beat.get(k) or "") for k in ("narration", "big_text", "sub")), mode="topic")
+
+
+def _drop_flagged_beats(script: dict, log=print) -> dict | None:
+    """A long script that touches a never-topic in a few middle lines loses just those lines (the rest stays as
+    written and grown); None when the subject is in the title, the hook, the hook line, the last line or in many
+    lines (then the whole script is written again)."""
+    beats = script.get("beats") or []
+    hits = [i for i, b in enumerate(beats) if _beat_flags(b)]
+    head = " ".join(str(script.get(k) or "") for k in ("title", "hook_text"))
+    if not hits or topic_flags(head, mode="topic") or 0 in hits or len(beats) - 1 in hits \
+            or len(hits) > max(3, len(beats) // 10):
+        return None
+    gone, kept, carry = set(hits), [], ""
+    for i, b in enumerate(beats):
+        if i in gone:
+            carry = carry or str(b.get("chapter") or "")         # a chapter that started on a removed line
+            continue
+        if carry and not b.get("chapter"):
+            b = dict(b, chapter=carry)
+        carry = ""
+        kept.append(b)
+    found = sorted({f for i in hits for f in _beat_flags(beats[i])})
+    log(f"Never-topics in {len(hits)} line(s) of the long script ({', '.join(found)}); those lines removed")
+    return dict(script, beats=kept)
+
+
+# 5 Dec (Itihaas saga part 1, 03:44): a 1,463-word long script mentioned a never-topic ('self_harm') and was written
+# again from scratch, but the rewrite skipped the growing step: 357 words -> ThinScript, the try lost. A few flagged
+# lines of a long script are now removed instead; a rewritten long script is grown to its length again.
+def _never_topics_out(brain, channel: dict, script: dict, topic, fmt: str, memory, log, plan: dict,
+                      extra: str) -> dict:
+    """Owner's rule: never-topics are written out, not just warned (script['_policy_flags'] keeps what is left)."""
+    from . import patterns, series
+    flags = script_flags(script)
+    if flags and fmt == "long":
+        cut = _drop_flagged_beats(script, log)
+        if cut is not None:
+            script, flags = cut, script_flags(cut)
+    if flags:
+        log(f"Never-topics in the script ({', '.join(flags)}); rewriting once without them")
+        script = write_script(brain, channel, f"{topic}\nDo not touch these subjects at all: {', '.join(flags)}",
+                              fmt, memory, extra_rules=extra)
+        script = ground_sources(patterns.apply(series.apply(script, plan["ser"], fmt), plan["pat"]),
+                                plan["ref"]["titles"])
+        script = _long_body(brain, channel, script, fmt, log)
+        flags = script_flags(script)
+    script["_policy_flags"] = flags
+    return script
+
+
 def _write_fresh(brain, channel: dict, topic: str | None, fmt: str, memory, log, plan: dict, notes: str = "") -> dict:
     """A fresh script through every writing step (policy, length, early search phrase, human feel, fact-check).
     notes: the script judge's findings on the previous draft (P3)."""
@@ -2989,19 +3063,8 @@ def _write_fresh(brain, channel: dict, topic: str | None, fmt: str, memory, log,
         + (" (rewrite with the script judge's fixes)" if notes else ""))
     script = write_script(brain, channel, topic, fmt, memory, extra_rules=extra)
     script = ground_sources(patterns.apply(series.apply(script, ser, fmt), pat), ref["titles"])
-    if fmt == "long":
-        lw = _range((channel.get("spec") or {}).get("long_words", ""))
-        script = expand_long(brain, script, log=log, minimum=lw[0] if lw else LONG_MIN_WORDS,
-                             target=(sum(lw) // 2) if lw else LONG_MIN_WORDS + 150, rounds=4)
-        script = add_chapters(brain, script, wpm=(channel.get("spec") or {}).get("long_wpm", 175), log=log)
-    flags = script_flags(script)
-    if flags:                                   # owner's rule: never-topics are rewritten out, not just warned
-        log(f"Never-topics in the script ({', '.join(flags)}); rewriting once without them")
-        script = write_script(brain, channel, f"{topic}\nDo not touch these subjects at all: {', '.join(flags)}",
-                              fmt, memory, extra_rules=extra)
-        script = ground_sources(patterns.apply(series.apply(script, ser, fmt), pat), ref["titles"])
-        flags = script_flags(script)
-    script["_policy_flags"] = flags
+    script = _long_body(brain, channel, script, fmt, log)
+    script = _never_topics_out(brain, channel, script, topic, fmt, memory, log, plan, extra)
     if fmt == "short":
         script = fit_length(brain, channel, script, log)
     script = phrase_early(brain, script, log)      # before the fact-check, so the new wording is checked too
