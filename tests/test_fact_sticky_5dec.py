@@ -142,6 +142,19 @@ def test_the_verdict_names_its_wrong_claims_only_when_every_answer_is_tied(monke
     assert "bad_claims" not in v2                         # untied: the fixer writes the whole list as before
 
 
+def test_a_fix_that_leaves_nothing_checkable_never_wins(monkeypatch):
+    """Every claim wrong and no corrected claim sent back: the claims list is empty, the re-check says 'checked: False'
+    with one problem line, which used to beat the checked verdict's two problems on the count."""
+    _refs(monkeypatch)
+    two = {"contradicted": [{"claim": 1, "why": "x"}, {"claim": 2, "why": "y"}], "unsupported": []}
+    brain = Brain([two], [{"edits": [{"i": 0, "old": "1667", "new": "that year"}], "claims": []},
+                          {"edits": [{"i": 0, "old": "that year", "new": "then"}], "claims": []},
+                          {"edits": [{"i": 0, "old": "then", "new": ""}], "claims": []}])
+    out = story.check_and_fix(brain, {}, _script(A, B), "Lachit", "long", log=lambda m: None)
+    assert out["_fact_check"]["checked"] and len(out["_fact_check"]["problems"]) == 2   # honest: the gate holds it
+    assert out["claims"] == [A, B]                                                     # the checked draft was kept
+
+
 def test_the_checker_is_asked_for_numbered_answers():
     assert "numbered claim" in story.CHECKER_PROMPT and '"claim": 1' in story.CHECKER_PROMPT
     assert story._claim_key("  The Ahom army retook Guwahati.  ") == story._claim_key("the ahom army  retook guwahati")

@@ -851,9 +851,9 @@ def check_and_fix(brain, channel: dict, script: dict, topic: str, fmt: str, memo
                                   f"that is true: {wrong}", fmt, memory)
         _say_known(script, known, log)
         verdict = fact_check(brain, script, deep=deep, news=news, known=known)
-        if _fc_score(verdict) < _fc_score(best[1]):
+        if _fc_better(verdict, best[1]):
             best = (copy.deepcopy(script), verdict)
-    if _fc_score(verdict) > _fc_score(best[1]):
+    if _fc_better(best[1], verdict):
         log("Fact-check: the fix made it worse; keeping the earlier, better version")
         script, verdict = best
     if verdict.get("checked") and verdict.get("problems"):
@@ -901,6 +901,14 @@ def _delete_wrong(brain, script: dict, verdict: dict, deep: bool, log=print, new
 def _fc_score(verdict: dict) -> tuple[int, int]:
     """Lower is better: (wrong details, unsupported details)."""
     return len(verdict.get("problems") or []), len(verdict.get("warnings") or [])
+
+
+def _fc_better(a: dict, b: dict) -> bool:
+    """Is verdict a better than b? A checked verdict always beats an unchecked one (5 Dec: a fix that left no claim to
+    check, or a busy Wikipedia, gives 'checked: False' with a single problem line, which used to win on the count)."""
+    if bool(a.get("checked")) != bool(b.get("checked")):
+        return bool(a.get("checked"))
+    return _fc_score(a) < _fc_score(b)
 
 
 def script_flags(script: dict) -> list[str]:
