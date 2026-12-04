@@ -347,6 +347,34 @@ def test_round_anniversaries_are_routed_by_whole_words():
     assert not any("33 years" in x for v in h.values() for x in v)
 
 
+@pytest.mark.real_events
+def test_a_rate_limited_day_is_asked_again_once():
+    """4 Dec: the tick's last two 'on this day' calls answered 429 Too Many Requests and those days gave no ideas."""
+    from datetime import date
+    from engine import events
+    calls = []
+
+    class S:
+        def get(self, url, **kw):
+            calls.append(url)
+            if len(calls) == 1:
+                r = _Resp(status=429)
+                r.headers = {"Retry-After": "0"}
+                return r
+            return _Resp({"selected": [{"year": 1996, "text": "A hijacked plane crashed into the Indian Ocean."}]})
+    h = events.anniversary_hints(date(2026, 11, 23), days=1, session=S())
+    assert len(calls) == 2 and any("30 years ago" in x for v in h.values() for x in v)
+
+    class Always429:
+        def get(self, url, **kw):
+            r = _Resp(status=429)
+            r.headers = {"Retry-After": "0"}
+            return r
+    logged = []
+    assert events.anniversary_hints(date(2026, 11, 23), days=2, session=Always429(), log=logged.append) == {}
+    assert len(logged) == 2 and all("429" in m for m in logged)          # said once per day, never a crash
+
+
 def test_gate_holds_are_content_items_rules_are_not_failures_and_old_items_close():
     """25 Nov: 32 of 34 HIGH items were gate holds filed as 'needs a look at the code'; nothing ever closed."""
     for _ in range(3):

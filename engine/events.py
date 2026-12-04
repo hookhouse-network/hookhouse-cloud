@@ -79,17 +79,40 @@ def holiday_hints(start: date, days: int = 21) -> dict[str, list[str]]:
     return out
 
 
+ONTHISDAY = "https://api.wikimedia.org/feed/v1/wikipedia/en/onthisday/selected/{m:02d}/{d:02d}"
+RETRY_WAIT_MAX_S = 10.0
+
+
+def _on_this_day(session, d: date, pause: float) -> list:
+    """One day's selected events. 4 Dec: seven back-to-back calls, the last two answered 429 (Too Many Requests) and
+    those days gave no anniversary ideas; a short pause between days and one retry after Retry-After."""
+    import time
+    for k in range(2):
+        r = session.get(ONTHISDAY.format(m=d.month, d=d.day), headers={"User-Agent": "HookHouse-planner/1.0"},
+                        timeout=20)
+        if getattr(r, "status_code", 200) == 429 and k == 0:
+            try:
+                wait = float((getattr(r, "headers", None) or {}).get("Retry-After") or 3)
+            except (TypeError, ValueError):
+                wait = 3.0
+            time.sleep(min(RETRY_WAIT_MAX_S, max(pause, wait)))
+            continue
+        r.raise_for_status()
+        if pause:
+            time.sleep(pause)
+        return r.json().get("selected") or []
+    return []
+
+
 def anniversary_hints(start: date, days: int = 7, session=None, log=print) -> dict[str, list[str]]:
     import requests
+    pause = 0.5 if session is None else 0.0              # tests pass their own session: no waiting
     session = session or requests
     out: dict[str, list[str]] = {}
     for i in range(days):
         d = start + timedelta(days=i)
         try:
-            r = session.get(f"https://api.wikimedia.org/feed/v1/wikipedia/en/onthisday/selected/{d.month:02d}/{d.day:02d}",
-                            headers={"User-Agent": "HookHouse-planner/1.0"}, timeout=20)
-            r.raise_for_status()
-            items = r.json().get("selected") or []
+            items = _on_this_day(session, d, pause)
         except Exception as e:  # noqa: BLE001 - a missing day just gives fewer ideas
             log(f"on this day {d}: {e}")
             continue
