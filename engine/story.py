@@ -144,7 +144,7 @@ Return ONLY JSON:
   "sources": ["Wikipedia page titles that support the claims"]
 }}"""
 
-CHECKER_PROMPT = """You are a strict fact-checker. Compare each claim with the reference text.
+CHECKER_PROMPT = """You are a strict fact-checker. Compare each numbered claim with the reference text.
 Claims:
 {claims}
 
@@ -158,8 +158,8 @@ Before marking anything "contradicted": search ALL the reference articles; if an
 (exact dates, figures), it is NOT contradicted. Work out date gaps and sums exactly from the dates given (e.g.
 February 9 to February 22 is 13 days) instead of trusting a vague phrase like "two weeks before". Rounded or
 approximate wording in a reference is not a contradiction of an exact figure that another reference gives.
-Return ONLY JSON: {{"contradicted": ["claim, and what the reference says instead"], "unsupported": ["claim, and which
-detail is missing"]}}"""
+Return ONLY JSON, one entry per problem, "claim" being the claim's number: {{"contradicted": [{{"claim": 1, "why":
+"what the reference says instead"}}], "unsupported": [{{"claim": 2, "why": "which detail is missing"}}]}}"""
 
 LANG_RULES = {
     # research (mythology §5/§7, sports §4/§7, thumbnails §8): Devanagari on thumbnails and on-screen punch text;
@@ -810,7 +810,8 @@ def check_and_fix(brain, channel: dict, script: dict, topic: str, fmt: str, memo
     log("Fact-check: comparing claims with Wikipedia")
     deep = fmt == "long"
     news = news_in_brief(topic)                         # a news topic: its headline is a source too
-    verdict = fact_check(brain, script, deep=deep, news=news)
+    known: dict[str, str] = {}                          # 5 Dec: claims that passed in these words (see fact_check)
+    verdict = fact_check(brain, script, deep=deep, news=news, known=known)
     best = (copy.deepcopy(script), verdict)
     for attempt in range(2):
         wrong = verdict.get("problems") or []
@@ -822,19 +823,30 @@ def check_and_fix(brain, channel: dict, script: dict, topic: str, fmt: str, memo
         if applied == 0 and not deep:
             script = write_script(brain, channel, f"{topic}\nFix these factual problems exactly, change nothing else "
                                   f"that is true: {wrong}", fmt, memory)
-        verdict = fact_check(brain, script, deep=deep, news=news)
+        _say_known(script, known, log)
+        verdict = fact_check(brain, script, deep=deep, news=news, known=known)
         if _fc_score(verdict) < _fc_score(best[1]):
             best = (copy.deepcopy(script), verdict)
     if _fc_score(verdict) > _fc_score(best[1]):
         log("Fact-check: the fix made it worse; keeping the earlier, better version")
         script, verdict = best
     if verdict.get("checked") and verdict.get("problems"):
-        script, verdict = _delete_wrong(brain, script, verdict, deep, log, news=news)
+        script, verdict = _delete_wrong(brain, script, verdict, deep, log, news=news, known=known)
     script["_fact_check"] = verdict
     return script
 
 
-def _delete_wrong(brain, script: dict, verdict: dict, deep: bool, log=print, news: str = "") -> tuple[dict, dict]:
+def _say_known(script: dict, known: dict, log=print) -> None:
+    """How much of a re-check is new (the log shows that a passed claim is not asked again)."""
+    claims = [c for c in script.get("claims") or [] if str(c).strip()]
+    done = sum(1 for c in claims if _claim_key(c) in known)
+    if done:
+        log(f"Fact-check: {done} of {len(claims)} claims passed earlier in the same words; checking the other "
+            f"{len(claims) - done}")
+
+
+def _delete_wrong(brain, script: dict, verdict: dict, deep: bool, log=print, news: str = "",
+                  known: dict | None = None) -> tuple[dict, dict]:
     """23 Nov (Deep Blue 1123, its last remake): both corrections failed, so the best draft still stated a detail the
     sources contradict; the PC rendered it for 35 minutes and the gate held it (wrong facts had caused 5 of the
     week's 24 remakes before it). A detail that cannot be corrected is deleted: deleting adds no new claim to get
@@ -846,7 +858,9 @@ def _delete_wrong(brain, script: dict, verdict: dict, deep: bool, log=print, new
         if not applied:
             log("Fact-check: no deletion fitted; the video gate will hold this draft")
             return script, verdict
-        after = fact_check(brain, cut, deep=deep, news=news)
+        if known is not None:
+            _say_known(cut, known, log)
+        after = fact_check(brain, cut, deep=deep, news=news, known=known)
     except Exception as e:  # noqa: BLE001 - keep the best draft; the video gate still checks it
         log(f"Fact-check: deleting failed ({type(e).__name__}: {str(e)[:80]})")
         return script, verdict
@@ -938,30 +952,102 @@ def write_script(brain, channel: dict, topic: str, fmt: str = "short", memory=No
     return normalize_script(script)
 
 
-def fact_check(brain, script: dict, deep: bool = False, news: str = "") -> dict:
+def _claim_key(claim) -> str:
+    """A claim's wording, for 'the very same claim again' (case, spacing and end punctuation aside)."""
+    return " ".join(str(claim or "").casefold().split()).strip(" .,;:!?।")
+
+
+_CLAIM_LEAD = re.compile(r"\s*(?:#|claim\s*)?(\d+)\s*[:.)\-](?:\s|$)", re.I)
+
+
+def _claim_no(item, claims: list[str]) -> int | None:
+    """Which claim (0-based) a checker entry is about: its "claim" number, a "#3:" lead, or (a free-text answer) the
+    one claim whose words it repeats. None = it cannot be told."""
+    if isinstance(item, dict):
+        for k in ("claim", "i", "n", "number", "id"):
+            try:
+                n = int(item.get(k))
+            except (TypeError, ValueError):
+                continue
+            return n - 1 if 1 <= n <= len(claims) else None
+        text = " ".join(str(v) for v in item.values())
+    else:
+        text = str(item)
+        m = _CLAIM_LEAD.match(text)
+        if m:
+            n = int(m.group(1))
+            return n - 1 if 1 <= n <= len(claims) else None
+    said = set(re.findall(r"\w+", text.casefold()))
+    scores = sorted(((len(set(re.findall(r"\w+", c.casefold())) & said) / max(1, len(set(re.findall(r"\w+", c.casefold())))), k)
+                     for k, c in enumerate(claims)), reverse=True)
+    if scores and scores[0][0] >= 0.75 and (len(scores) == 1 or scores[0][0] - scores[1][0] >= 0.2):
+        return scores[0][1]
+    return None
+
+
+def _entry_text(item, claims: list[str], k: int | None) -> str:
+    """A checker entry as the readable "claim - what the reference says" line the fixer, the gate and the owner see."""
+    if isinstance(item, dict):
+        why = next((str(item[x]).strip() for x in ("why", "reference", "says", "detail", "missing", "problem", "reason")
+                    if item.get(x)), "")
+        claim = claims[k] if k is not None else str(item.get("claim") or "").strip()
+        return " - ".join(x for x in (claim, why) if x) or json.dumps(item, ensure_ascii=False)
+    text = str(item)
+    m = _CLAIM_LEAD.match(text)
+    if m and k is not None:
+        rest = text[m.end():].strip()
+        return rest if claims[k][:30].casefold() in rest.casefold() else f"{claims[k]} - {rest}"
+    return text
+
+
+def _entries(raw) -> list:
+    return [raw] if isinstance(raw, (str, dict)) else list(raw or [])
+
+
+# 5 Dec (Itihaas saga part 1, 02:11): every check of a 1,400-word script reads ~40 claims and finds a new nitpick or
+# two ('appointed on the eve of the march that began in August 1667 ... not in 1667'), so the fix, the second fix and
+# the deletion each met a fresh set and the script could never come out clean (FactsWrong; a saga part cannot take
+# another topic). Within one fix loop a claim that passed once, in exactly these words, is not asked again; corrected
+# and new claims always are, and a round whose answers cannot be tied to their claims passes nothing.
+def fact_check(brain, script: dict, deep: bool = False, news: str = "", known: dict | None = None) -> dict:
     """deep=True (long videos, many claims): read much more of each article, so true details that sit
     further down the page are not reported as "unsupported". news: the headline of a news topic (24 Nov): this
-    week's fact is not on Wikipedia yet, so the checker reads the headline as a source too."""
-    refs = wikipedia_summaries(script.get("sources", []), focus=" ".join(script.get("claims", [])),
-                               chars=30000 if deep else 9000)
+    week's fact is not on Wikipedia yet, so the checker reads the headline as a source too.
+    known: claims already checked in this fix loop (claim wording -> its warning, "" = clean); updated in place."""
+    known = {} if known is None else known
+    claims = [str(c) for c in script.get("claims") or [] if str(c).strip()]
+    ask = [c for c in claims if _claim_key(c) not in known]
+    kept = [known[_claim_key(c)] for c in claims if known.get(_claim_key(c))]
+    if claims and not ask:
+        return {"ok": True, "problems": [], "warnings": kept, "checked": True, "checked_by": "earlier checks"}
+    refs = wikipedia_summaries(script.get("sources", []), focus=" ".join(ask), chars=30000 if deep else 9000)
     if not refs and script.get("sources"):              # Wikipedia busy: one more try after a pause
         time.sleep(30)
-        refs = wikipedia_summaries(script.get("sources", []), focus=" ".join(script.get("claims", [])),
-                                   chars=30000 if deep else 9000)
-    if not refs or not script.get("claims"):
+        refs = wikipedia_summaries(script.get("sources", []), focus=" ".join(ask), chars=30000 if deep else 9000)
+    if not refs or not claims:
         return {"ok": False, "problems": ["No sources found to verify the claims — check manually"], "checked": False}
     if news:                    # dated: the checker doesn't know today's date (it "corrected" 2024 to 2025 in 2026)
         from datetime import date
         refs = (f"[This week's news headline (today is {date.today():%d %B %Y}), newer than the articles below] "
                 f"{news}\n\n{refs}")
     verdict, result = brain.ask_json("checker", CHECKER_PROMPT.format(
-        claims="\n".join(f"- {c}" for c in script["claims"]), refs=refs[:90000 if deep else 40000]), temperature=0.0)
-    contradicted = [str(x) for x in verdict.get("contradicted") or []]
-    unsupported = [str(x) for x in verdict.get("unsupported") or []]
-    if "ok" in verdict and not contradicted and not unsupported:      # older-style answer
-        contradicted = [] if verdict.get("ok") else [str(x) for x in verdict.get("problems") or []]
+        claims="\n".join(f"{n}. {c}" for n, c in enumerate(ask, 1)), refs=refs[:90000 if deep else 40000]),
+        temperature=0.0)
+    raw_c, raw_u = _entries(verdict.get("contradicted")), _entries(verdict.get("unsupported"))
+    if "ok" in verdict and not raw_c and not raw_u:     # older-style answer
+        raw_c = [] if verdict.get("ok") else _entries(verdict.get("problems"))
+    nos_c, nos_u = [_claim_no(x, ask) for x in raw_c], [_claim_no(x, ask) for x in raw_u]
+    contradicted = [_entry_text(x, ask, k) for x, k in zip(raw_c, nos_c)]
+    unsupported = [_entry_text(x, ask, k) for x, k in zip(raw_u, nos_u)]
+    if None not in nos_c + nos_u:                       # every answer names its claim: the others passed as worded
+        warn = {}
+        for k, text in zip(nos_u, unsupported):
+            warn.setdefault(k, text)
+        for k, c in enumerate(ask):
+            if k not in nos_c:
+                known[_claim_key(c)] = warn.get(k, "")
     # Only contradictions fail the check (they block upload). Unsupported details are warnings for the owner.
-    return {"ok": not contradicted, "problems": contradicted, "warnings": unsupported,
+    return {"ok": not contradicted, "problems": contradicted, "warnings": unsupported + kept,
             "checked": True, "checked_by": result.provider}
 
 
