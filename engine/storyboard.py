@@ -598,19 +598,37 @@ def eyes(path: Path, narration: str, see: str, era: str = "") -> dict:
 
 
 # ---------------------------------------------------------------- one shot
+def _shows_face(path) -> bool:
+    from .story import _big_face                   # YuNet, the detector the sports rule already uses
+    return _big_face(path)
+
+
+# 5 Dec: on a sports channel a drawn face was found only after the eyes check and its redraws had picked the shot;
+# then one more faceless draw followed, and when that showed a face too the beat became a word card (Clutch Tales
+# 5 Dec 02:37: three PC draws, 464 s, a word card; 60 such redraws in 31 sports Shorts, 18 still a face).
 def scene(beat: dict, era: str, size: tuple[int, int], log=print, i: int = 0, tries: int = 3,
-          seed: int | None = None) -> dict | None:
-    """Draw + check one beat's shot. Returns a story visual dict, or None when no free source is left today."""
+          seed: int | None = None, faceless: str = "") -> dict | None:
+    """Draw + check one beat's shot. Returns a story visual dict, or None when no free source is left today.
+    faceless (sports: no real person's likeness): a draw that shows a big face is dropped before the eyes check and
+    the next draw adds these framing words; None when every draw showed one (real pictures are tried next)."""
     prompt = beat.get("_prompt")
     if not prompt:
         return None
     best, base = None, seed if seed is not None else (int(hashlib.md5(prompt.encode()).hexdigest()[:6], 16) % 100000)
-    scores = []
+    scores, faces = [], 0
     for t in range(tries):
         got = draw(prompt, base + t * 977, size, variant=t)
         if not got:
             break
         path, src = got
+        if faceless and _shows_face(path):
+            faces += 1
+            last = t + 1 >= tries or (src == "local_sd" and t + 1 >= LOCAL_TRIES)
+            if last:
+                break
+            log(f"  beat {i + 1}: redraw (a real-looking face; sports rule: no likeness)")
+            prompt = prompt if prompt.endswith(faceless) else prompt + faceless
+            continue
         verdict = eyes(path, beat.get("narration", ""), beat.get("see", ""), era)
         scores.append(verdict["score"])
         if best is None or verdict["score"] > best[1]["score"]:
@@ -624,6 +642,8 @@ def scene(beat: dict, era: str, size: tuple[int, int], log=print, i: int = 0, tr
     if len(scores) > 1:     # 24 Nov: does a redraw pay off? (on the PC most first drafts are redrawn, ~2 min each)
         log(f"  beat {i + 1}: eyes scores {' -> '.join(str(s) for s in scores)} ({best[2] if best else '?'})")
     if not best:
+        if faces:
+            log(f"  beat {i + 1}: every drawing showed a face (sports rule: no likeness); real pictures next")
         return None
     path, verdict, src = best
     return {"kind": "image", "path": path, "frame": "full", "credit": "AI-generated image",

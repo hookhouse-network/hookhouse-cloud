@@ -1411,6 +1411,11 @@ def _big_face(path) -> bool:
 NO_FACE_SUFFIX = ", seen from behind, small dark silhouettes against bright light, wide shot"
 
 
+def _faceless(channel: dict | None) -> str:
+    """The framing words a sports channel's drawings get once a draw showed a face ("" for every other channel)."""
+    return NO_FACE_SUFFIX if (channel or {}).get("id") in NO_FACES else ""
+
+
 def faceless_redraw(beat: dict, size: tuple[int, int], log=print, i: int = 0) -> dict | None:
     """A sports scene whose picture showed a real face: one more draw of the same shot with the faces hidden.
     The new picture only counts when it shows no big face either; None = no free picture or still a face."""
@@ -1685,7 +1690,8 @@ def find_beat_visual(beat: dict, seconds: float, palette: list[str], work: Path,
             elif lib_first:                        # 29 Nov (plan 5.10 layer 1): past the video's AI budget the
                 log(f"  beat {i + 1}: AI picture budget used ({drawn}/{budget}); real libraries first")  # libraries
             else:                                  # are searched first; the draw below is the last resort
-                got = got or storyboard.scene(beat, era_text, size, log, i, tries=3 if size[1] > size[0] else 2)
+                got = got or storyboard.scene(beat, era_text, size, log, i, tries=3 if size[1] > size[0] else 2,
+                                              faceless=_faceless(channel))
                 if got:
                     if str(got.get("source") or "").startswith("ai_"):
                         used.add(f"{AI_MARK}{i}")
@@ -1803,7 +1809,7 @@ def find_beat_visual(beat: dict, seconds: float, palette: list[str], work: Path,
             return got
     if beat.get("_prompt") and (beat.get("visual") != "scene" or lib_first) and not capped:   # none fits: draw it
         from . import storyboard
-        got = storyboard.scene(beat, beat.get("_era", ""), size, log, i)
+        got = storyboard.scene(beat, beat.get("_era", ""), size, log, i, faceless=_faceless(channel))
         if got:
             if str(got.get("source") or "").startswith("ai_"):
                 used.add(f"{AI_MARK}{i}")

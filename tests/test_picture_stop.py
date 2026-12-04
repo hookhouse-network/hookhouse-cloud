@@ -81,7 +81,7 @@ def test_the_opening_shot_comes_from_the_bank_only_when_it_is_the_very_same(tmp_
     asked, drawn = [], []
     monkeypatch.setattr(storyboard, "reuse", lambda beat, bank, era="", log=print, i=0: asked.append(i) or
                         {"kind": "image", "path": Path("old.jpg"), "source": "ai_scene_reuse"})
-    monkeypatch.setattr(storyboard, "scene", lambda beat, era, size, log=print, i=0, tries=3, seed=None:
+    monkeypatch.setattr(storyboard, "scene", lambda beat, era, size, log=print, i=0, tries=3, seed=None, **kw:
                         drawn.append(i) or {"kind": "image", "path": Path("new.jpg"), "source": "ai_scene_x"})
     beat = {"visual": "scene", "_prompt": "p", "see": "Raja Raghu in the empty treasury", "narration": "x"}
     args = (2.5, ["#000000"], tmp_path, 0, "hi", "awe", set(), (1080, 1920))

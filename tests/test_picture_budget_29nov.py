@@ -7,7 +7,7 @@ from engine import story, storyboard
 
 def _setup(monkeypatch, drawn, photo=None):
     calls = []
-    monkeypatch.setattr(storyboard, "scene", lambda beat, era, size, log, i, tries=3: calls.append("scene") or
+    monkeypatch.setattr(storyboard, "scene", lambda beat, era, size, log, i, tries=3, **kw: calls.append("scene") or
                         {"kind": "image", "path": f"ai{i}.png", "source": "ai_scene_flux"})
     monkeypatch.setattr(storyboard, "reuse", lambda *a, **k: None)
     monkeypatch.setattr(story, "_photo_candidates", lambda q: calls.append("library") or [])

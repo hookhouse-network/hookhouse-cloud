@@ -82,7 +82,7 @@ def test_the_opening_shot_is_always_drawn_new(tmp_path, monkeypatch):
     asked, drawn = [], []
     monkeypatch.setattr(storyboard, "reuse", lambda beat, bank, era="", log=print, i=0: asked.append(i) or
                         {"kind": "image", "path": tmp_path / "court.jpg", "source": "ai_scene_reuse"})
-    monkeypatch.setattr(storyboard, "scene", lambda beat, era, size, log=print, i=0, tries=3, seed=None:
+    monkeypatch.setattr(storyboard, "scene", lambda beat, era, size, log=print, i=0, tries=3, seed=None, **kw:
                         drawn.append(i) or {"kind": "image", "path": tmp_path / "new.jpg", "source": "ai_scene_x"})
     beat = {"visual": "scene", "_prompt": "p", "see": COURT_NEW, "narration": "x"}
     args = (2.5, ["#000000"], tmp_path, 0, "hi", "awe", set(), (1080, 1920))
