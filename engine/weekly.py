@@ -934,6 +934,31 @@ def _refresh_topic(plan: dict, item: dict, ch: dict, brain, memory=None, log=pri
                 feeling=t.get("feeling"), now_hook=t.get("now_hook"))
 
 
+def facts_failed(item: dict) -> bool:
+    """The last try of this slot stopped because its facts failed (story.FactsWrong): the cloud keeps that in the
+    item's error, the PC passes its own failure record as item['facts_failed'] (runner.make_one)."""
+    return bool(item.get("facts_failed")) or str(item.get("error") or "").startswith("FactsWrong")
+
+
+def swap_failed_topic(plan: dict, item: dict, ch: dict, brain, memory=None, log=print) -> bool:
+    """4 Dec: 'Flight 19's Green Flash: the Navy's forgotten note' (an invented premise) was written three times in one
+    try, every draft held by the fact-check, and the slot came back an hour later to write the same premise again.
+    A Short whose last try failed its facts takes another topic (the kept script of that try is dropped). Saga parts,
+    long videos and remakes keep their topic: their brief or the owner's note defines it."""
+    if not facts_failed(item) or ch.get("type") != "story" or brain is None or not item.get("topic") \
+            or item.get("kind") == "long" or item.get("status") == "redo" or item.get("saga"):
+        item.pop("facts_failed", None)
+        return False
+    old = str(item["topic"])
+    log(f"Topic for {ch['name']}: the last try's facts failed on '{old[:70]}'; picking another topic")
+    clear_checkpoint(item)
+    item["refreshed"] = False
+    _refresh_topic(plan, item, ch, brain, memory, log, offer_planned=False)
+    item["refreshed"] = True
+    item.pop("facts_failed", None)
+    return str(item.get("topic")) != old
+
+
 def clip_slot(ch: dict, item: dict) -> bool:
     """20 Nov: a story channel with clips_first (Stream Clips: GTA facts) cuts a campaign clip in its Short slot when
     campaign footage is waiting (Kick clips of a joined campaign). On the PC the used footage is remembered locally
@@ -1127,6 +1152,7 @@ def make_item(plan: dict, item: dict, brain, memory=None, log=print) -> None:
         return
     if ch["type"] == "story" and story_paused(ch):
         raise RuntimeError(f"{ch['name']}: story Shorts are paused ({story_paused(ch)}); only campaign clips are made")
+    swap_failed_topic(plan, item, ch, brain, memory, log)
     ck = checkpoint(item) if ch["type"] == "story" else None
     if ck:                                             # P3: resume the stopped try (same topic, script, shot prompts)
         item.update({k: v for k, v in (ck.get("item") or {}).items() if v is not None})

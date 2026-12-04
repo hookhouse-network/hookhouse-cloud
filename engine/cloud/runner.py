@@ -627,6 +627,8 @@ def make_one(start: str, it: dict, log=_log) -> dict:
     brain, memory = autopilot.default_brain()
     plan = weekly.load_plan(start)
     item = next(x for x in plan["items"] if x["id"] == it["id"])
+    if str((_pc_fails().get(it["id"]) or {}).get("error") or "").startswith("FactsWrong"):
+        item["facts_failed"] = True                        # this PC's last try failed its facts: another topic (4 Dec)
     weekly.make_item(plan, item, brain, memory=memory, log=lambda m: log("   " + str(m)))
     return item
 
