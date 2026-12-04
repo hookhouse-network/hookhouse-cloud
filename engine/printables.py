@@ -161,18 +161,24 @@ def _steps(d, page: dict, y: float) -> None:
     x0, x1 = pp.M, pp.PW - pp.M
     blocks = page.get("blocks") or []
     size = 62
+    # 4 Dec: a write-in prompt is `lines: N` (N ruled lines across the text width). A run of underscores is one long
+    # word that cannot wrap, so two runs of 70 overflowed the right margin of the 2027 Goal Planner's pages.
     for size in (62, 58, 54, 50, 46, 42, 38, 34):      # the largest size whose blocks fit above the note
         bf = _font(size, BODY)
-        h = sum((size + 8) * 1.5 + len(_wrap(d, b["text"], bf, x1 - x0 - 40)) * size * 1.45 + 60 for b in blocks)
+        h = sum((size + 8) * 1.5 + len(_wrap(d, b.get("text") or "", bf, x1 - x0 - 40)) * size * 1.45
+                + int(b.get("lines") or 0) * size * 1.8 + 60 for b in blocks)
         if y + h <= pp.PH - 430:
             break
     hf, bf = _font(size + 8), _font(size, BODY)
     for b in blocks:
         d.text((x0, y), b["head"], font=hf, fill=pp.ACC)
         y += (size + 8) * 1.5
-        for line in _wrap(d, b["text"], bf, x1 - x0 - 40):
+        for line in _wrap(d, b.get("text") or "", bf, x1 - x0 - 40):
             d.text((x0 + 40, y), line, font=bf, fill=pp.INK)
             y += size * 1.45
+        for _ in range(int(b.get("lines") or 0)):
+            y += size * 1.8
+            d.line([(x0 + 40, y - size * 0.35), (x1, y - size * 0.35)], fill=pp.LINE, width=3)
         y += 60
     if page.get("note"):
         nf = _font(34, BODY)

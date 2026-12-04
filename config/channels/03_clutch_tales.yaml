@@ -8,7 +8,7 @@ type: story
 niche: Dramatic sports stories (NBA, NFL, soccer) told like movies
 bio: "The greatest moments in sports, told like movies."
 earns_from: [youtube_ads]
-schedule: {shorts_per_day: 1, long_per_week: 1}
+schedule: {shorts_per_day: 1, long_per_week: 0}   # 4 Dec: long videos paused (0 of 29 story longs posted in 3 weeks; each try took the PC 4.5-8 h + half a day's cloud pictures); the Itihaas saga proves long videos first; 1 = back on
 voice: {engine: kokoro, id: am_adam, pauses: {before_reveal: 0.4}, backup: {engine: kokoro, id: am_onyx}}
 style:
   graphics_alt: casefile        # research graphics kit: vary cards (numbers keep the main design)

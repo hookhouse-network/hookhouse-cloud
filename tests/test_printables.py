@@ -89,3 +89,18 @@ def test_the_gate_holds_a_new_product_until_the_owner_says_yes(tmp_path):
     meta["owner_ok"] = {"by": "owner", "at": "2026-11-22 09:00"}
     (d / "product.json").write_text(json.dumps(meta))
     assert not any("owner" in p for p in pg.verify("debt_payoff_planner", folder=d, listed={}))
+
+
+def test_write_in_lines_stay_inside_the_margin():
+    """4 Dec: underscore runs are one word that cannot wrap; two runs of 70 overflowed the 2027 Goal Planner's right
+    margin. A write-in prompt is `lines: N`: ruled lines across the text width only."""
+    page = {"kind": "steps", "title": "GOAL PLAN", "blocks": [{"head": "My goal", "lines": 3},
+                                                             {"head": "First steps", "text": "1. ____  2. ____"}]}
+    img = pr.render(page, "Kit · HookHouse Media")[0].convert("L")
+    pp = pr._pp()
+    right = img.crop((int(pp.PW - pp.M) + 4, 400, pp.PW, 2200))
+    assert right.getextrema()[0] > 240                                      # nothing drawn in the right margin
+    band = img.crop((int(pp.M) + 60, 400, int(pp.PW - pp.M), 1400))
+    rows = [y for y in range(band.height) if band.crop((0, y, band.width, y + 1)).getextrema()[0] < 235]
+    runs = sum(1 for a, b in zip([-9] + rows, rows) if b - a > 1)
+    assert runs >= 4                                                        # head + 3 ruled lines at least

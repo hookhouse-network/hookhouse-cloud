@@ -74,6 +74,10 @@ class SchedClient:
         return self._call("s_stats")
 
 
+LONG_EST_MIN = 300          # measured 4.5-8 h for a story long on the PC (30 Nov - 4 Dec), kids episodes ~3 h
+LONG_LEAD_S = 12 * 3600     # a long video is finished this long before its slot
+
+
 def job_for(start: str, it: dict, now: float) -> dict:
     """The queue job for one plan item: P1 when its slot is under 24 h away, else P2 (the 72 h work-ahead buffer);
     long videos need the PC (never GitHub Actions); Shorts may fall back to GitHub render only when no PC is online
@@ -88,7 +92,12 @@ def job_for(start: str, it: dict, now: float) -> dict:
     # video gets its own key (the old job is cancelled by the sync), class P2 and a deadline a day out.
     late = when < now
     key = f"make:{it['id']}:{it.get('gate_redos') or 0}:{it.get('status')}" + (":late" if late else "")
-    cls, deadline = (2 if late or when - now >= 24 * 3600 else 1), (now + 24 * 3600 if late else when)
+    # 4 Dec: a long video was queued with its slot as the deadline and a 45-minute estimate, while a story long takes
+    # this PC 4.5-8 h; earliest-slack-first then handed out every morning Short first (they use up the day's free cloud
+    # pictures) and the long started in the afternoon. A long now aims to be finished LONG_LEAD_S before its slot
+    # (gate, approval and one remake still fit) with an honest estimate.
+    target = when - (LONG_LEAD_S if long_ else 0)
+    cls, deadline = (2 if late or target - now >= 24 * 3600 else 1), (now + 24 * 3600 if late else target)
     # 25 Nov shadow day (40 picks, 20 the same): the PC makes remakes first, then a connected channel's campaign clip
     # (campaigns pay only while they run), then channels that can post; the queue went by deadline alone and handed
     # out 1126_0500_stream_clips while the PC made the 1121 remake. The queue now carries the same order.
@@ -109,7 +118,7 @@ def job_for(start: str, it: dict, now: float) -> dict:
         deadline += 2 * 3600 * h.get("recent", 0)
     return {"kind": "make", "key": key,
             "cls": cls, "deadline": deadline,
-            "est_min": 45 if long_ else 12,
+            "est_min": LONG_EST_MIN if long_ else 12,
             "requires": ["ffmpeg"] + (["pc"] if long_ else []), "prefer": ["pc"],
             "fallback": [] if long_ else [{"kind": "gh_render", "when": "no_pc_online&slack_lt_2x"}],
             "payload": {"item": it["id"], "start": start, "channel": it.get("channel"), "kind": kind}}
@@ -201,9 +210,9 @@ def top_up(client: SchedClient, due: list[tuple[str, dict]], now: float | None =
 
 def queue_pick(queued: list[dict], now: float) -> str:
     """The item the scheduler would hand a PC first: class, then slack (deadline minus the estimate), as claim() sorts
-    (list() returns no estimate: long videos 45 min, the rest 12, as job_for sets them)."""
+    (list() returns no estimate: long videos LONG_EST_MIN, the rest 12, as job_for sets them)."""
     def order(j):
-        est = 45 if item_of(j.get("key")).endswith("_long") else 12
+        est = LONG_EST_MIN if item_of(j.get("key")).endswith("_long") else 12
         dl = j.get("deadline")
         return (int(j.get("cls", 2)), float("inf") if dl is None else float(dl) - now - est * 60)
     best = min(queued, key=order, default=None)

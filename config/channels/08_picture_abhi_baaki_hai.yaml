@@ -8,7 +8,7 @@ type: story
 niche: Bollywood facts and explainers (no film clips)
 bio: "Bollywood ke raaz, ek minute mein."
 earns_from: [youtube_ads]
-schedule: {shorts_per_day: 1, long_per_week: 1}
+schedule: {shorts_per_day: 1, long_per_week: 0}   # 4 Dec: long videos paused (0 of 29 story longs posted in 3 weeks; each try took the PC 4.5-8 h + half a day's cloud pictures); the Itihaas saga proves long videos first; 1 = back on
 voice: {engine: kokoro, id: hf_alpha, speed: 1.05, pauses: {before_reveal: 0.3, after_question: 0.3}, backup: {engine: kokoro, id: hf_beta}}
 style:
   graphics_alt: parchment        # research graphics kit: vary cards (numbers keep the main design)

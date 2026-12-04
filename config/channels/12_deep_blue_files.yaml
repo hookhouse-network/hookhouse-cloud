@@ -9,7 +9,7 @@ data_story: true          # P3b: may tell a data story (charts) when the free pi
 niche: Ocean stories and documentaries (deep-sea creatures, shipwrecks, expeditions, ocean mysteries)
 bio: "95% of the ocean is unexplored. Let's go."
 earns_from: [youtube_ads, dubbing]
-schedule: {shorts_per_day: 1, long_per_week: 1}
+schedule: {shorts_per_day: 1, long_per_week: 0}   # 4 Dec: long videos paused (0 of 29 story longs posted in 3 weeks; each try took the PC 4.5-8 h + half a day's cloud pictures); the Itihaas saga proves long videos first; 1 = back on
 voice: {engine: kokoro, id: af_sarah, backup: {engine: kokoro, id: af_heart}}
 style:
   ai_style: "photoreal underwater scene, deep teal and black, light rays from above, particles in the water, cinematic, no logos, no text"

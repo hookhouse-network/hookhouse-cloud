@@ -1120,6 +1120,12 @@ def _missed(log) -> None:
         if it["status"] not in ("made", "redo") or _when(it) >= now - timedelta(minutes=5):
             continue
         from .telegram_bot import _chat
+        if it["status"] == "redo" and it.get("kind") == "long":
+            from .cloud.runner import _long_paused
+            if _long_paused(it["channel"]):        # 4 Dec: its remake is never made now; no "not approved" message
+                update_item(start, it["id"], status="missed")
+                log(f"{it['id']}: long videos are paused for this channel; its remake is dropped")
+                continue
         if (it["status"] == "redo" or not asked_current(s, it)) and _chat() and (it.get("moves") or 0) < 3:
             # the owner never had a chance (remake still waiting, or finished too late to ask): new slot, no loss
             new = _later_slot(start, it, 6 if it.get("kind") == "long" else 1.5) if it["status"] == "redo" \

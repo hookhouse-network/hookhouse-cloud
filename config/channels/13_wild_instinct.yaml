@@ -8,7 +8,7 @@ type: story
 niche: Wildlife stories and nature documentaries (animal survival, migrations, record-breaking animals)
 bio: "Nature's most incredible true stories."
 earns_from: [youtube_ads, dubbing]
-schedule: {shorts_per_day: 1, long_per_week: 1}
+schedule: {shorts_per_day: 1, long_per_week: 0}   # 4 Dec: long videos paused (0 of 29 story longs posted in 3 weeks; each try took the PC 4.5-8 h + half a day's cloud pictures); the Itihaas saga proves long videos first; 1 = back on
 voice: {engine: kokoro, id: bm_george, backup: {engine: kokoro, id: am_michael}}
 style:
   ai_style: "photoreal wildlife documentary frame, golden-hour light, shallow depth of field, telephoto look, natural colours, no logos, no text"

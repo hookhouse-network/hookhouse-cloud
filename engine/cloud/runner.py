@@ -489,6 +489,8 @@ def _due_to_make(kinds: set | None, skip: set, connected_only: bool = False,
             continue                                       # 22 Nov: story Shorts paused (franchise niche); clips go
         if (it.get("retry_at") or 0) > time.time() or (it.get("attempts") or 0) >= 3:
             continue
+        if it.get("kind") == "long" and _long_paused(it["channel"]):
+            continue                                       # 4 Dec: this channel makes no long videos for now
         if pictures_out and it.get("kind") in ("short", "long", "story") and _storyboarded(it["channel"]) \
                 and not _clip_slot(it) and not (it.get("kind") == "short" and _data_story(it["channel"])):
             continue                                       # no free pictures left today: wait, never word cards
@@ -561,6 +563,20 @@ def _storyboarded(channel_id: str) -> bool:
         return storyboard.enabled(channel(channel_id))
     except Exception as _swallowed:  # noqa: BLE001
         noted("cloud/runner.py:553", _swallowed)
+        return False
+
+
+def _long_paused(channel_id: str) -> bool:
+    """4 Dec: long videos only where the channel's schedule still has them (long_per_week > 0). In 3 weeks none of 29
+    planned story long videos was posted while each try took the PC 4.5-8 hours (one died mid-render, one ran out of
+    pictures, one was held for a fact) plus about half a day's free cloud pictures (5-8 Shorts' worth); the goal is
+    ~70 Shorts a day plus the long story series (the Itihaas saga), so the other channels' long slots were set to 0.
+    Slots planned before the change are skipped here (and their queued jobs cancelled by the queue sync)."""
+    from ..config import channel
+    try:
+        return int((channel(channel_id).get("schedule") or {}).get("long_per_week", 0)) <= 0
+    except Exception as _swallowed:  # noqa: BLE001 - an unreadable channel file never stops making
+        noted("cloud/runner.py:long_paused", _swallowed)
         return False
 
 

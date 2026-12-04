@@ -8,7 +8,7 @@ type: story
 niche: Movie explainers, endings and hidden details (no studio clips)
 bio: "Every ending explained. Every secret found."
 earns_from: [youtube_ads]
-schedule: {shorts_per_day: 1, long_per_week: 1}
+schedule: {shorts_per_day: 1, long_per_week: 0}   # 4 Dec: long videos paused (0 of 29 story longs posted in 3 weeks; each try took the PC 4.5-8 h + half a day's cloud pictures); the Itihaas saga proves long videos first; 1 = back on
 voice: {engine: kokoro, id: af_heart, backup: {engine: kokoro, id: af_nicole}}
 style:
   # 24 Nov: "no real actors" dropped: an image model cannot read "no", the words only ask for actors' faces

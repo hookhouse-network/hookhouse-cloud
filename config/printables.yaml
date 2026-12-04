@@ -604,3 +604,247 @@ creator_planner_kit:                    # 29 Nov (P6 week 3): in season Jan / Fe
       rows: 12
     - kind: notes
       title: "NOTES"
+
+holiday_budget_kit:                     # 4 Dec (P6 week 4): in season Nov / Dec (gift season runs to ~20 Dec)
+  idea: holiday_budget
+  file: Holiday_Gift_and_Budget_Planner_Printable.pdf
+  footer: "Holiday Gift & Budget Planner · HookHouse Media"
+  title: "Holiday Gift & Budget Planner Printable | Christmas Gift List, Budget Tracker & Spending Log PDF"
+  price_usd: "$3"
+  price_inr: "₹79"
+  channel: money_cheat_codes
+  description: >-
+    Enjoy the holidays without the January money hangover. 13 printable pages: a simple plan, a holiday budget by
+    category (planned, spent, left), a gift list with a budget per person, a gift tracker (ordered, arrived,
+    wrapped), a card list, a holiday meal planner with a shopping cost column, a spending log, an after-the-holidays
+    review with a plan to save for next year, and a returns and gift-card log. Works in rupees, dollars or any
+    currency. US Letter and A4 included. Print any page as often as you like.
+  tags: [holiday budget planner, christmas gift list printable, gift tracker, holiday planner printable,
+         christmas budget, holiday spending tracker, gift list template]
+  promo_angles:
+    - "Set the total first: the one holiday budget rule that stops overspending"
+    - "A budget per person on the gift list, and why it saves more than coupons"
+    - "Start next year's gift fund in January: the total divided by 11 months"
+  cover:
+    top: "PRINTABLE PDF"
+    head: ["HOLIDAY GIFT", "& BUDGET PLANNER"]
+    sub: "Plan every gift, keep every rupee and dollar"
+    bg: ["#7A0C1E", "#1E6B52"]
+    accent: "#FFD23F"
+    pages: [2, 3, 7]
+    feats: ["Holiday budget by category", "Gift list + gift tracker", "Spending log + review", "US Letter + A4"]
+  copy:
+    hook: "Plan every gift and every holiday cost on paper before the money goes."
+    inside:
+      - "A holiday budget by category: planned, spent and left"
+      - "A gift list with a budget for each person"
+      - "A gift tracker: ordered, arrived, wrapped"
+      - "A card list and a holiday meal planner"
+      - "A spending log, an after-the-holidays review and a returns and gift-card log"
+    who: "Anyone who wants to enjoy the holidays and start January without debt."
+    how: "Download once, print any page as often as you like and fill it in by hand."
+    note: "US Letter and A4 included. Works in any currency."
+    kdp: "Holiday gift and budget planner: budget by category, gift list, gift tracker, spending log and review."
+    social: "Holiday gift and budget planner"
+  pages:
+    - kind: cover
+      title: "HOLIDAY GIFT & BUDGET PLANNER"
+      sub: "Plan every gift, keep every rupee and dollar"
+      lines: ["Set the total first.", "A budget for every gift.", "Start January debt free."]
+    - kind: steps
+      title: "HOW TO USE IT"
+      sub: "Five steps, one calm season"
+      blocks:
+        - head: "1. Set one total"
+          text: "Decide the whole holiday amount before you shop, from money you already have."
+        - head: "2. Split it by category"
+          text: "Gifts, food, decorations, travel: fill in the holiday budget page."
+        - head: "3. Give every person a budget"
+          text: "Write a gift idea and an amount for each name on the gift list."
+        - head: "4. Log every purchase"
+          text: "Write it in the spending log the same day and update what is left."
+        - head: "5. Review in January"
+          text: "See what went over, then start saving a little each month for next year."
+    - kind: table
+      title: "HOLIDAY BUDGET"
+      sub: "Planned, spent and left"
+      fields: ["Total budget: ______________", "Year: ________"]
+      columns: [["Category", 34], ["Planned", 22], ["Spent", 22], ["Left", 22]]
+      rows: 12
+      row_labels: ["Gifts", "Food and drinks", "Decorations", "Travel", "Cards and wrapping", "Clothes",
+                   "Parties and outings", "Charity", "Other"]
+    - kind: table
+      title: "GIFT LIST"
+      sub: "A budget for every person"
+      columns: [["Name", 24], ["Gift idea", 36], ["Budget", 14], ["Spent", 14], ["Bought", 12]]
+      rows: 18
+      repeat: 2
+    - kind: table
+      title: "GIFT TRACKER"
+      sub: "Ordered, arrived, wrapped"
+      columns: [["Gift", 30], ["Store or site", 24], ["Ordered", 15], ["Arrived", 15], ["Wrapped", 16]]
+      rows: 18
+    - kind: table
+      title: "CARD LIST"
+      sub: "Who gets a card or a message"
+      columns: [["Name", 34], ["Address or number", 46], ["Sent", 20]]
+      rows: 18
+    - kind: table
+      title: "HOLIDAY MEAL PLANNER"
+      sub: "Menu, shopping and cost"
+      fields: ["Date: ______________", "Guests: ________"]
+      columns: [["Dish", 34], ["Ingredients to buy", 46], ["Cost", 20]]
+      rows: 15
+    - kind: table
+      title: "SPENDING LOG"
+      sub: "Write it down the same day"
+      columns: [["Date", 16], ["What", 40], ["Category", 24], ["Amount", 20]]
+      rows: 18
+      repeat: 2
+    - kind: steps
+      title: "AFTER THE HOLIDAYS"
+      sub: "A quick review in January"
+      blocks:
+        - head: "Total spent vs total planned"
+          text: "Planned: ____________   Spent: ____________   Difference: ____________"
+        - head: "What went over, and why"
+          lines: 2
+        - head: "What I would skip next time"
+          lines: 2
+        - head: "Next year's holiday fund"
+          text: "Next year's total ________ divided by 11 months = ________ to save each month."
+    - kind: table
+      title: "RETURNS & GIFT CARDS"
+      sub: "Nothing forgotten, nothing wasted"
+      columns: [["Item or card", 34], ["Store", 24], ["Return by / balance", 26], ["Done", 16]]
+      rows: 14
+    - kind: notes
+      title: "NOTES"
+
+goal_planner_kit:                       # 4 Dec (P6 week 4): in season Dec / Jan (new-year goals)
+  idea: goal_planner
+  file: 2027_Goal_Planner_Printable.pdf
+  footer: "2027 Goal Planner · HookHouse Media"
+  title: "2027 Goal Planner Printable | New Year Goal Setting Worksheets, Year Review & Goal Tracker PDF"
+  price_usd: "$4"
+  price_inr: "₹99"
+  channel: money_cheat_codes
+  description: >-
+    Turn New Year goals into a plan you can follow all year. 14 printable pages: a 2026 look back, three big goals
+    with the reason behind each, a one-page plan per goal (first steps, obstacles, reward), a 12-month goal map, two
+    30-day habit builders, a monthly check-in, milestones to celebrate and a money goal tracker that you colour in
+    one square per 1% saved. US Letter and A4 included. Print any page as often as you like.
+  tags: [goal planner printable, 2027 goal planner, new year goals, goal setting worksheet, year review,
+         habit tracker, monthly goal tracker]
+  promo_angles:
+    - "Three goals, not ten: why fewer New Year goals actually get done"
+    - "Break a year goal into 12 monthly steps"
+    - "The 30-day habit test before you commit to a whole year"
+  cover:
+    top: "PRINTABLE PDF"
+    head: ["2027", "GOAL PLANNER"]
+    sub: "Three goals, twelve steps, one year"
+    bg: ["#14213D", "#3A6EA5"]
+    accent: "#FCA311"
+    pages: [3, 7, 9]
+    feats: ["2026 look back", "One plan per goal", "12-month goal map", "US Letter + A4"]
+  copy:
+    hook: "Turn New Year goals into twelve monthly steps you can actually follow."
+    inside:
+      - "A 2026 look back and one word for 2027"
+      - "Three big goals with the reason behind each"
+      - "A one-page plan per goal: first steps, obstacles, reward"
+      - "A 12-month goal map and a monthly check-in"
+      - "Two 30-day habit builders, milestones and a money goal tracker"
+    who: "Anyone who sets New Year goals and wants to still be on track in June."
+    how: "Download once, print any page as often as you like and fill it in by hand."
+    note: "US Letter and A4 included."
+    kdp: "2027 goal planner: year review, goal plans, a 12-month goal map, habit builders and a money goal tracker."
+    social: "2027 goal planner"
+  pages:
+    - kind: cover
+      title: "2027 GOAL PLANNER"
+      sub: "Three goals, twelve steps, one year"
+      lines: ["Fewer goals.", "Monthly steps.", "Done by December."]
+    - kind: steps
+      title: "HOW TO USE IT"
+      sub: "Five steps for the whole year"
+      blocks:
+        - head: "1. Look back first"
+          text: "Fill in the 2026 look back: what worked shows you what to keep."
+        - head: "2. Pick three goals"
+          text: "Three goals you care about get done; ten get forgotten by February."
+        - head: "3. Plan each goal on one page"
+          text: "Write why it matters, the first three steps and what might stop you."
+        - head: "4. Map the twelve months"
+          text: "Give every goal one small step per month on the goal map."
+        - head: "5. Check in every month"
+          text: "Ten minutes at the end of each month: what went well, what to change."
+    - kind: steps
+      title: "2026 LOOK BACK"
+      sub: "Before you plan, look back"
+      blocks:
+        - head: "Best moments of the year"
+          lines: 3
+        - head: "What I am proud of"
+          lines: 3
+        - head: "What did not work"
+          lines: 2
+        - head: "What I leave behind"
+          lines: 2
+        - head: "One word for 2027"
+          text: "______________________"
+    - kind: table
+      title: "MY 2027 GOALS"
+      sub: "Pick the three that matter most"
+      columns: [["Area", 22], ["Goal", 46], ["Why it matters", 32]]
+      rows: 8
+      row_labels: ["Health", "Money", "Work or study", "Family and friends", "Learning", "Home", "Fun",
+                   "Giving back"]
+    - kind: steps
+      title: "GOAL PLAN"
+      sub: "One page for each big goal"
+      repeat: 3
+      blocks:
+        - head: "My goal"
+          lines: 2
+        - head: "Why it matters to me"
+          lines: 2
+        - head: "Done by (date)"
+          text: "______________________"
+        - head: "First three steps"
+          text: "1. ____________  2. ____________  3. ____________"
+        - head: "What might stop me, and my plan"
+          lines: 2
+        - head: "My reward"
+          lines: 2
+    - kind: table
+      title: "12-MONTH GOAL MAP"
+      sub: "One small step a month for each goal"
+      columns: [["Month", 18], ["Goal 1", 28], ["Goal 2", 27], ["Goal 3", 27]]
+      rows: 12
+      row_labels: months
+    - kind: bars
+      title: "30-DAY HABIT BUILDER"
+      sub: "Colour one box a day"
+      label: "Habit: ______________________"
+      rows: 6
+      segments: 30
+      repeat: 2
+    - kind: table
+      title: "MONTHLY CHECK-IN"
+      sub: "Ten minutes at the end of each month"
+      columns: [["Month", 18], ["What went well", 30], ["What to change", 32], ["Score /10", 20]]
+      rows: 12
+      row_labels: months
+    - kind: milestones
+      title: "MILESTONES"
+      sub: "Celebrate on the way"
+      items: ["First week done", "First month done", "Halfway there", "Goal 1 reached", "Goal 2 reached",
+              "Goal 3 reached"]
+    - kind: tracker
+      title: "MONEY GOAL TRACKER"
+      sub: "Colour one square per 1% saved"
+      fields: ["Goal: ______________", "Target: ____________"]
+    - kind: notes
+      title: "NOTES"

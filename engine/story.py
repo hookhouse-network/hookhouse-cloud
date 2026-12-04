@@ -2998,6 +2998,55 @@ def drop_empty_beats(script: dict, log=print) -> dict:
     return dict(script, beats=keep)
 
 
+# 4 Dec: a long video asks the writer for words/11 to words/9 beats and every beat gets its own picture (one picture =
+# one shot, owner 15 Nov), so the 2,528-word Deep Blue long had 194 beats against a drawing cap of 56 (AI_CAP_LONG,
+# each picture shown at most twice) and the Cricket long stopped at 37/119 word cards. The human-story template's
+# long part is ~120 shots (docs/templates/human_story.md). Neighbouring plain lines are joined until a long video has
+# at most LONG_MAX_BEATS beats: same chapter, same speaker, never the cold open, the last line, a reveal/twist, a chart
+# or a word card, and never more than MERGE_MAX_WORDS words in one beat (~10-12 s). The words are not changed.
+LONG_MAX_BEATS = 120
+MERGE_MAX_WORDS = 30
+
+
+def _plain_beat(b: dict) -> bool:
+    return (str(b.get("moment") or "normal") == "normal" and not b.get("chart") and not b.get("big_text")
+            and str(b.get("visual") or "") not in ("chart", "text"))
+
+
+def _speaker(b: dict) -> str:
+    return str(b.get("speaker") or "narrator").strip().lower()
+
+
+def cap_long_beats(script: dict, fmt: str, log=print, most: int = LONG_MAX_BEATS) -> dict:
+    beats = script.get("beats") or []
+    if fmt != "long" or len(beats) <= most or any(b.get("see") for b in beats):
+        return script                              # a planned (resumed) script keeps its shot plan as it is
+    beats = [dict(b) for b in beats]
+    n0 = len(beats)
+    while len(beats) > most:
+        best = None
+        for i in range(1, len(beats) - 2):         # never the cold open (0) or the last line
+            a, b = beats[i], beats[i + 1]
+            if not (_plain_beat(a) and _plain_beat(b)) or _speaker(a) != _speaker(b):
+                continue
+            if b.get("chapter") and str(b.get("chapter")) != str(a.get("chapter") or ""):
+                continue                           # b opens a new chapter
+            words = len(str(a.get("narration") or "").split()) + len(str(b.get("narration") or "").split())
+            if words <= MERGE_MAX_WORDS and (best is None or words < best[0]):
+                best = (words, i)
+        if best is None:
+            break
+        i = best[1]
+        a, b = beats[i], beats.pop(i + 1)
+        a["narration"] = f"{str(a.get('narration') or '').strip()} {str(b.get('narration') or '').strip()}".strip()
+        if a.get("narration_roman") or b.get("narration_roman"):
+            a["narration_roman"] = f"{a.get('narration_roman') or ''} {b.get('narration_roman') or ''}".strip()
+        a["emphasis"] = list(dict.fromkeys(list(a.get("emphasis") or []) + list(b.get("emphasis") or [])))[:4]
+    if len(beats) < n0:
+        log(f"Script: {n0} lines joined into {len(beats)} beats (a long video's picture budget allows ~{most})")
+    return dict(script, beats=beats)
+
+
 class ThinScript(RuntimeError):
     """The finished script has far too few words to be a video: never voiced, drawn or rendered."""
 
@@ -3086,6 +3135,7 @@ def make(brain, channel: dict, topic: str | None = None, fmt: str = "short", scr
     script = drop_empty_beats(script, log)         # 30 Nov: a 13-of-15-empty-lines draft rendered as a silent clip
     check_words(channel, script, fmt)              # far too few words: stop before voice, pictures and render
     check_facts(channel, script)                   # facts the gate would hold: stop before voice, pictures, render
+    script = cap_long_beats(script, fmt, log)      # 4 Dec: a long video's beats fit its picture budget
     if saga:                                       # P3s: the saga's cast looks + era before the shot plan, Part N title
         from . import saga as _saga
         script = _saga.seed(script, saga, channel.get("language", "en"))

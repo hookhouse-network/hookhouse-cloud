@@ -22,7 +22,8 @@ def test_respread_moves_only_unmade_long_videos(tmp_path, monkeypatch):
     monkeypatch.setattr(weekly, "WEEKS_DIR", tmp_path)
     tue = "2099-01-06T22:30:00+05:30"
     plan = {"start": "2099-01-05", "items": [
-        {"id": "a", "channel": "clutch_tales", "kind": "long", "status": "planned", "publish_at": tue},
+        {"id": "a", "channel": "itihaas_ke_raaz", "kind": "long", "status": "planned", "publish_at": tue},   # 4 Dec:
+        # clutch_tales has no long slot any more (long_per_week 0), so the saga channel stands in
         {"id": "b", "channel": "ending_decoded", "kind": "long", "status": "made", "publish_at": tue}]}
     (tmp_path / "2099-01-05").mkdir()
     (tmp_path / "2099-01-05" / "plan.json").write_text(json.dumps(plan))

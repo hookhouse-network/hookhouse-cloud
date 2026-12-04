@@ -8,7 +8,7 @@ type: story
 niche: Dramatic cricket stories
 bio: "Cricket ki woh kahaniyan jo rongte khade kar dein."
 earns_from: [youtube_ads]
-schedule: {shorts_per_day: 1, long_per_week: 1}
+schedule: {shorts_per_day: 1, long_per_week: 0}   # 4 Dec: long videos paused (0 of 29 story longs posted in 3 weeks; each try took the PC 4.5-8 h + half a day's cloud pictures); the Itihaas saga proves long videos first; 1 = back on
 voice: {engine: kokoro, id: hm_psi, speed: 1.05, pauses: {before_reveal: 0.45, after_question: 0.3}, backup: {engine: kokoro, id: hm_omega}}
 style:
   graphics_alt: poster        # research graphics kit: vary cards (numbers keep the main design)

@@ -102,7 +102,7 @@ def test_queue_mirrors_what_is_due(monkeypatch):
     assert r == {"due": 2, "added": 2, "cancelled": 0}
     a, b = q.jobs["make:a:0:planned"], q.jobs["make:b:0:planned"]
     assert a["cls"] == 1 and a["fallback"] and "pc" not in a["requires"]
-    assert b["cls"] == 2 and b["fallback"] == [] and "pc" in b["requires"] and b["est_min"] == 45
+    assert b["cls"] == 2 and b["fallback"] == [] and "pc" in b["requires"] and b["est_min"] == sched.LONG_EST_MIN
     # 'a' was made through the claim files and 'b' was remade: a's job is cancelled, b gets a new key
     due2 = [("s2", {"id": "b", "kind": "long", "status": "redo", "gate_redos": 1, "h": 50})]
     r2 = sched.sync_due(q, due2, now=now.timestamp(), log=lambda *_: None)

@@ -9,7 +9,7 @@ data_story: true          # P3b: may tell a data story (charts) when the free pi
 niche: Space and astronomy stories and documentaries (real missions, discoveries, cosmic mysteries)
 bio: "The universe, one jaw-dropping fact at a time."
 earns_from: [youtube_ads, dubbing]
-schedule: {shorts_per_day: 1, long_per_week: 1}      # long = 8-15 min documentary (mid-roll ads)
+schedule: {shorts_per_day: 1, long_per_week: 0}   # 4 Dec: long videos paused (0 of 29 story longs posted in 3 weeks; each try took the PC 4.5-8 h + half a day's cloud pictures); the Itihaas saga proves long videos first; 1 = back on
 voice: {engine: kokoro, id: bf_emma, backup: {engine: kokoro, id: af_heart}}
 style:
   ai_style: "photoreal deep-space scene, cinematic, dark blue and violet, glowing nebula light, film grain, no logos, no text"

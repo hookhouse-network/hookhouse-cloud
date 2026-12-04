@@ -23,3 +23,5 @@
 - {id: budget_planner, name: "Budget planner spreadsheet (have)", search: "budget spreadsheet template", fits: money_cheat_codes, months: [12, 1, 2], build: have}
 - {id: toddler_coloring, name: "Toddler coloring book (have)", search: "coloring pages for toddlers", fits: bloop_and_friends, months: [6, 7, 11, 12], build: have}
 - {id: senior_word_search, name: "Large print word search (have)", search: "large print word search", fits: brain_snack, months: [11, 12, 1], build: have}
+- {id: holiday_budget, name: "Holiday gift list + budget planner", search: "christmas gift list printable", fits: money_cheat_codes, months: [11, 12], build: easy}
+- {id: goal_planner, name: "New Year goal planner + year review", search: "goal planner printable", fits: money_cheat_codes, months: [12, 1], build: easy}

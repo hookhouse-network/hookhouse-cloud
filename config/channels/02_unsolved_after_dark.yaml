@@ -8,7 +8,7 @@ type: story
 niche: True mysteries and dark history
 bio: "Real stories. No answers. Watch if you dare."
 earns_from: [youtube_ads, dubbing]
-schedule: {shorts_per_day: 1, long_per_week: 1}
+schedule: {shorts_per_day: 1, long_per_week: 0}   # 4 Dec: long videos paused (0 of 29 story longs posted in 3 weeks; each try took the PC 4.5-8 h + half a day's cloud pictures); the Itihaas saga proves long videos first; 1 = back on
 voice: {engine: kokoro, id: am_michael, pitch: -0.7, backup: {engine: kokoro, id: am_onyx}}
 style:
   ai_style: "moody cinematic film still, desaturated teal and amber grade, volumetric fog, 35mm film grain, chiaroscuro lighting, mysterious atmosphere"   # one consistent AI look per channel
