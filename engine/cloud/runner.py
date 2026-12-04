@@ -1027,6 +1027,11 @@ def helper(once: bool = False, every_s: int = 300, log=_log, videos_only: bool =
                 watchdog.helper_heartbeat(store, cr_footage.chrome_up(), alerts=pc_outbox.alerts())
             except Exception as e:  # noqa: BLE001
                 log(f"heartbeat: {e}")
+            try:
+                from . import pc_outbox
+                pc_outbox.battery_warn(log=log)            # 4 Dec: a flat battery stopped the PC for 3 days
+            except Exception as e:  # noqa: BLE001
+                log(f"battery: {e}")
             state.pull(store)                              # read-only copy of the cloud's plan
             from ..config import settings as _settings     # P10: the owner's /settings choices arrive with it
             _settings.cache_clear()

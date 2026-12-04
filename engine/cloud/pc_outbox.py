@@ -154,6 +154,35 @@ def disk_ok(log=print, path: Path | None = None, cleanup=None) -> bool:
     return False
 
 
+BATTERY_WARN_PCT = 30
+_battery_warned = [False]
+
+
+def battery_warn(status: tuple[bool, int] | None = None, send=None, log=print) -> bool:
+    """4 Dec: the laptop ran on its battery with the lid shut, went flat at 02:13 on 1 Dec and stayed off for 3 days
+    (60 slots unmade, posting fell to 1 video a day). The cloud's 'helper is off' alert only came after it was dead,
+    and light cloud runs skip the watchdog, so this one warning goes from the PC straight to the owner's Telegram:
+    once per drain (again only after the charger was back), while there is still time to plug it in."""
+    if status is None:
+        from ..media import local_sd
+        status = local_sd.battery()
+    if not status:
+        return False
+    on_battery, pct = status
+    if not on_battery:
+        _battery_warned[0] = False
+        return False
+    if pct > BATTERY_WARN_PCT or _battery_warned[0]:
+        return False
+    if send is None:
+        from ..telegram_bot import notify as send
+    _battery_warned[0] = True
+    send(f"🔋 The HookHouse PC is on its battery at {pct}%. When the battery is empty, video making stops until the "
+         "PC is charged and switched on again. Please plug in the charger.")
+    log(f"battery: {pct}% on battery, owner told")
+    return True
+
+
 def alerts() -> dict[str, str]:
     """Plain-words alerts for the PC heartbeat (the cloud watchdog sends them to the owner)."""
     out = dict(_disk_alert)

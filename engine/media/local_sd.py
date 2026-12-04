@@ -85,6 +85,24 @@ def plugged_in() -> bool:
     return st.ACLineStatus != 0
 
 
+def battery() -> tuple[bool, int] | None:
+    """(running on the battery, charge %) from Windows; None off Windows or when Windows doesn't know."""
+    if not sys.platform.startswith("win"):
+        return None
+    import ctypes
+
+    class POWER(ctypes.Structure):
+        _fields_ = [("ACLineStatus", ctypes.c_ubyte), ("BatteryFlag", ctypes.c_ubyte),
+                    ("BatteryLifePercent", ctypes.c_ubyte), ("SystemStatusFlag", ctypes.c_ubyte),
+                    ("BatteryLifeTime", ctypes.c_ulong), ("BatteryFullLifeTime", ctypes.c_ulong)]
+    st = POWER()
+    if not ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(st)):
+        return None
+    if st.ACLineStatus == 255 or st.BatteryLifePercent == 255:
+        return None
+    return st.ACLineStatus == 0, int(st.BatteryLifePercent)
+
+
 def _today() -> str:
     return dt.date.today().isoformat()
 

@@ -80,7 +80,8 @@ def problems(store=None, now: float | None = None) -> dict[str, str]:
             hb = None
         if hb is None or now - float(hb.get("at") or 0) > HELPER_LATE_H * 3600:
             out["helper"] = ("The PC helper is off. Long videos, campaign footage, Pinterest pins and books wait "
-                             "until it runs. Fix: turn the PC on and double-click scripts\\helper.cmd.")
+                             "until it runs. Fix: plug in the PC's charger and switch it on; the video maker "
+                             "starts by itself.")
         elif not hb.get("chrome"):
             out["chrome"] = ("The HookHouse Chrome window on the PC is closed, so I can't see your campaign joins or "
                              "post pins. Fix: double-click scripts\\chrome.cmd on the PC (don't close that window).")
