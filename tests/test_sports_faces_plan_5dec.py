@@ -44,10 +44,35 @@ def test_a_rewrite_that_still_shows_a_face_is_not_taken():
     assert s["beats"][0]["see"].startswith("A close-up of the star's face")     # the draw-time face check guards it
 
 
-def test_other_channels_keep_their_cast_and_ask_nothing_more():
-    br, s = Brain(PLAN), _script()
+def test_other_channels_keep_their_cast_and_only_writing_is_reframed():
+    br, s = Brain(PLAN, {"shots": []}), _script()
     sb.plan(br, s, dict(CH, id="itihaas_ke_raaz"), log=lambda *a: None)
-    assert len(br.prompts) == 1 and "ponytail" in s["beats"][0]["_prompt"]
+    assert "ponytail" in s["beats"][0]["_prompt"]                        # no face rule outside the sports channels
+    assert "3. A wide shot of the packed arena, the scoreboard glowing red [writing]" in br.prompts[1]
+    assert "1. A close-up of the star's face" not in br.prompts[1]
+
+
+def test_shots_with_writing_are_reframed_on_every_channel():
+    """5 Dec: 67 % of Cloudflare's redraws were 'text in picture'; 12 % of planned shots named a thing with writing."""
+    plan = {"bible": {"era": "NASA, 2026"}, "shots": [
+        {"i": 1, "type": "scene", "see": "Close up of lines of green programming code scrolling down a computer screen"},
+        {"i": 2, "type": "number", "see": "a big number on screen"},                   # a number card is not drawn
+        {"i": 3, "type": "scene", "see": "Wide shot of the Deep Space Network dish under the stars"}]}
+    fix = {"shots": [{"i": 1, "see": "An engineer's hands typing fast on a keyboard, the monitor a soft blue blur behind"}]}
+    br, s = Brain(plan, fix), _script()
+    sb.plan(br, s, dict(CH, id="cosmos_unboxed", name="Cosmos Unboxed"), log=lambda *a: None)
+    assert "1. Close up of lines of green programming code scrolling down a computer screen [writing]" in br.prompts[1]
+    assert "2. a big number" not in br.prompts[1] and "3. Wide shot" not in br.prompts[1]
+    assert s["beats"][0]["see"].startswith("An engineer's hands")
+
+
+def test_writing_patterns():
+    for see in ("A monitor showing plunging pressure statistics", "Plato writing on a long scroll",
+                "Close-up of a scoreboard at a cricket ground", "Greek letters carved into a stone tablet"):
+        assert sb.TEXT_SHOT.search(see), see
+    for see in ("A wide shot of the stadium at dusk", "An astronaut floating in the cramped cabin",
+                "The probe drifting past Jupiter's clouds"):
+        assert not sb.TEXT_SHOT.search(see), see
 
 
 def test_a_person_as_the_subject_needs_a_framing_that_hides_the_face():

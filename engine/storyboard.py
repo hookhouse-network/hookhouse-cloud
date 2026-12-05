@@ -120,36 +120,61 @@ def needs_reframe(see: str) -> bool:
     return bool(FACE_SHOT.search(see) or (PERSON_SHOT.search(see) and not FACELESS_FRAMING.search(see)))
 
 
-FACELESS_FIX = """These storyboard shots for a sports video would show a real sportsperson's face, which the channel
-never shows. Rewrite each "see" so that no face is visible while the shot still shows the same moment: a close-up of
-hands, feet, the ball or the gear; a silhouette against bright light; or a wide shot where the players are small (a
-back view only in a wide shot). Never describe readable numbers or writing (jersey numbers, scoreboards, signs).
-18-40 words, English, same sport, place and era.
+# 5 Dec: 67 % of the Cloudflare redraws in the PC log (141 in 14 days, ~14,700 neurons) were "text in picture" (local
+# drawings: 18 %): the FLUX family renders writing well, and 12 % of the planned scene shots (53 of 438 in 4 days) named
+# something that carries it ("a monitor displaying plunging pressure statistics", "lines of green programming code",
+# "the scoreboard showing ten runs from twelve balls", "Plato writing on a scroll") although the plan rules forbid it.
+# Such a drawn shot is reframed in the same writer call as the sports faces, on every channel.
+TEXT_SHOT = re.compile(
+    r"\b(?:newspapers?|headlines?|letters?|documents?|notebooks?|pages?|written|handwrit\w*|writing|text|code|"
+    r"displaying|readouts?|statistics|scoreboards?|signs?|signage|posters?|banners?|labels?|calendars?|telegrams?|"
+    r"captions?|logos?|words|digits|tickers?|charts?|graphs?|spreadsheets?|menus?|inscri\w*|carved letters|"
+    r"screens? (?:showing|with|full)|monitors? (?:showing|with)|maps? (?:with|showing|labell?ed))\b", re.I)
+REFRAME = """Some storyboard shots for a {channel} video would show something the video never shows. Rewrite each
+"see" so that it still shows the same moment, without the problem named in [brackets] after it:
+[writing] no readable writing, numbers or data in view: no screens with data, documents, pages, signs or scoreboards
+facing the camera. Show the people, hands, objects or place instead; a screen or page may face away or be a soft
+blur in the background.
+[face] no sportsperson's face: a close-up of hands, feet, the ball or the gear; a silhouette against bright light; or
+a wide shot where the players are small (a back view only in a wide shot).
+Never describe readable numbers or writing (jersey numbers, scoreboards, signs). 18-40 words, English, same story,
+place and era.
 Shots:
 {shots}
 Return JSON only: {{"shots": [{{"i": 1, "see": "..."}}]}}"""
 
 
-def _faceless_shots(brain, beats: list[dict], log=print) -> int:
-    """Sports channels: one writer call reframes the planned shots that would show a face. Returns how many changed."""
-    bad = [(k, b) for k, b in enumerate(beats) if b.get("see") and needs_reframe(b["see"])]
+def _problems(beat: dict, sports: bool) -> list[str]:
+    """What a planned shot would show that it must not: "face" (sports channels), "writing" (drawn shots only)."""
+    see = str(beat.get("see") or "")
+    out = ["face"] if sports and needs_reframe(see) else []
+    if beat.get("shot", "scene") == "scene" and not beat.get("chart") and TEXT_SHOT.search(see):
+        out.append("writing")
+    return out
+
+
+def _reframe_shots(brain, beats: list[dict], channel: dict, sports: bool, log=print) -> int:
+    """One writer call reframes the planned shots that would show writing (every channel) or a sportsperson's face
+    (sports channels); a rewrite that still has the problem is not taken. Returns how many shots changed."""
+    bad = [(k, b, p) for k, b in enumerate(beats) if b.get("see") and (p := _problems(b, sports))]
     if not bad:
         return 0
+    shots = "\n".join(f"{k + 1}. {b['see']} [{', '.join(p)}]" for k, b, p in bad)
     try:
-        ans, _ = brain.ask_json("writer", FACELESS_FIX.format(shots="\n".join(f"{k + 1}. {b['see']}" for k, b in bad)),
-                                temperature=0.3)
-    except Exception as e:  # noqa: BLE001 - the face check at draw time still guards these shots
-        log(f"  storyboard: reframing face shots failed ({type(e).__name__})")
+        ans, _ = brain.ask_json("writer", REFRAME.format(channel=channel.get("name", channel.get("id", "")),
+                                                         shots=shots), temperature=0.3)
+    except Exception as e:  # noqa: BLE001 - the draw-time checks (eyes, face) still guard these shots
+        log(f"  storyboard: reframing shots failed ({type(e).__name__})")
         return 0
     new = {int(s["i"]): str(s.get("see", "")).strip() for s in (ans or {}).get("shots") or []
            if isinstance(s, dict) and str(s.get("i", "")).isdigit()} if isinstance(ans, dict) else {}
     fixed = 0
-    for k, b in bad:
+    for k, b, _p in bad:
         see = new.get(k + 1, "")
-        if see and not needs_reframe(see):
+        if see and not _problems(dict(b, see=see), sports):
             b["see"] = see
             fixed += 1
-    log(f"  storyboard: {fixed}/{len(bad)} shot(s) that would show a sportsperson's face reframed")
+    log(f"  storyboard: {fixed}/{len(bad)} shot(s) reframed (writing or a sportsperson's face in view)")
     return fixed
 
 
@@ -237,8 +262,7 @@ def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chun
     script["bible"] = bible
     from .story import NO_FACES
     sports = channel["id"] in NO_FACES
-    if sports:
-        _faceless_shots(brain, beats, log)
+    _reframe_shots(brain, beats, channel, sports, log)
     done = sum(1 for b in beats if b.get("see"))
     for b in beats:
         if b.get("see"):
