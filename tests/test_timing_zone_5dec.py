@@ -75,3 +75,13 @@ def test_the_review_shows_india_time_and_new_york_time_for_us_channels(monkeypat
     monkeypatch.setattr(daily_review, "datetime", _UTCClock)
     assert daily_review.slot_label(_at(30, "05:00"), "US") == "05:00 IST (18:30 New York)"
     assert daily_review.slot_label(_at(29, "19:00"), "IN") == "19:00 IST"
+
+
+def test_the_owner_alert_names_the_picture_reset_in_india_time(monkeypatch):
+    import time
+    from engine import autopilot, storyboard, watchdog
+    monkeypatch.setattr(time, "localtime", time.gmtime)                       # a runner whose clock is UTC
+    monkeypatch.setattr(autopilot, "items", lambda *a, **k: [])
+    monkeypatch.setattr(storyboard, "images_blocked", lambda: True)
+    monkeypatch.setattr(storyboard, "reset_at", lambda: _at(5, "23:30", month=12))
+    assert "next try 23:30" in watchdog._videos(_at(5, "21:00", month=12))["pictures"]   # was "18:00"

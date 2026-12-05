@@ -134,7 +134,9 @@ def _videos(now: float) -> dict[str, str]:
                        + "; ".join(f"{it.get('channel_name')}: {str(it.get('error'))[:80]}" for it in dead[:4]))
     try:
         if storyboard.images_blocked():
-            reset = time.strftime("%H:%M", time.localtime(storyboard.reset_at()))
+            from datetime import datetime
+            from zoneinfo import ZoneInfo                   # 5 Dec: India time (the cloud runner's clock is UTC)
+            reset = datetime.fromtimestamp(storyboard.reset_at(), ZoneInfo("Asia/Kolkata")).strftime("%H:%M")
             out["pictures"] = (f"Today's free cloud pictures are used up (next try {reset}). While the PC is on and "
                                "idle it draws story pictures itself (about 2 minutes each, capped per day); Brain "
                                "Snack, kids and clip videos keep going. Nothing to do.")
