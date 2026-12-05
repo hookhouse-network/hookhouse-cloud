@@ -91,6 +91,67 @@ RULES = {
 }
 
 
+# 5 Dec (Clutch Tales 02:19, women's basketball): despite the no-faces rule the planner wrote "a close-up of the star's
+# face, showing sweat and intensity" and put the star's look (ponytail, build) into 10 of 11 shots; all 22 drawings
+# showed a face and 8 beats became word cards (the 01:04 version, 5 of 14 shots with a cast: 6 faces in 25 drawings).
+# On the sports channels a shot that would show a face is reframed once before anything is drawn, and the people's
+# looks stay out of the picture prompts (players are generic there; a described person is drawn face first).
+FACE_SHOT = re.compile(
+    r"\b(?:faces?|facial|eyes|expressions?|smil\w*|tears?|crying|grimac\w*|grin\w*|brow|forehead|jaw|lips|portrait|"
+    r"profile|gaze|stares?|staring|looks? (?:at|into) the camera)\b|"
+    r"\b(?:close-?up|medium(?: close-?up)? shot|head and shoulders)\s+(?:shot\s+)?of\s+(?:the\s+|a\s+|an\s+)?"
+    r"(?:[\w-]+\s+){0,2}?(?:star|player|captain|coach|batsman|batter|bowler|keeper|athlete|quarterback|referee|umpire|"
+    r"man|woman|boy|girl|fan|legend|rookie|hero)\b(?!['’]s\s+(?:hands?|feet|foot|shoes?|sneakers?|gloves?|bat|ball|"
+    r"jersey|back|fingers?|wrists?|boots?|cleats?|knees?|legs?|arms?|shadow))", re.I)
+# a shot whose subject is a person needs a framing that hides the face (the replay of 02:19: "The star drives hard into
+# the paint", "The star stands at center court, arms raised" carried no framing at all, and the model draws a face)
+PERSON_SHOT = re.compile(r"(?:^|[.;]\s*)(?:the\s+|a\s+|an\s+)?(?:[\w-]+\s+){0,2}?(?:star|player|captain|coach|batsman|"
+                         r"batter|bowler|keeper|athlete|quarterback|referee|umpire|rookie|legend|hero|she|he)\b", re.I)
+FACELESS_FRAMING = re.compile(
+    r"\b(?:wide|aerial|overhead|rafters|bird['’]?s-eye|silhouett\w*|distant|far away|tiny|small figures?)\b|"
+    r"\b(?:close-?up|detail shot|tight shot|insert shot|macro shot)\b[^.;]{0,40}?\b(?:hands?|feet|foot|fingers?|"
+    r"sneakers?|shoes?|boots?|cleats?|gloves?|ball|basketball|football|baseball|puck|bat|stumps|bails|racket|racquet|"
+    r"net|hoop|rim|scoreboard|clock|trophy|helmet|wrists?|knees?|shadows?)\b", re.I)
+
+
+def needs_reframe(see: str) -> bool:
+    """A sports shot that would show a face: a face named, or a person as the subject with no hiding framing."""
+    see = str(see or "")
+    return bool(FACE_SHOT.search(see) or (PERSON_SHOT.search(see) and not FACELESS_FRAMING.search(see)))
+
+
+FACELESS_FIX = """These storyboard shots for a sports video would show a real sportsperson's face, which the channel
+never shows. Rewrite each "see" so that no face is visible while the shot still shows the same moment: a close-up of
+hands, feet, the ball or the gear; a silhouette against bright light; or a wide shot where the players are small (a
+back view only in a wide shot). 18-40 words, English, same sport, place and era.
+Shots:
+{shots}
+Return JSON only: {{"shots": [{{"i": 1, "see": "..."}}]}}"""
+
+
+def _faceless_shots(brain, beats: list[dict], log=print) -> int:
+    """Sports channels: one writer call reframes the planned shots that would show a face. Returns how many changed."""
+    bad = [(k, b) for k, b in enumerate(beats) if b.get("see") and needs_reframe(b["see"])]
+    if not bad:
+        return 0
+    try:
+        ans, _ = brain.ask_json("writer", FACELESS_FIX.format(shots="\n".join(f"{k + 1}. {b['see']}" for k, b in bad)),
+                                temperature=0.3)
+    except Exception as e:  # noqa: BLE001 - the face check at draw time still guards these shots
+        log(f"  storyboard: reframing face shots failed ({type(e).__name__})")
+        return 0
+    new = {int(s["i"]): str(s.get("see", "")).strip() for s in (ans or {}).get("shots") or []
+           if isinstance(s, dict) and str(s.get("i", "")).isdigit()} if isinstance(ans, dict) else {}
+    fixed = 0
+    for k, b in bad:
+        see = new.get(k + 1, "")
+        if see and not needs_reframe(see):
+            b["see"] = see
+            fixed += 1
+    log(f"  storyboard: {fixed}/{len(bad)} shot(s) that would show a sportsperson's face reframed")
+    return fixed
+
+
 # ---------------------------------------------------------------- plan
 def enabled(channel: dict) -> bool:
     return bool(((channel.get("style") or {}).get("ai_style"))) and (channel.get("storyboard", True) is not False)
@@ -99,7 +160,8 @@ def enabled(channel: dict) -> bool:
 def _rules(channel: dict) -> str:
     from .ip_guard import RULE                      # 20 Nov: no franchise characters / real faces, every channel
     out = [RULE]
-    if channel["id"] in ("clutch_tales", "cricket_ke_kisse"):
+    from .story import NO_FACES
+    if channel["id"] in NO_FACES:
         out += [RULES["no_faces"], RULES["sport"]]
     if channel["id"] == "itihaas_ke_raaz":
         out.append(RULES["myth"])
@@ -172,10 +234,14 @@ def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chun
             b["shot"] = s.get("type") if s.get("type") in TYPES else "scene"
             b["action"] = s.get("action") if s.get("action") in ACTIONS else ""
     script["bible"] = bible
+    from .story import NO_FACES
+    sports = channel["id"] in NO_FACES
+    if sports:
+        _faceless_shots(brain, beats, log)
     done = sum(1 for b in beats if b.get("see"))
     for b in beats:
         if b.get("see"):
-            b["_prompt"] = prompt_for(b, bible, style)
+            b["_prompt"] = prompt_for(b, bible, style, people=not sports)
             b["_era"] = bible.get("era", "")
             if isinstance(b.get("chart"), dict) and b["chart"].get("type"):
                 # 23 Nov: the writer's animated chart (map, depth dive, size scale, compare, timeline) was overwritten
@@ -192,9 +258,10 @@ def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chun
     return done >= len(beats) * 0.7
 
 
-def prompt_for(beat: dict, bible: dict, style: dict) -> str:
+def prompt_for(beat: dict, bible: dict, style: dict, people: bool = True) -> str:
+    """people=False (sports channels): the cast's looks stay out (a described person is drawn face first)."""
     cast = bible.get("cast") or {}
-    who = "; ".join(f"{c}: {cast[c]}" for c in beat.get("cast") or [] if c in cast)
+    who = "; ".join(f"{c}: {cast[c]}" for c in beat.get("cast") or [] if c in cast) if people else ""
     parts = [beat.get("see", ""), who, bible.get("era", ""), style.get("ai_style", ""), "vertical composition", NO_TEXT]
     return ", ".join(p for p in parts if p)
 
