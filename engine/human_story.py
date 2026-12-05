@@ -88,15 +88,27 @@ def speaker(beat: dict) -> str:
 FAMILY = {"man": "m", "older man": "m", "young man": "m", "woman": "f", "older woman": "f", "young woman": "f"}
 
 
-def _pick(table: dict, kind: str, taken: set, narrator: str) -> str | None:
-    """A free voice of this kind, else of the same gender; all taken: share one rather than use the narrator's."""
+# 5 Dec (Itihaas saga part 1): Kokoro has two Hindi men's voices; the narrator reads with one, so all four speaking
+# men shared the other and sounded the same. When every voice of the gender is taken, a person now gets a deeper or
+# lighter version of one (engine/media/voice.py "<voice>@<factor>": measured on hm_psi 133 Hz -> 0.9 ~148 Hz,
+# 1.15 ~116 Hz, the same length). Older people go deeper first, young people lighter first.
+VARIANTS = {"older": (1.15, 1.25, 0.9, 0.86), "young": (0.9, 0.86, 1.15, 1.25), "": (0.9, 1.15, 1.25, 0.86)}
+
+
+def _pick(table: dict, kind: str, taken: set, narrator: str, variants: bool = False) -> str | None:
+    """A free voice of this kind, else of the same gender; all taken: a pitch variant of one (variants=True, Kokoro),
+    else share one rather than use the narrator's."""
     fam = FAMILY.get(kind, "m")
     kinds = [kind if kind in FAMILY else "man"] + [k for k, f in FAMILY.items() if f == fam and k != kind]
     for free_only in (True, False):
         for k in kinds:
             for v in table.get(k) or []:
-                if v != narrator and (v not in taken or not free_only):
-                    return v
+                if v == narrator or (free_only and v in taken):
+                    continue
+                if not free_only and variants:
+                    age = next((a for a in ("older", "young") if kind.startswith(a)), "")
+                    return next((f"{v}@{f}" for f in VARIANTS[age] if f"{v}@{f}" not in taken), v)
+                return v
     return None
 
 
@@ -108,7 +120,7 @@ def voices(script: dict, language: str, narrator: str, engine: str = "kokoro") -
     names = list(dict.fromkeys(speaker(b) for b in script.get("beats") or [] if speaker(b)))
     out, taken = {}, set()
     for n in names:
-        v = _pick(table, kinds.get(n, "man"), taken, narrator)
+        v = _pick(table, kinds.get(n, "man"), taken, narrator, variants=engine != "google")
         if v:
             out[n] = v
             taken.add(v)
