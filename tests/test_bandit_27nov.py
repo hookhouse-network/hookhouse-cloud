@@ -27,8 +27,10 @@ def test_brain_snack_formats_follow_their_views(monkeypatch, tmp_path):
     for i in range(4):
         ct.record_format(f"s{i}", "spiral")
         ct.record_format(f"r{i}", "race")
-    monkeypatch.setattr(ct, "label_scores", lambda cid, labels, db=None: {
-        "spiral": [90.0] * 4, "race": [10.0] * 4} if labels else {})
+    # 5 Dec: formats are scored by their videos' views (both platforms, 2 days or older), no longer via label_scores
+    monkeypatch.setattr(ct, "_rows", lambda cid, db=None: [
+        {"item_id": f"{p}{i}", "platform": "youtube", "hours_after": 72, "views": v}
+        for i in range(4) for p, v in (("s", 900.0), ("r", 100.0))])
     assert set(ct.format_scores()) == {"spiral", "race"}
     monkeypatch.setattr(maker, "ready_formats", lambda: {"spiral", "race"})
     monkeypatch.setattr(maker, "FORMATS", ["spiral", "race"])

@@ -112,13 +112,40 @@ def record_format(item_id: str, fmt: str) -> None:
     write_json(FORMATS_FILE, d)
 
 
+FORMAT_MIN_H = 48            # a Brain Snack video's views count for its format once it is 2 days old
+FORMAT_PLATFORMS = ("youtube", "instagram")
+
+
 def format_scores(cid: str = "brain_snack", db: Path | None = None) -> dict[str, list[float]]:
+    """Brain Snack format -> one score per labelled video: its views relative to its platform's median (YouTube and
+    Instagram, videos at least FORMAT_MIN_H old), averaged over the platforms it was measured on.
+    5 Dec: the bandit used YouTube 'stayed %' alone, which rated the quiz ladder (42 %) like the physics loops
+    (45-54 %) while ladder videos got about a sixth of their views on both platforms (median 169 / 244 vs ~1,000 /
+    1,500-2,400). Views are where every signal (swipes, loops, watch time, likes) ends up."""
     import json
     try:
         labels = json.loads(FORMATS_FILE.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         labels = {}
-    return label_scores(cid, labels, db)
+    latest: dict[tuple[str, str], dict] = {}
+    for r in _rows(cid, db):
+        if r["item_id"] not in labels or r["platform"] not in FORMAT_PLATFORMS \
+                or float(r["hours_after"] or 0) < FORMAT_MIN_H:
+            continue
+        key = (r["item_id"], r["platform"])
+        if key not in latest or float(r["hours_after"] or 0) >= float(latest[key]["hours_after"] or 0):
+            latest[key] = r
+    views: dict[str, list[float]] = {}
+    for (_iid, plat), r in latest.items():
+        views.setdefault(plat, []).append(float(r["views"] or 0))
+    med = {p: (statistics.median(v) or 1.0) for p, v in views.items()}
+    rel: dict[str, list[float]] = {}
+    for (iid, plat), r in latest.items():
+        rel.setdefault(iid, []).append(float(r["views"] or 0) / med[plat])
+    out: dict[str, list[float]] = {}
+    for iid, xs in rel.items():
+        out.setdefault(labels[iid], []).append(round(100.0 * sum(xs) / len(xs), 1))
+    return out
 
 
 def next_hook(cid: str, db: Path | None = None, rng=None) -> tuple[str, str]:
@@ -164,8 +191,11 @@ def signals(cid: str, db: Path | None = None) -> dict:
                 (float(d2["views"] or 0) - float(d1["views"] or 0)) <= PLATEAU_GROWTH * float(d1["views"] or 1):
             plateaued += 1
     total = sum(views)
+    # 5 Dec: likes per ENGAGED view where YouTube gives it (it counts a view at every start or replay since 2025;
+    # the 3-5 per 100 'healthy' range was measured on the old count, which engaged views keep)
+    seen = sum(float(r["engaged_views"]) if r.get("engaged_views") else float(r["views"] or 0) for r in latest)
     return {"videos": len(latest), "views": total, "median_views": statistics.median(views) if views else 0,
-            "like_rate": (100.0 * likes / total) if total else None,
+            "like_rate": (100.0 * likes / seen) if seen else None,
             "stayed": statistics.median(stayed) if stayed else None,
             "avg_pct": statistics.median(avg_pct) if avg_pct else None,
             "plateaued": plateaued, "zero": sum(1 for v in views if v <= 2)}

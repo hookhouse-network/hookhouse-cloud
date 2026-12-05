@@ -167,9 +167,14 @@ def judge(videos: list[dict]) -> dict:
             weak.append(f"{tag}: viewers watched {v['avg_pct_viewed']:.0f}% on average (target {bench:.0f}%): "
                         "the start or the middle loses them")
         if vw and vw >= 100:
-            if (v.get("likes") or 0) / vw < BENCH["like_rate"]:
-                weak.append(f"{tag}: few likes for the views ({(v.get('likes') or 0) / vw:.1%}, target 2%+): "
-                            "weak payoff or no reason to react")
+            # 5 Dec: YouTube counts a view at every start or replay (Shorts since 31 Mar 2025, every video since 24 Aug
+            # 2026); its 'engaged views' are the old count the 2 % benchmark was made for. On raw views nearly every
+            # Short read as weak (Brain Snack: 19 YouTube 'few likes' points in a week at 2-7 likes per 100 engaged).
+            seen = float(v.get("engaged_views") or 0) or float(vw)
+            rate = (v.get("likes") or 0) / seen
+            if rate < BENCH["like_rate"]:
+                weak.append(f"{tag}: few likes for the {'engaged views' if v.get('engaged_views') else 'views'} "
+                            f"({rate:.1%}, target 2%+): weak payoff or no reason to react")
             if v.get("shares") is not None and v["shares"] == 0:
                 # 22 Nov: never "add a 'send this to' line": Instagram does not recommend posts that ask for shares
                 weak.append(f"{tag}: nobody shared it: add a moment worth sending (a surprising true detail or a "
