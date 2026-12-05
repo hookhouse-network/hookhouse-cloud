@@ -275,8 +275,11 @@ def _post_one(item_id, js, found, led, gov, worker, counts, log) -> None:
             counts["skipped"] += 1
         else:
             retry_at = time.time() + 3600 if verdict == "quota" else None
-            if gov.refusal(p, it["channel"], why):          # Meta said no (permission / restriction): one try a day,
-                verdict, retry_at = "quota", gov.check(p, it["channel"])[1]   # a wait that costs no attempt
+            if verdict == "quota" and (act.result or {}).get("retry_at"):       # the uploader knows when (5 Dec)
+                retry_at = float(act.result["retry_at"])
+            # Meta said no (permission / restriction) or YouTube's per-channel upload limit: a wait, no attempt used
+            if gov.refusal(p, it["channel"], why, fmt=it.get("kind") or "short"):
+                verdict, retry_at = "quota", gov.check(p, it["channel"])[1]
             state = led.fail(j["id"], worker, why, kind=verdict, retry_at=retry_at)
             if state == "dead":
                 dead.append((p, why))

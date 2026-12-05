@@ -18,6 +18,7 @@ import json
 import time
 from collections import defaultdict
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from .config import ROOT
 
@@ -28,8 +29,17 @@ PRIOR, MIN_PER_SLOT, MARGIN, MIN_VIDEOS = 3, 4, 1.15, 8
 EXPLORE_DAYS = (2, 5)                    # Wednesday, Saturday
 
 
+def _zone() -> ZoneInfo:
+    from .config import settings
+    return ZoneInfo(settings().get("timezone") or "Asia/Kolkata")
+
+
 def _round_slot(ts: float) -> str:
-    d = datetime.fromtimestamp(ts)
+    # 5 Dec: in the plan's zone (India time). datetime.fromtimestamp(ts) used the machine clock, which is UTC on the
+    # cloud runners that learn every night: 05:00 IST was scored as "23:30", which the planner read as 23:30 IST.
+    # Creepy Case Club, Ending Decoded, Wild Instinct and Money "learned" 23:30 in place of 05:00, their real best slot
+    # (Snatch, 3,623 views, went out at 05:00), and Clutch Tales / Brain Snack got 17:00 IST (6:30 a.m. in New York).
+    d = datetime.fromtimestamp(ts, _zone())
     m = (d.minute // 15) * 15
     return f"{d.hour:02d}:{m:02d}"
 
@@ -89,7 +99,7 @@ def learn(log=print, conn=None) -> dict:
     for ch, _, v in rows:
         if v is not None:
             counts[ch] += 1
-    out = {"at": time.time(), "channels": {}}
+    out = {"at": time.time(), "zone": _zone().key, "channels": {}}
     changed = []
     old = load().get("channels", {})
     for ch in channels():
@@ -120,5 +130,8 @@ def load() -> dict:
 
 
 def slots_for_channel(channel_id: str) -> tuple[list[str] | None, str | None]:
-    rec = load().get("channels", {}).get(channel_id) or {}
+    state = load()
+    if state.get("zone") != _zone().key:          # learned in the runner's UTC clock (before 5 Dec): research slots
+        return None, None                         # until the next nightly learn
+    rec = state.get("channels", {}).get(channel_id) or {}
     return rec.get("slots"), rec.get("explore")

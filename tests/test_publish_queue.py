@@ -136,6 +136,33 @@ def test_youtube_quota_waits_until_pacific_midnight():
     assert not ok and 0 < retry_at - 1_800_000_000.0 <= 86400 + 60
 
 
+def test_youtube_channel_limit_waits_for_the_window_without_an_attempt(env, monkeypatch):
+    # 5 Dec: Brain Snack's 11th upload in 24 h was refused; it was then retried every hour, a "failure" each time
+    calls = []
+    _uploader(monkeypatch, {"youtube": "ok"}, calls)
+    autopilot.update_item("2099-01-05", "a", youtube_id=None)
+    for i in range(gv.YT_CHANNEL_CAP):
+        a = publish.Action("youtube", "unsolved_after_dark", f"old{i}", "upload reel.mp4 (scheduled)", done=True)
+        a.at = time.time() - 3600 * (i + 1)
+        publish._log(a)
+    pq.enqueue("2099-01-05", _it(), ["youtube"])
+    c = pq.drain(lambda m: None)
+    j = pq.queued("a")[0]
+    assert calls == [] and c["waiting"] == 1 and j["attempts"] == 0
+    assert abs(j["run_after"] - (time.time() - 3600 * gv.YT_CHANNEL_CAP + gv.DAY_S + 60)) < 120
+
+
+def test_youtube_refusing_a_short_is_a_wait_not_an_attempt(env, monkeypatch):
+    calls = []
+    _uploader(monkeypatch, {"youtube": "YouTube said: " + publish.YT_REASONS["uploadLimitExceeded"]}, calls)
+    autopilot.update_item("2099-01-05", "a", youtube_id=None)
+    pq.enqueue("2099-01-05", _it(), ["youtube"])
+    pq.drain(lambda m: None)
+    j = pq.queued("a")[0]
+    assert calls == [("youtube",)] and j["state"] == "queued" and j["attempts"] == 0
+    assert j["run_after"] >= time.time() + gv.YT_REFUSED_WAIT_S - 120
+
+
 def test_gives_up_after_max_attempts_tells_the_owner_once_and_files_a_heal_item(env, monkeypatch):
     calls, healed = [], []
     _uploader(monkeypatch, {"instagram": "ok", "facebook": "HTTPError 500"}, calls)

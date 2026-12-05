@@ -33,6 +33,14 @@ META_REFUSED = re.compile(r"\(#200\)|does not have permission|temporarily (restr
 LIMITS = {"instagram": 25, "facebook": 25, "threads": 50, "dailymotion": 40, "telegram": 60}
 MIN_GAP_S = {"instagram": 40 * 60, "facebook": 30 * 60, "threads": 20 * 60, "dailymotion": 10 * 60,
              "telegram": 5 * 60, "youtube": 0}
+# 5 Dec: YouTube also limits uploads per CHANNEL over a rolling 24 h, apart from the project's insert quota. Brain Snack
+# (not phone-verified) was refused after 11 uploads in 24 h (30 Nov) and after 10 (5 Dec 10:07); the retry after Google's
+# Pacific-midnight reset (13:55) was refused again with the same 10 uploads in the window, so the window rolls. The old
+# guard blocked the channel until Pacific midnight, retried, and logged a "failed upload" on every run meanwhile (103 in
+# the heal queue, 54 in the review). Uploads now stay under the cap, and a refusal teaches a lower cap for a day.
+YT_CHANNEL_CAP = 10
+YT_REFUSED_WAIT_S = 6 * 3600          # after a refusal, never sooner than this (a refusal the count doesn't explain)
+YT_LIMIT = re.compile(r"YouTube said:.*upload limit|uploadLimitExceeded", re.I)   # YouTube's answer, not our own wait
 
 
 def youtube_reset(now: float | None = None) -> float:
@@ -51,38 +59,67 @@ class Governor:
         self.now = now if now is not None else time.time()
         self.posts: dict[tuple[str, str], list[float]] = {}
         self.refused: dict[tuple[str, str], float] = {}      # Meta permission / restriction refusals (last 24 h)
+        self.yt_refused: dict[str, float] = {}                # YouTube per-channel upload limit refusals (last 24 h)
         self._youtube_ok = youtube_ok
         if log_path and Path(log_path).exists():
             cut = self.now - DAY_S
+            keep = self.now - 2 * DAY_S                       # posts of 2 days: a refusal's own window is counted whole
             for ln in Path(log_path).read_text(encoding="utf-8").splitlines():
                 try:
                     a = json.loads(ln)
                 except json.JSONDecodeError:
                     continue
-                det = a.get("details") or {}
-                if a.get("done") and not det.get("dry_run") and (a.get("at") or 0) > cut and a.get("item_id") \
-                        and "Story" not in str(a.get("what") or ""):
+                det, what, res = a.get("details") or {}, str(a.get("what") or ""), a.get("result") or {}
+                if a.get("done") and not det.get("dry_run") and (a.get("at") or 0) > keep and a.get("item_id") \
+                        and "Story" not in what and (a.get("platform") != "youtube" or what.startswith("upload")):
                     self.record(a.get("platform") or "", a.get("channel") or "", a.get("at"))
                 elif not a.get("done") and (a.get("at") or 0) > cut and a.get("platform") in META \
-                        and META_REFUSED.search(str((a.get("result") or {}).get("error") or "")):
+                        and META_REFUSED.search(str(res.get("error") or "")):
                     key = (a["platform"], a.get("channel") or "")
                     self.refused[key] = max(self.refused.get(key, 0.0), float(a["at"]))
+                elif not a.get("done") and (a.get("at") or 0) > cut and a.get("platform") == "youtube" \
+                        and res.get("reason") == "uploadLimitExceeded" and det.get("format") != "long":
+                    ch = a.get("channel") or ""                  # (a long video's refusal can mean "verify the channel
+                    self.yt_refused[ch] = max(self.yt_refused.get(ch, 0.0), float(a["at"]))   # for 15+ min")
 
     def record(self, platform: str, channel: str, at: float | None = None) -> None:
         self.posts.setdefault((platform, channel), []).append(float(at if at is not None else self.now))
 
-    def refusal(self, platform: str, channel: str, error: str, at: float | None = None) -> bool:
-        """A Meta permission / restriction refusal: this account waits a day (True). Other errors: False."""
+    def refusal(self, platform: str, channel: str, error: str, at: float | None = None, fmt: str = "short") -> bool:
+        """A Meta permission / restriction refusal (this account waits a day), or YouTube's per-channel upload limit
+        on a Short (it waits until the window frees): True. Other errors: False."""
+        if platform == "youtube":
+            if fmt == "long" or not YT_LIMIT.search(error or ""):
+                return False
+            self.yt_refused[channel] = float(at if at is not None else time.time())
+            return True
         if platform not in META or not META_REFUSED.search(error or ""):
             return False
         self.refused[(platform, channel)] = float(at if at is not None else time.time())
         return True
 
+    def youtube_cap(self, channel: str) -> int:
+        """Uploads this YouTube channel may make in 24 h: YT_CHANNEL_CAP, or what it had made when YouTube said no."""
+        no = self.yt_refused.get(channel, 0.0)
+        if not no or no <= self.now - DAY_S:
+            return YT_CHANNEL_CAP
+        k = sum(1 for t in self.posts.get(("youtube", channel), []) if no - DAY_S < t <= no)
+        return max(1, min(YT_CHANNEL_CAP, k))
+
     def check(self, platform: str, channel: str) -> tuple[bool, float, str]:
         """(may post now, when to try again, why not)."""
         if platform == "youtube":
             ok = self._youtube_ok() if self._youtube_ok else _youtube_quota_ok()
-            return (True, 0.0, "") if ok else (False, youtube_reset(self.now), "YouTube upload quota used for today")
+            if not ok:
+                return False, youtube_reset(self.now), "YouTube upload quota used for today"
+            no = self.yt_refused.get(channel, 0.0)
+            if no and self.now - no < YT_REFUSED_WAIT_S:
+                return False, no + YT_REFUSED_WAIT_S, "YouTube refused this channel's last upload (its daily upload limit)"
+            times = sorted(t for t in self.posts.get((platform, channel), []) if t > self.now - DAY_S)
+            cap = self.youtube_cap(channel)
+            if len(times) >= cap:
+                return False, times[-cap] + DAY_S + 60, f"YouTube's upload limit for this channel ({cap} in 24 h) reached"
+            return True, 0.0, ""
         last_no = self.refused.get((platform, channel), 0.0)
         if last_no and last_no > self.now - DAY_S:
             return False, last_no + DAY_S, f"{platform} refused this account's post (permission/restriction): one try a day"

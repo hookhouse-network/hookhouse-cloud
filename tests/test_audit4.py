@@ -45,15 +45,20 @@ def test_channel_upload_limit_blocks_only_that_channel(tmp_path, monkeypatch):
         def json(self):
             return {"error": {"errors": [{"reason": "uploadLimitExceeded"}]}}
 
+    calls = []
+
     class S:
         def post(self, *a, **k):
             import requests
+            calls.append(a)
             raise requests.HTTPError(response=Resp())
     a = publish.youtube_upload("clutch_tales", v, {"title": "T"}, None, session=S(), dry_run=False)
     assert "verification" in a.result["error"]
     assert publish.quota_ok(100)                                   # other channels still upload
     b = publish.youtube_upload("clutch_tales", v, {"title": "T"}, None, session=S(), dry_run=False)
-    assert "tries again tomorrow" in b.result["error"]
+    assert b.result.get("wait") and "refused" in b.result["error"] and len(calls) == 1   # 5 Dec: the window rolls
+    publish.youtube_upload("brain_snack", v, {"title": "T"}, None, session=S(), dry_run=False)
+    assert len(calls) == 2                                         # another channel is still asked
 
 
 def test_quota_day_follows_pacific_time(tmp_path, monkeypatch):

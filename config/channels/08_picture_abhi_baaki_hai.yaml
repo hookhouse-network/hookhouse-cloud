@@ -6,6 +6,16 @@ market: IN
 language: hi
 type: story
 niche: Bollywood facts and explainers (no film clips)
+topic_hints:   # 5 Dec S6: evergreen hints in the shape of the channel's best video
+  - "3 little-known true facts about a hugely popular Hindi web series (where and how it was filmed, the real village or town behind it)"
+  - "3 behind-the-scenes facts about a classic Bollywood blockbuster that most fans never noticed (a famous scene, a famous line, the set)"
+  - "The real place, person or event behind a famous Hindi film or web series, told as 3 documented facts"
+# 5 Dec S6 (the day's weakest channel without a running test: 4 Shorts in 10 days, YouTube median about 20 views): the
+# best by far, 'Panchayat Season 5 | 3 राज़' (95 views), gave three true facts about a show millions watch; box-office
+# and industry topics got 2-34 ('South vs Bollywood Box Office', 'मुंबई फेल, कानपुर पास? | Kanpur Hub', 'Ramayana 850
+# Crore Budget VFX Breakdown'). The note below is read by the topic picker and the morning trend refresh (news topics
+# stay on: owner's call); news that fits it (a famous show's new season) still comes through.
+topic_style: "Our best Short gave 3 little-known true facts about a show millions have watched ('Panchayat Season 5 | 3 राज़'); box-office comparisons, budget breakdowns and industry debates got almost no views. Pick Hindi films and web series that most Indian viewers have already watched or are waiting for (such as Panchayat, Mirzapur, Kota Factory, Gullak, Sholay, 3 Idiots, Lagaan, Dangal, Dilwale Dulhania Le Jayenge, Gangs of Wasseypur or Stree) and build each Short on 3 real, documented facts most fans never noticed: where and how it was filmed, how a famous scene or line was made, a casting story the makers told, the real place or person behind the story. Use only facts the makers or major outlets have published; never invent a release date, a plot leak, casting news or a 'secret' you cannot source, and say 'reportedly' for anything not confirmed. No box-office comparisons, no budget or earnings breakdowns, no industry or regional debates, no star gossip."
 bio: "Bollywood ke raaz, ek minute mein."
 earns_from: [youtube_ads]
 schedule: {shorts_per_day: 1, long_per_week: 0}   # 4 Dec: long videos paused (0 of 29 story longs posted in 3 weeks; each try took the PC 4.5-8 h + half a day's cloud pictures); the Itihaas saga proves long videos first; 1 = back on

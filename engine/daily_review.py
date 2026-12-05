@@ -53,6 +53,24 @@ Answer JSON only:
 
 
 # ---------------- data ----------------
+def slot_label(ts: float, market: str = "IN") -> str:
+    """When a video went out: India time like the plan, plus New York time for US channels. 5 Dec: the cloud runner's
+    UTC clock was shown, so the lesson writer read 05:00 IST (18:30 in New York) as a "late-night 23:30" slot."""
+    from zoneinfo import ZoneInfo
+    ist = datetime.fromtimestamp(float(ts), ZoneInfo("Asia/Kolkata"))
+    if market == "US":
+        return f"{ist:%H:%M} IST ({datetime.fromtimestamp(float(ts), ZoneInfo('America/New_York')):%H:%M} New York)"
+    return f"{ist:%H:%M} IST"
+
+
+def _market(channel_id: str) -> str:
+    try:
+        from .config import channel
+        return channel(channel_id).get("market") or "US"
+    except Exception:  # noqa: BLE001 - an unknown channel: India time alone
+        return "IN"
+
+
 def _plan_items(days: int) -> dict[str, dict]:
     try:
         from . import autopilot
@@ -94,7 +112,7 @@ def collect(now: float | None = None, days: int = LOOKBACK_D) -> dict[tuple[str,
             "id": v["id"], "item": v["item"], "title": (lv or {}).get("title") or v.get("title") or it.get("topic") or "",
             "topic": it.get("topic", ""), "kind": it.get("kind") or v.get("format") or "short",
             "hours": round((now - v["posted_at"]) / 3600, 1),
-            "slot": datetime.fromtimestamp(v["posted_at"]).strftime("%H:%M"),
+            "slot": slot_label(v["posted_at"], _market(v["channel"])),
             "music": it.get("music_mood", ""), "seconds": it.get("duration_s"),
             **{k: m.get(k) for k in ("views", "engaged_views", "avg_pct_viewed", "avg_view_s", "likes", "comments",
                                      "shares", "saves", "subs_gained")}})

@@ -34,3 +34,8 @@ manual:
     kind: pictures
     what: "Shorts draw only the opening; later scenes use real library photos first, NASA's public-domain library for space (drawn only when none fits)"
     since: "2026-12-05 18:40"
+  - id: pabh_famous_shows
+    channel: picture_abhi_baaki_hai
+    kind: topics
+    what: "topics moved from box office, budgets and industry debates to 3 documented behind-the-scenes facts about famous Hindi films and web series (topic_style + hints)"
+    since: "2026-12-05 22:30"

@@ -181,9 +181,10 @@ def youtube_upload(channel_id: str, video: Path, meta: dict, publish_at: str | N
         act.result = {"error": "YouTube quota guard: 80% of today's upload quota used"}
         _log(act)
         return act
-    if channel_id in (_quota_state().get("blocked") or []):
-        act.result = {"error": "this channel reached YouTube's upload limit today; it tries again tomorrow"}
-        _log(act)
+    from .core.governor import Governor
+    free, retry_at, why = Governor(LOG).check("youtube", channel_id)   # the channel's rolling 24 h upload limit (5 Dec)
+    if not free:                                 # a wait, not a platform answer: not logged (it was a "failed upload"
+        act.result = {"error": f"waiting: {why}", "retry_at": retry_at, "wait": True}   # on every run, 5 Dec)
         return act
     h = {"Authorization": f"Bearer {token}", "Content-Type": "application/json; charset=UTF-8",
          "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": str(video.stat().st_size)}
@@ -201,11 +202,7 @@ def youtube_upload(channel_id: str, video: Path, meta: dict, publish_at: str | N
         reason = _yt_reason(getattr(e, "response", None))
         if reason in ("quotaExceeded", "dailyLimitExceeded"):
             add_quota(10 ** 6, "insert")                         # the project's upload quota: stop today
-        elif reason == "uploadLimitExceeded":                    # only THIS channel's daily limit
-            s = _quota_state()
-            s.setdefault("blocked", []).append(channel_id)
-            QUOTA_FILE.parent.mkdir(parents=True, exist_ok=True)
-            QUOTA_FILE.write_text(json.dumps(s), encoding="utf-8")
+        # uploadLimitExceeded (only THIS channel, rolling 24 h): the logged reason is what the governor waits on
         act.result = {"error": f"YouTube said: {YT_REASONS.get(reason, reason or str(e)[:150])}", "reason": reason}
         _log(act)
         return act

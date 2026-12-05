@@ -38,6 +38,9 @@ KNOWN = [
      "YouTube allows custom thumbnails only on phone-verified channels. Signed in as this channel, open "
      "youtube.com/verify and enter a phone number and the SMS code. One phone number verifies 2 channels a year, so "
      "start with the channels that make long videos."),
+    (r"upload limit|uploadLimitExceeded", "self",           # 5 Dec: filed as a code fault (103x, high)
+     "YouTube's upload limit for this channel (about 10 uploads in 24 hours). The posting queue keeps the channel "
+     "under it and waits when YouTube says no; the videos go up as the window frees."),
     (r"daily (free )?limit|quota|429|rate.?limit|too many requests|RESOURCE_EXHAUSTED|NoPictures|neurons",
      "self", "A free daily limit. The system waits for the reset and continues."),
     (r"timed? ?out|ConnectionError|ConnectTimeout|ReadTimeout|RemoteDisconnected|temporarily|50[234]|"
@@ -114,6 +117,8 @@ def report(area: str, error, channel: str = "", platform: str = "", now: float |
             it[key].append(val)
     if kind == "code" and (it["n"] >= CODE_AFTER or len(it["channels"]) >= CODE_CHANNELS):
         it["priority"] = "high"
+    elif kind == "self" and it.get("kind") == "code":    # a cause learned later: an entry filed as a code fault is
+        it.update(kind="self", step=step, priority="normal")   # corrected (5 Dec: YouTube's channel upload limit)
     elif kind == "content":
         it["kind"], it["step"] = "content", step         # entries filed as "code" before 25 Nov are corrected
         if it["n"] >= CODE_AFTER:

@@ -167,7 +167,8 @@ def test_planner_uses_learned_slots_and_explores_twice_a_week(monkeypatch):
     from engine import weekly
     from engine.config import channel
     ch = channel("brain_snack")
-    timing.STATE.write_text(json.dumps({"channels": {"brain_snack": {"slots": ["01:00"], "explore": "07:30"}}}),
+    timing.STATE.write_text(json.dumps({"zone": "Asia/Kolkata",
+                                        "channels": {"brain_snack": {"slots": ["01:00"], "explore": "07:30"}}}),
                             encoding="utf-8")
     slots = weekly.slots_for(ch, date(2026, 11, 23))
     hm = {(w.weekday(), w.strftime("%H:%M")) for w, _ in slots}
