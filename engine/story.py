@@ -1059,6 +1059,34 @@ def _entries(raw) -> list:
     return [raw] if isinstance(raw, (str, dict)) else list(raw or [])
 
 
+# 5 Dec: every video the fact gate ever held (3: Itihaas 1118 Dwarka, Deep Blue 1122, the finished Deep Blue 1203
+# Atlantis long, twice) was held for a "contradicted" entry whose reason only said the reference is silent ('The
+# reference does not mention a planned third dialogue named Hermocrates') - by the checker's own rules an unsupported
+# detail, which is a warning. An entry whose reason says the reference is silent, and names nothing the reference says
+# instead (no "says / gives / instead", no number the claim doesn't have), counts as unsupported.
+_SILENT = re.compile(
+    r"\b(?:does|do|did)\s*(?:not|n['’]t)\s+(?:\w+ly\s+)?(?:mention|say|state|specify|name|refer to|discuss|include|"
+    r"confirm|address|cover|identify|support|indicate)\b|\bnot\s+(?:\w+ly\s+)?(?:mentioned|stated|specified|named|found|"
+    r"included|confirmed|covered|identified|supported|indicated)\b|\b(?:makes|gives|contains|has)\s+no\s+mention\b|"
+    r"\bno\s+(?:mention|information|record)\b|\bis silent\b", re.I)
+_SAYS_INSTEAD = re.compile(r"\b(?:instead|rather than|actually|contrary|contradicts?|says|states|gives|lists|reports|"
+                           r"shows|records|puts|dates|places|names it|calls it)\b", re.I)
+_WHY_KEYS = ("why", "reference", "says", "detail", "missing", "problem", "reason")
+
+
+def _claim_of(item, claims: list[str]) -> str:
+    k = _claim_no(item, claims)
+    return claims[k] if k is not None else ""
+
+
+def _only_silent(item, claim: str = "") -> bool:
+    """A "contradicted" checker entry that only says the reference does not mention the detail."""
+    why = (" ".join(str(item[x]) for x in _WHY_KEYS if item.get(x)) if isinstance(item, dict) else str(item))
+    if not _SILENT.search(why) or _SAYS_INSTEAD.search(why):
+        return False
+    return not (set(re.findall(r"\d+", why)) - set(re.findall(r"\d+", f"{claim} {item if isinstance(item, str) else ''}")))
+
+
 # 5 Dec (Itihaas saga part 1, 02:11): every check of a 1,400-word script reads ~40 claims and finds a new nitpick or
 # two ('appointed on the eve of the march that began in August 1667 ... not in 1667'), so the fix, the second fix and
 # the deletion each met a fresh set and the script could never come out clean (FactsWrong; a saga part cannot take
@@ -1091,6 +1119,9 @@ def fact_check(brain, script: dict, deep: bool = False, news: str = "", known: d
     raw_c, raw_u = _entries(verdict.get("contradicted")), _entries(verdict.get("unsupported"))
     if "ok" in verdict and not raw_c and not raw_u:     # older-style answer
         raw_c = [] if verdict.get("ok") else _entries(verdict.get("problems"))
+    silent = [x for x in raw_c if _only_silent(x, _claim_of(x, ask))]
+    if silent:                                          # misfiled: the reference is only silent on these
+        raw_c, raw_u = [x for x in raw_c if not any(x is s for s in silent)], raw_u + silent
     nos_c, nos_u = [_claim_no(x, ask) for x in raw_c], [_claim_no(x, ask) for x in raw_u]
     contradicted = [_entry_text(x, ask, k) for x, k in zip(raw_c, nos_c)]
     unsupported = [_entry_text(x, ask, k) for x, k in zip(raw_u, nos_u)]
