@@ -29,6 +29,7 @@ def _no_real_publish_log(monkeypatch, tmp_path):
     """No test may write into the real upload log (a Threads test once logged fake 't9' posts there)."""
     import engine.publish as pub
     monkeypatch.setattr(pub, "LOG", tmp_path / "publish_log_test.jsonl")
+    monkeypatch.setattr(pub, "FEATURES", tmp_path / "yt_features_test.json")   # 5 Dec: nor the channels' feature state
 
 
 @pytest.fixture(autouse=True)

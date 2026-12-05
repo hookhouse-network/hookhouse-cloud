@@ -34,6 +34,10 @@ KEEP_DAYS = 30                 # fixed entries are forgotten after this
 
 # cause -> (kind, plain-language next step). kind: self = retries by itself, owner = owner must act.
 KNOWN = [
+    (r"phone verification|intermediate features", "owner",
+     "YouTube allows custom thumbnails only on phone-verified channels. Signed in as this channel, open "
+     "youtube.com/verify and enter a phone number and the SMS code. One phone number verifies 2 channels a year, so "
+     "start with the channels that make long videos."),
     (r"daily (free )?limit|quota|429|rate.?limit|too many requests|RESOURCE_EXHAUSTED|NoPictures|neurons",
      "self", "A free daily limit. The system waits for the reset and continues."),
     (r"timed? ?out|ConnectionError|ConnectTimeout|ReadTimeout|RemoteDisconnected|temporarily|50[234]|"

@@ -295,18 +295,93 @@ def youtube_reschedule(channel_id: str, video_id: str, publish_at: str, session=
     return ok
 
 
+FEATURES = ROOT / "data" / "state" / "yt_features.json"
+FEATURES_TTL_S = 24 * 3600
+THUMBS_LOCKED = ("custom thumbnails locked: this YouTube channel needs phone verification "
+                 "(intermediate features)")
+# 5 Dec: thumbnails.set answered 403 Forbidden for every Short since at least 27 Nov (413 swallowed errors, the queued
+# covers retried every 15 minutes for two days) because 13 of 14 channels are only 'eligible' for intermediate
+# features: custom thumbnails need the channel's phone verification (one phone number verifies 2 channels a year).
+# channels.list status.longUploadsStatus says 'allowed' once a channel is verified (the same feature level).
+
+
+def _features() -> dict:
+    try:
+        return json.loads(FEATURES.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _set_feature(channel_id: str, status: str) -> None:
+    rows = _features()
+    rows[channel_id] = {"status": status, "at": time.time()}
+    try:
+        FEATURES.parent.mkdir(parents=True, exist_ok=True)
+        FEATURES.write_text(json.dumps(rows), encoding="utf-8")
+    except OSError as e:
+        noted("publish.yt_features", e)
+
+
+def thumbs_unlocked(channel_id: str, session=HTTP) -> bool:
+    """May this channel set custom thumbnails? Asked once a day per channel (channels.list, 1 unit); a 403 from
+    thumbnails.set locks it until the next daily check. Unknown (no answer) counts as unlocked."""
+    row = _features().get(channel_id) or {}
+    if time.time() - float(row.get("at") or 0) < FEATURES_TTL_S:
+        return row.get("status") == "allowed"
+    status = None
+    try:
+        tok = yt_access_token(channel_id, session)
+        if tok:
+            r = session.get(f"{YT_API}/channels", params={"part": "status", "mine": "true"},
+                            headers={"Authorization": f"Bearer {tok}"}, timeout=30)
+            add_quota(1)
+            items = (r.json() or {}).get("items") or [] if getattr(r, "status_code", 200) == 200 else []
+            status = ((items[0].get("status") or {}).get("longUploadsStatus")) if items else None
+    except (requests.RequestException, ValueError, KeyError, AttributeError) as e:
+        noted("publish.thumbs_unlocked", e)
+    if not status:
+        return True
+    _set_feature(channel_id, status)
+    if status != "allowed":
+        _report_locked(channel_id)
+    return status == "allowed"
+
+
+def _report_locked(channel_id: str) -> None:
+    try:
+        from . import heal
+        heal.report("youtube_thumbnails", THUMBS_LOCKED, channel=channel_id, platform="youtube")
+    except Exception as e:  # noqa: BLE001 - the skip itself still works
+        noted("publish.thumbs_locked_report", e)
+
+
 def youtube_thumbnail(channel_id: str, video_id: str, image: Path, session=HTTP, dry_run: bool = True) -> Action:
-    """Custom thumbnail (thumbnails.set, ~50 units; needs a verified channel; max 50 MB). Shorts too since 3 Nov 2026,
-    but only after YouTube finished processing the Short (see process_pending_thumbnails)."""
+    """Custom thumbnail (thumbnails.set, ~50 units; needs a phone-verified channel; max 50 MB). Shorts too since 3 Nov
+    2026, but only after YouTube finished processing the Short (see process_pending_thumbnails)."""
     act = Action("youtube", channel_id, "", f"thumbnail {image.name} -> {video_id}")
     token = None if dry_run else yt_access_token(channel_id, session)
     if not token or not image.exists() or image.stat().st_size > 50 * 1024 * 1024:
         act.details["dry_run"] = True
         _log(act)
         return act
+    if not thumbs_unlocked(channel_id, session):
+        act.result = {"error": THUMBS_LOCKED}
+        _log(act)
+        return act
     r = session.post("https://www.googleapis.com/upload/youtube/v3/thumbnails/set", params={"videoId": video_id},
                      headers={"Authorization": f"Bearer {token}", "Content-Type": "image/jpeg"},
                      data=image.read_bytes(), timeout=120)
+    if getattr(r, "status_code", 200) == 403:          # not allowed on this channel: said once, never retried all day
+        try:
+            why = "; ".join(str(e.get("reason") or e.get("message") or "")
+                            for e in (r.json().get("error") or {}).get("errors") or [])[:200]
+        except (ValueError, AttributeError):
+            why = ""
+        _set_feature(channel_id, "forbidden")
+        _report_locked(channel_id)
+        act.result = {"error": f"403 Forbidden{': ' + why if why else ''} ({THUMBS_LOCKED})"}
+        _log(act)
+        return act
     r.raise_for_status()
     add_quota(50)
     act.done = True
@@ -333,6 +408,9 @@ def process_pending_thumbnails(session=HTTP) -> int:
         if time.time() - r["at"] > 48 * 3600 or not Path(r["image"]).exists():
             continue                                              # give up after 2 days
         try:
+            if not thumbs_unlocked(r["channel"], session):
+                keep.append(r)                                    # locked channel: kept without any call (the
+                continue                                          # owner may verify it within the 2 days)
             tok = yt_access_token(r["channel"], session)
             if not tok:
                 continue
@@ -344,9 +422,12 @@ def process_pending_thumbnails(session=HTTP) -> int:
                 continue                                          # deleted
             st = (items[0].get("processingDetails") or {}).get("processingStatus")
             if st == "succeeded":
-                if youtube_thumbnail(r["channel"], r["video_id"], Path(r["image"]), session=session,
-                                     dry_run=False).done:
+                act = youtube_thumbnail(r["channel"], r["video_id"], Path(r["image"]), session=session,
+                                        dry_run=False)
+                if act.done:
                     done += 1
+                elif THUMBS_LOCKED in str((act.result or {}).get("error") or ""):
+                    keep.append(r)                                # locked now: kept as above, no retry today
                 continue
             if st in ("failed", "terminated"):
                 continue
@@ -996,6 +1077,19 @@ def _safe(fn, platform: str, channel_id: str, item_id: str, what: str) -> Action
         return act
 
 
+def bundle_file(out: Path, stored) -> Path:
+    """A file the video's meta names, in THIS machine's copy of the video folder. 5 Dec: the PC writes its own absolute
+    paths (D:\\clipping-system\\output\\...\\captions.srt), which the cloud runner never has, so every PC-made video
+    since 20 Nov was posted without our own captions (53 videos). Kids videos write bare names."""
+    p = Path(str(stored))
+    if p.is_absolute():
+        if p.exists():
+            return p
+    elif (out / p).exists():
+        return out / p
+    return out / re.split(r"[\\/]", str(stored))[-1]
+
+
 def upload_item(it: dict, dry_run: bool = True, session=HTTP, platforms=("youtube", "instagram", "facebook"),
                 publish_at: str | None = "item") -> list[Action]:
     """Uploads ONE owner-approved plan item to the chosen platforms (safety checks first). publish_at="item" keeps
@@ -1081,12 +1175,12 @@ def upload_item(it: dict, dry_run: bool = True, session=HTTP, platforms=("youtub
         vid = (up.result or {}).get("video_id") if up.done else None
         if vid and meta.get("captions_file"):
             lang = "hi" if (meta.get("language") or ch_lang(it["channel"])) == "hi" else "en"
-            cfile = Path(meta["captions_file"])
-            cfile = cfile if cfile.is_absolute() else out / cfile        # kids write "captions.srt" (relative)
+            cfile = bundle_file(out, meta["captions_file"])            # kids write "captions.srt" (relative)
             actions.append(_safe(lambda: youtube_captions(it["channel"], vid, cfile, lang,
                                                           session=session, dry_run=dry_run),
                                  "youtube", it["channel"], "", "captions"))
-        thumbs = [Path(t) for t in meta.get("thumbnails") or []] or sorted(out.glob("thumbnail_v2*.jpg"))
+        thumbs = [p for p in (bundle_file(out, t) for t in meta.get("thumbnails") or []) if p.exists()] \
+            or sorted(out.glob("thumbnail_v2*.jpg"))
         if vid and meta.get("format") == "long" and thumbs:
             actions.append(_safe(lambda: youtube_thumbnail(it["channel"], vid, thumbs[0], session=session,
                                                            dry_run=dry_run), "youtube", it["channel"], "", "thumbnail"))
