@@ -1758,6 +1758,8 @@ def find_beat_visual(beat: dict, seconds: float, palette: list[str], work: Path,
             first_ok = i == 0 and bank and any(storyboard.same_shot(beat.get("see"), b.get("see")) for b in bank)
             got = storyboard.reuse(beat, bank, era_text, log, i) if bank and (i > 0 or first_ok) else None
             budget = AI_BUDGET if size[1] > size[0] else AI_BUDGET_LONG
+            if size[1] > size[0] and _library_first(channel):
+                budget = LIBRARY_FIRST_BUDGET
             # mythology Shorts keep drawing (stock photos are modern); a long video has a budget in every era
             lib_first = not got and budget > 0 and drawn >= budget and i > 0 and (era != "ancient" or long_)
             if capped and not got:                 # (a picture of the last version, `got`, costs no drawing)
@@ -1913,6 +1915,22 @@ AI_BUDGET_LONG = 24
 # most twice per picture) or a documentary graphic. 56 pictures x 2 shots covers a 140-shot part with 20 % graphics.
 AI_CAP_LONG = 56
 AI_MARK = "aiscene:"
+# 5 Dec: on channels whose stories real photos tell well (settings library_first_channels), a Short draws only its
+# opening; every later scene searches the free libraries first (eyes-checked) and is drawn only when no photo fits,
+# so word cards never rise. Measured: Wild Instinct filled 123 of 176 recent beats from libraries, and the story
+# Shorts with no AI picture all passed the gate (median 152 YouTube views vs 78.5 for mostly-AI ones, small n).
+# Fewer drawings per Short leave more of the day's picture supply for the other channels.
+LIBRARY_FIRST_BUDGET = 1
+
+
+def _library_first(channel: dict | None) -> bool:
+    from .config import settings
+    try:
+        return (channel or {}).get("id") in (settings().get("library_first_channels") or [])
+    except Exception as e:  # noqa: BLE001 - unreadable settings: the usual budget
+        from .core.quiet import noted
+        noted("story._library_first", e)
+        return False
 
 
 def _spare_ok(got: dict, verdict: dict) -> bool:

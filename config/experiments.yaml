@@ -19,3 +19,13 @@ manual:
     kind: topics
     what: "topics moved from obscure cases, news and trivia to famous mysteries told through one overlooked detail (topic_style + hints)"
     since: "2026-12-04 22:30"
+  - id: wild_library_first
+    channel: wild_instinct
+    kind: pictures
+    what: "Shorts draw only the opening; later scenes use real library photos first (drawn only when none fits); outage Shorts from libraries"
+    since: "2026-12-05 10:30"
+  - id: deep_blue_library_first
+    channel: deep_blue_files
+    kind: pictures
+    what: "Shorts draw only the opening; later scenes use real library photos first (drawn only when none fits); outage Shorts from libraries"
+    since: "2026-12-05 10:30"
