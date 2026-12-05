@@ -550,6 +550,32 @@ def _eyes_ask(model: str, key: str, image: str, q: str):
     return r
 
 
+# 5 Dec: the Gemma checkers send their thinking as a first "thought" part, often quoting the asked JSON format; the
+# two parts were read as one text and the first-{ to last-} slice failed ("Extra data"): 368 pictures in the PC log
+# went out unchecked, most while Gemini's daily quota was used up and only Gemma was checking.
+ASKED_SHOWS = "8 words"                          # the placeholder in the asked format, never a real answer
+
+
+def _verdict(said: str) -> dict:
+    """The verdict in a checker's answer: the last JSON object with a score (a ```json fence, a [{...}] list and
+    text around it are fine; an echo of the asked format is skipped). ValueError when there is none."""
+    dec, found, pos = json.JSONDecoder(), None, 0
+    for m in re.finditer(r"[\[{]", said):
+        if m.start() < pos:
+            continue
+        try:
+            obj, pos = dec.raw_decode(said, m.start())
+        except ValueError:
+            continue
+        if isinstance(obj, list):
+            obj = next((x for x in obj if isinstance(x, dict)), None)
+        if isinstance(obj, dict) and "score" in obj and str(obj.get("shows", "")).strip() != ASKED_SHOWS:
+            found = obj
+    if found is None:
+        raise ValueError(f"no verdict in the answer ({said.strip()[:40]!r})")
+    return found
+
+
 def eyes(path: Path, narration: str, see: str, era: str = "") -> dict:
     """Free Gemini vision check. {"score": 0-10, "text": bool, "wrong": str, "ok": bool}. No key/limit -> ok with
     score -1 (unchecked) so a video is never blocked by the checker itself."""
@@ -585,11 +611,8 @@ def eyes(path: Path, narration: str, see: str, era: str = "") -> dict:
         if r is None or getattr(r, "status_code", 200) != 200:
             raise RuntimeError(f"eyes check unavailable ({getattr(r, 'status_code', 'no answer')})")
         parts = r.json()["candidates"][0]["content"]["parts"]
-        said = "".join(str(p.get("text") or "") for p in parts)
-        found = re.search(r"[\[{].*[\]}]", said, re.S)     # Gemma wraps it in a ```json fence
-        j = json.loads(found.group(0) if found else said)
-        if isinstance(j, list):                    # sometimes [{...}]
-            j = next((x for x in j if isinstance(x, dict)), {})
+        said = "".join(str(p.get("text") or "") for p in parts if not p.get("thought"))   # Gemma thinks first
+        j = _verdict(said)
         score = int(float(j.get("score") or 0))
     except Exception as e:  # noqa: BLE001 - checker down / odd answer: don't block (said, never silent)
         print(f"  eyes check skipped: {str(e)[:80] or type(e).__name__}; the picture is kept unchecked", flush=True)
