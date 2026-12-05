@@ -57,6 +57,7 @@ def test_a_low_score_after_the_thinking_still_counts(pic, monkeypatch):
     (f'{ASKED}\nMy answer: {{"shows": "a ship at sea", "score": 7, "text": false, "wrong": "none"}}', 7),
     ('[{"shows": "a ship", "score": 6, "text": true, "wrong": "none"}]', 6),
     ('Sure! {"shows": "a ship", "score": 9, "text": false, "wrong": "none"} Hope this helps {:)}', 9),
+    ('{"shows": "8 words", "score": 8, "text": false, "wrong": "none"}', 8),     # placeholder kept, real score
 ])
 def test_the_verdict_is_found_in_untidy_answers(said, score):
     assert sb._verdict(said)["score"] == score

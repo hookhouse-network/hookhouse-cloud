@@ -553,12 +553,13 @@ def _eyes_ask(model: str, key: str, image: str, q: str):
 # 5 Dec: the Gemma checkers send their thinking as a first "thought" part, often quoting the asked JSON format; the
 # two parts were read as one text and the first-{ to last-} slice failed ("Extra data"): 368 pictures in the PC log
 # went out unchecked, most while Gemini's daily quota was used up and only Gemma was checking.
-ASKED_SHOWS = "8 words"                          # the placeholder in the asked format, never a real answer
+ASKED = {"shows": "8 words", "score": 0, "text": False, "wrong": "none"}   # the asked format, word for word
+# (a real verdict may keep the "8 words" placeholder with its own score: 14:45 '{"shows": "8 words", "score": 8, ...')
 
 
 def _verdict(said: str) -> dict:
     """The verdict in a checker's answer: the last JSON object with a score (a ```json fence, a [{...}] list and
-    text around it are fine; an echo of the asked format is skipped). ValueError when there is none."""
+    text around it are fine; an exact echo of the asked format is skipped). ValueError when there is none."""
     dec, found, pos = json.JSONDecoder(), None, 0
     for m in re.finditer(r"[\[{]", said):
         if m.start() < pos:
@@ -569,7 +570,7 @@ def _verdict(said: str) -> dict:
             continue
         if isinstance(obj, list):
             obj = next((x for x in obj if isinstance(x, dict)), None)
-        if isinstance(obj, dict) and "score" in obj and str(obj.get("shows", "")).strip() != ASKED_SHOWS:
+        if isinstance(obj, dict) and "score" in obj and obj != ASKED:
             found = obj
     if found is None:
         raise ValueError(f"no verdict in the answer ({said.strip()[:40]!r})")
