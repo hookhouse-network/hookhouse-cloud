@@ -1796,6 +1796,12 @@ def find_beat_visual(beat: dict, seconds: float, palette: list[str], work: Path,
     def try_ai():
         # 22 Nov: local=False: when the cloud pictures are used up, the beat's PC picture is drawn once, by the scene
         # drawer below (best of two, eyes-checked); drawing here as well cost a 3rd local picture (Cosmos beat 9)
+        if beat.get("_prompt"):
+            # 5 Dec: a storyboard beat is drawn only by the scene drawer (klein first, the video's own shape, checked
+            # redraws, the last resort below). This direct FLUX-schnell call cost 172.8 neurons for a square picture,
+            # and when the eyes check refused it the drawer drew the beat again: 74 of 109 such pictures in the PC log
+            # were refused (~12,800 neurons, ~120 klein pictures).
+            return None
         v = visuals.ai_image(beat.get("ai_prompt") or f"{query}, {beat.get('narration', '')[:120]}", mood,
                              local=False)
         return {"kind": "image", "path": v.path, "frame": "full", "credit": v.credit, "source": v.source} if v else None

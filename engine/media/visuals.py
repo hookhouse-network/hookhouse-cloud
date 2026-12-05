@@ -498,7 +498,8 @@ def ai_image(prompt: str, style: str = "", local: bool = True) -> Visual | None:
         storyboard._block("cloudflare")
         # 5 Dec: the allowance is a rolling 24 hours (Cloudflare's usage records), not a 00:00 UTC reset; the hourly
         # test call (storyboard._probe) finds the moment older use expires
-        print("AI pictures: Cloudflare's free allowance is used up (rolling 24 hours); testing again every hour")
+        print("AI pictures: Cloudflare's free allowance is used up (rolling 24 hours); testing again every "
+              f"{storyboard.PROBE_S // 60} minutes")
         return None
     if not img_b64:
         return None

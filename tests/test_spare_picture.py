@@ -29,9 +29,21 @@ def finder(monkeypatch, tmp_path):
     return find
 
 
-def test_a_turned_down_ai_picture_beats_a_text_card(finder):
-    got = finder({"score": 6, "text": False, "wrong": "modern tent for 1959", "ok": False})
-    assert got["source"] == "ai_flux_cloudflare" and got["kind"] == "image" and got["match"] == 0.6
+def test_a_turned_down_drawing_still_beats_a_text_card(monkeypatch, tmp_path):
+    """5 Dec: a storyboard beat is drawn only by the scene drawer, which returns its best drawing even when the eyes
+    check turned it down (6/10 here); the square FLUX picture is no longer drawn first (tests/test_one_drawer_5dec)."""
+    flux = []
+    monkeypatch.setattr(visuals, "ai_image", lambda *a, **k: flux.append(1))
+    monkeypatch.setattr(story, "_photo_candidates", lambda q: [])
+    monkeypatch.setattr(story, "_cached", lambda kind, query, fn: [])
+    monkeypatch.setattr(storyboard, "scene", lambda *a, **k: {
+        "kind": "image", "path": str(tmp_path / "k.jpg"), "credit": "AI-generated image",
+        "source": "ai_scene_cloudflare", "match": 0.6, "eyes": {"score": 6, "text": False, "ok": False}})
+    beat = {"visual": "ai", "_prompt": "a tent in deep snow at night", "see": "a tent in deep snow at night",
+            "narration": "Their tent was found half buried in snow.", "query": "tent snow night"}
+    got = story.find_beat_visual(beat, 3.0, ["#000000"], tmp_path, 1, "en", "", set(), (1080, 1920),
+                                 log=lambda *a: None)
+    assert got["source"] == "ai_scene_cloudflare" and got["match"] == 0.6 and not flux
 
 
 def test_letters_or_a_low_score_still_go_to_the_fallback(finder):
@@ -39,8 +51,16 @@ def test_letters_or_a_low_score_still_go_to_the_fallback(finder):
     assert finder({"score": 4, "text": False, "wrong": "wrong place", "ok": False})["kind"] == "reuse"
 
 
-def test_a_passing_picture_is_used_as_before(finder):
-    got = finder({"score": 8, "text": False, "wrong": "", "ok": True})
+def test_a_beat_without_a_shot_plan_uses_the_direct_picture_as_before(monkeypatch, tmp_path):
+    pic = tmp_path / "cf_y.jpg"
+    pic.write_bytes(b"x" * 20_000)
+    monkeypatch.setattr(visuals, "ai_image", lambda prompt, style="", local=True: visuals.Visual(
+        pic, "ai_flux_cloudflare", "AI-generated image", "Own (FLUX.1-schnell, Apache 2.0)"))
+    monkeypatch.setattr(story, "_photo_candidates", lambda q: [])
+    monkeypatch.setattr(story, "_cached", lambda kind, query, fn: [])
+    beat = {"visual": "ai", "narration": "Their tent was found half buried in snow.", "query": "tent snow night"}
+    got = story.find_beat_visual(beat, 3.0, ["#000000"], tmp_path, 1, "en", "", set(), (1080, 1920),
+                                 log=lambda *a: None)
     assert got["source"] == "ai_flux_cloudflare" and "match" not in got
 
 
