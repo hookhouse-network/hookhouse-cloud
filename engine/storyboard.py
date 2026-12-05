@@ -287,7 +287,11 @@ def prompt_for(beat: dict, bible: dict, style: dict, people: bool = True) -> str
     """people=False (sports channels): the cast's looks stay out (a described person is drawn face first)."""
     cast = bible.get("cast") or {}
     who = "; ".join(f"{c}: {cast[c]}" for c in beat.get("cast") or [] if c in cast) if people else ""
-    parts = [beat.get("see", ""), who, bible.get("era", ""), style.get("ai_style", ""), "vertical composition", NO_TEXT]
+    see = str(beat.get("see", ""))
+    if not people:     # a bare cast ID ("STAR_PLAYER") with no description would be drawn as lettering: plain words
+        for c in sorted(cast, key=len, reverse=True):
+            see = re.sub(rf"\b{re.escape(c)}\b", str(c).replace("_", " ").lower(), see)
+    parts = [see, who, bible.get("era", ""), style.get("ai_style", ""), "vertical composition", NO_TEXT]
     return ", ".join(p for p in parts if p)
 
 

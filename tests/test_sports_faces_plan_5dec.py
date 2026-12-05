@@ -38,6 +38,15 @@ def test_a_face_shot_is_reframed_before_drawing_and_looks_stay_out():
     assert all("ponytail" not in b["_prompt"] for b in (b0, b1, b2))
 
 
+def test_sports_prompts_name_cast_ids_in_plain_words():
+    """Without its description a bare cast ID ("STAR_PLAYER") would reach the image model as a lettering-like token."""
+    beat = {"see": "Wide silhouette of STAR_PLAYER at the line as BLUE_DEFENDER waits", "cast": ["STAR_PLAYER"]}
+    bible = {"cast": {"STAR_PLAYER": "a tall guard with braids", "BLUE_DEFENDER": "a defender in navy"}}
+    p = sb.prompt_for(beat, bible, {}, people=False)
+    assert "star player" in p and "blue defender" in p and "STAR_PLAYER" not in p and "braids" not in p
+    assert "STAR_PLAYER: a tall guard with braids" in sb.prompt_for(beat, bible, {})     # other channels: as before
+
+
 def test_a_rewrite_that_still_shows_a_face_is_not_taken():
     br, s = Brain(PLAN, {"shots": [{"i": 1, "see": "The star's determined face under the lights"}]}), _script()
     sb.plan(br, s, CH, log=lambda *a: None)
