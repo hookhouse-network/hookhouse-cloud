@@ -62,10 +62,39 @@ RULES = {
 }
 
 
+def gained(base, val) -> bool:
+    """KEEP_GAIN or more above the baseline; from a baseline of 0, any rise. 5 Dec: '0.0 -> 0.0 (keep)' passed the old
+    test (0 >= 0 x 1.1), so rules that changed nothing were kept as proven (Clutch Tales shares 30 Nov, Deep Blue
+    comments 4 Dec)."""
+    base, val = float(base), float(val)
+    return val > 0 if base == 0 else val >= base * (1 + KEEP_GAIN) - 1e-9
+
+
+def rejudge(state: dict) -> dict:
+    """Keep verdicts the gain test above does not support become 'revert' and their rules leave the proven list
+    (unless another real keep proved the same rule). In place; returns the state."""
+    for st in state.values():
+        if not isinstance(st, dict):
+            continue
+        proven, wrong = set(), set()
+        for h in st.get("history") or []:
+            if h.get("verdict") != "keep":
+                continue
+            ok = h.get("baseline") is not None and h.get("value") is not None and gained(h["baseline"], h["value"])
+            if ok:
+                proven.add(h.get("rule"))
+            else:
+                h["verdict"], h["rejudged"] = "revert", "no gain over the baseline (5 Dec rule fix)"
+                wrong.add(h.get("rule"))
+        if wrong - proven and st.get("kept"):
+            st["kept"] = [r for r in st["kept"] if r not in wrong - proven]
+    return state
+
+
 def _load() -> dict:
     import json
     try:
-        return json.loads(STATE.read_text(encoding="utf-8"))
+        return rejudge(json.loads(STATE.read_text(encoding="utf-8")))
     except (OSError, ValueError):
         return {}
 
@@ -75,8 +104,18 @@ def _save(state: dict) -> None:
     write_json(STATE, state)
 
 
-def measure(cid: str, since: float, db: Path | None = None) -> dict:
-    """{"videos": n, "signals": {name: value or None}} for videos posted after `since` with >= MIN_VIEWS views."""
+# 5 Dec: YouTube counts a view at every start or replay (Shorts since 31 Mar 2025); its engaged views keep the old count
+# the per-1,000 targets were set for. Per raw views the four engagement signals looked worse than hook and watch (every
+# running experiment was shares or comments). They are now counted per engaged view where a row has one (PER); an
+# experiment keeps the count it started with ("per" in its state; none = raw views), so its verdict compares like
+# with like.
+PER = "seen"
+
+
+def measure(cid: str, since: float, db: Path | None = None, per: str = PER) -> dict:
+    """{"videos": n, "signals": {name: value or None}} for videos posted after `since` with >= MIN_VIEWS views.
+    per="seen": shares/likes/saves/comments per 1,000 engaged views where a row has them (YouTube), else per views;
+    per="views": per 1,000 raw views (experiments started before 5 Dec)."""
     db = db or DB
     if not db.exists():
         return {"videos": 0, "signals": {k: None for k in TARGETS}}
@@ -101,9 +140,12 @@ def measure(cid: str, since: float, db: Path | None = None) -> dict:
              [100.0 * float(r["engaged_views"]) / float(r["views"]) for r in vids if r.get("engaged_views") is not None]
     watched = [float(r["avg_pct_viewed"]) for r in vids if r.get("avg_pct_viewed")]
 
+    def seen(r: dict) -> float:
+        return float(r["engaged_views"]) if per == "seen" and r.get("engaged_views") else float(r["views"])
+
     def per_k(col: str):
         have = [r for r in vids if r.get(col) is not None]
-        v = sum(float(r["views"]) for r in have)
+        v = sum(seen(r) for r in have)
         return round(1000.0 * sum(float(r[col]) for r in have) / v, 2) if have and v else None
     return {"videos": len(vids), "views": views, "signals": {
         "hook": round(statistics.median(stayed), 1) if stayed else None,
@@ -153,7 +195,7 @@ def _reaim(cid: str, act: dict, now: float, day: str, db: Path | None, st: dict)
     sig, gap = w
     st["history"] = (st.get("history", []) + [{**act, "end": now, "value": None, "verdict": "re-aimed"}])[-30:]
     st["active"] = {"signal": sig, "rule": RULES[sig], "start": now, "baseline": m["signals"][sig], "gap": gap,
-                    "from": act["signal"]}
+                    "from": act["signal"], "per": PER}
     return {"day": day, "channel": cid, "change": True, "signal": sig,
             "why": f"re-aimed from {act['signal']} (no video posted under it yet) to {sig}: "
                    f"{m['signals'][sig]}{UNITS[sig]} vs target {TARGETS[sig]:g} -> {RUN_DAYS}-day experiment"}
@@ -171,16 +213,13 @@ def decide(cid: str, now: float | None = None, db: Path | None = None, state: di
             return _reaim(cid, act, now, day, db, st) or {
                 "day": day, "channel": cid, "change": False,
                 "why": f"the {act['signal']} experiment is on day {int(age) + 1} of {RUN_DAYS}"}
-        after = measure(cid, act["start"], db)
+        after = measure(cid, act["start"], db, per=act.get("per", "views"))
         val = after["signals"].get(act["signal"])
         if (after["videos"] < MIN_VIDEOS or val is None) and age < MAX_DAYS:
             return {"day": day, "channel": cid, "change": False,
                     "why": f"the {act['signal']} experiment needs more videos ({after['videos']} so far)"}
         base = act.get("baseline")
-        if val is None or base is None:
-            verdict = "inconclusive"
-        else:
-            verdict = "keep" if val >= float(base) * (1 + KEEP_GAIN) or (base == 0 and val > 0) else "revert"
+        verdict = "inconclusive" if val is None or base is None else "keep" if gained(base, val) else "revert"
         if verdict == "keep" and act["rule"] not in st["kept"]:
             st["kept"] = (st["kept"] + [act["rule"]])[-5:]
         st["history"] = (st["history"] + [{**act, "end": now, "value": val, "verdict": verdict}])[-30:]
@@ -196,7 +235,8 @@ def decide(cid: str, now: float | None = None, db: Path | None = None, state: di
     if not w:
         return {"day": day, "channel": cid, "change": False, "why": "every measured signal is on target"}
     sig, gap = w
-    st["active"] = {"signal": sig, "rule": RULES[sig], "start": now, "baseline": m["signals"][sig], "gap": gap}
+    st["active"] = {"signal": sig, "rule": RULES[sig], "start": now, "baseline": m["signals"][sig], "gap": gap,
+                    "per": PER}
     return {"day": day, "channel": cid, "change": True, "signal": sig,
             "why": f"weakest signal {sig}: {m['signals'][sig]}{UNITS[sig]} vs target {TARGETS[sig]:g} -> "
                    f"{RUN_DAYS}-day experiment"}
