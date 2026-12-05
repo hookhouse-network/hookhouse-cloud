@@ -749,6 +749,16 @@ def eyes(path: Path, narration: str, see: str, era: str = "") -> dict:
 MODEST_SUFFIX = ", wide shot, loose modest clothing"
 
 
+# 6 Dec: the kept drawing was the highest score alone, so a redraw ordered for garbled writing (or a wrong detail)
+# that came back clean but one point lower lost to the flawed first draw, which went into the video: 26 beats in the
+# PC log redrew a first draw scored 9 and none scored higher, so each kept the first, flagged picture (plus up to 7
+# first draws of 7-8), and the redraw (~19 % of Cloudflare's pictures) was paid for nothing. A checked draw that passes
+# now beats any flagged one, then a draw without writing (an AI tell), then the score; unchecked ranks with flagged.
+def _keep_rank(v: dict) -> tuple:
+    score = v.get("score", -1)
+    return (bool(v.get("ok")) and score >= 0, not v.get("text"), score)
+
+
 def _shows_face(path) -> bool:
     from .story import _big_face                   # YuNet, the detector the sports rule already uses
     return _big_face(path)
@@ -766,7 +776,7 @@ def scene(beat: dict, era: str, size: tuple[int, int], log=print, i: int = 0, tr
     if not prompt:
         return None
     best, base = None, seed if seed is not None else (int(hashlib.md5(prompt.encode()).hexdigest()[:6], 16) % 100000)
-    scores, faces, lewds = [], 0, 0
+    scores, faces, lewds, kept = [], 0, 0, 0
     for t in range(tries):
         got = draw(prompt, base + t * 977, size, variant=t)
         if not got:
@@ -783,8 +793,9 @@ def scene(beat: dict, era: str, size: tuple[int, int], log=print, i: int = 0, tr
         verdict = eyes(path, beat.get("narration", ""), beat.get("see", ""), era)
         scores.append(verdict["score"])
         lewd = bool(verdict.get("suggestive"))
-        if not lewd and (best is None or verdict["score"] > best[1]["score"]):   # a suggestive drawing: never kept
+        if not lewd and (best is None or _keep_rank(verdict) > _keep_rank(best[1])):   # suggestive: never kept
             best = (path, verdict, src)
+            kept = len(scores)
         if verdict["ok"]:
             break
         if lewd:
@@ -795,7 +806,8 @@ def scene(beat: dict, era: str, size: tuple[int, int], log=print, i: int = 0, tr
         why = "text in picture" if verdict["text"] else (verdict["wrong"] or f"score {verdict['score']}")
         log(f"  beat {i + 1}: redraw ({why})")
     if len(scores) > 1:     # 24 Nov: does a redraw pay off? (on the PC most first drafts are redrawn, ~2 min each)
-        log(f"  beat {i + 1}: eyes scores {' -> '.join(str(s) for s in scores)} ({best[2] if best else '?'})")
+        log(f"  beat {i + 1}: eyes scores {' -> '.join(str(s) for s in scores)} "
+            f"({best[2] if best else '?'}{f', kept #{kept}' if best else ''})")
     if not best:
         if faces:
             log(f"  beat {i + 1}: every drawing showed a face (sports rule: no likeness); real pictures next")

@@ -87,6 +87,8 @@ class TimeMap:
 # ---------- faces and active speaker ----------
 
 def _detector(w: int, h: int):
+    from .clips import quiet_cv2                    # 6 Dec: OpenCV 5 warned at every detector it built
+    quiet_cv2(cv2)
     model = ROOT / "assets" / "models" / "face_detection_yunet_2023mar.onnx"
     if not model.exists():
         from .clips import YUNET_URL

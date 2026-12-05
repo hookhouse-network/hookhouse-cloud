@@ -688,8 +688,19 @@ def pick_moments(brain, words: list[Word], n_candidates: int = 12, keep: int = 4
 
 
 # ---------------- face-tracked reframe ----------------
+def quiet_cv2(cv2) -> None:
+    """6 Dec: OpenCV 5's new dnn graph engine warns 'Targets are not supported by the new graph engine for now' at
+    every YuNet detector it builds (the CPU target it runs on anyway): 533 of the PC log's warning lines, burying the
+    maker's own. OpenCV now logs errors only."""
+    try:
+        cv2.utils.logging.setLogLevel(cv2.utils.logging.LOG_LEVEL_ERROR)
+    except AttributeError:                          # an OpenCV build without the logging module: nothing to quiet
+        pass
+
+
 def _detector(w: int, h: int):
     import cv2
+    quiet_cv2(cv2)
     model = ROOT / "assets" / "models" / "face_detection_yunet_2023mar.onnx"
     if not model.exists():
         model.parent.mkdir(parents=True, exist_ok=True)
