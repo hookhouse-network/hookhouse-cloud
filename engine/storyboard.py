@@ -224,7 +224,10 @@ def _quota() -> dict:
 # success ~24 h after the last use (a rolling window, it seems). Blocking until the next 00:00 UTC then locked the
 # pictures out for a whole day after one failed call. A blocked Cloudflare source is now re-tested at most once an
 # hour by ONE tiny call to the first picture model (a 4006 answer costs nothing); a pass opens it again.
-PROBE_S = 3600
+# 5 Dec, Cloudflare's usage records: confirmed a rolling 24 hours (0 neurons spent on 5 Dec UTC, refused until the
+# 4 Dec spending expired; refused calls are recorded with 0 neurons). Old use expires minute by minute, so the test
+# runs every 15 minutes (free while refused; ~26 neurons once it draws), up to 45 minutes sooner than hourly.
+PROBE_S = 900
 CF_SOURCES = ("cloudflare", "cf_flux", "cf_klein", "cf_sdxl", "cf_dreamshaper")
 
 
@@ -261,7 +264,7 @@ def _open(source: str) -> bool:
 def _probe() -> bool:
     """Does Cloudflare draw again? One tiny call to the first picture model (klein: a 256x256 picture, 1 tile, ~26
     neurons; FLUX-schnell: 1 step, 57.6 neurons); the result counts for every Cloudflare model (the free allocation
-    is one per account). The next test is due an hour later either way."""
+    is one per account). The next test is due PROBE_S later either way."""
     from .core.where import in_runner
     path = QUOTA if in_runner() else QUOTA_PC
     now, ok = time.time(), False
@@ -280,7 +283,8 @@ def _probe() -> bool:
             q[f"ok:{s}"] = now
     _write(path, q)
     print("AI pictures: Cloudflare draws again (test call passed)" if ok else
-          "AI pictures: Cloudflare still says the free allowance is used up; next test in an hour", flush=True)
+          f"AI pictures: Cloudflare still says the free allowance is used up; next test in {PROBE_S // 60} minutes",
+          flush=True)
     return ok
 
 

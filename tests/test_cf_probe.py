@@ -52,6 +52,11 @@ def test_a_block_waits_an_hour_then_one_cheap_test_call(cf):
     assert not sb._open("cloudflare") and len(calls) == 1                 # still used up: next test an hour later
 
 
+def test_the_test_call_comes_every_15_minutes():
+    """5 Dec: a rolling 24 h allowance frees minute by minute and a refused test costs 0 neurons (usage records)."""
+    assert sb.PROBE_S <= 15 * 60
+
+
 def test_a_passing_test_call_opens_every_cloudflare_model(cf):
     calls, answers = cf
     for s in ("cf_flux", "cloudflare"):
