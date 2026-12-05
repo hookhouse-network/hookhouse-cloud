@@ -1143,10 +1143,9 @@ def upload_item(it: dict, dry_run: bool = True, session=HTTP, platforms=("youtub
         platforms = tuple(keep)
         if not platforms:
             return actions
-    if it.get("role") == "spoke" and it.get("hub"):           # topic cluster: the Short points to its full story
-        link = _hub_link(it)
-        meta["description"] = (str(meta.get("description") or "").rstrip() + "\n\n▶ The full story on this channel: "
-                               + str(it["hub"])[:90] + (f" {link}" if link else ""))
+    hub_line = _hub_line(it)                                  # topic cluster: the Short points to its full story
+    if hub_line:
+        meta["description"] = str(meta.get("description") or "").rstrip() + hub_line
     from .platforms import allowed as _allowed, campaign_allows as _campaign_ok, parked as _parked
     for p in [p for p in platforms if _parked(p)]:            # post: later (e.g. Dailymotion since 29 Nov)
         act = Action(p, it["channel"], it["id"], f"SKIPPED: {p} is parked (platforms.yaml post: later)")
@@ -1296,6 +1295,20 @@ def upload_item(it: dict, dry_run: bool = True, session=HTTP, platforms=("youtub
                                                         dry_run=dry_run),
                              "dailymotion", it["channel"], it["id"], f"upload {video.name}"))
     return actions
+
+
+def _hub_line(it: dict) -> str:
+    """The 'full story' line of a spoke Short's description: its hub's title, with the link once the hub is posted.
+    5 Dec: none when the hub is not on YouTube and never will be (long videos paused on the channel since 4 Dec):
+    next week's plan, written before the pause, had ~16 such Shorts pointing at long videos nobody will make."""
+    if it.get("role") != "spoke" or not it.get("hub"):
+        return ""
+    link = _hub_link(it)
+    if not link:
+        from .cloud.runner import _long_paused
+        if _long_paused(str(it.get("channel") or "")):
+            return ""
+    return "\n\n▶ The full story on this channel: " + str(it["hub"])[:90] + (f" {link}" if link else "")
 
 
 def _hub_link(it: dict) -> str:
