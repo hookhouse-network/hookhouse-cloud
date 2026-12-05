@@ -29,7 +29,33 @@ def load_16k(audio_or_video: Path):
     return audio
 
 
+# 5 Dec: the 87-line saga narration took 21 minutes to transcribe on the PC, and a retry after a picture stop did it
+# again. Word timings are kept per audio content (the same bytes, language and model size); cleanup.CACHES ages them.
+HEARD = Path(__file__).resolve().parents[2] / "data" / "cache" / "heard"
+
+
+def _heard_key(path: Path, language: str | None, size: str) -> str | None:
+    import hashlib
+    h = hashlib.sha1()
+    try:
+        with open(path, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+    except OSError:
+        return None
+    return f"{h.hexdigest()}_{language or 'auto'}_{size}"
+
+
 def transcribe(audio_or_video: Path, language: str | None = None, size: str = "small") -> list[Word]:
+    import json
+    from ..core.quiet import noted
+    key = _heard_key(Path(audio_or_video), language, size)
+    hit = HEARD / f"{key}.json" if key else None
+    if hit is not None and hit.exists():
+        try:
+            return [Word(str(t), float(s), float(e)) for t, s, e in json.loads(hit.read_text(encoding="utf-8"))]
+        except (OSError, ValueError, TypeError) as e:     # a damaged file: listen again
+            noted("media/transcribe.py:cache-read", e)
     segments, _info = _model(size).transcribe(load_16k(audio_or_video), language=language,
                                               word_timestamps=True, vad_filter=True)
     words = []
@@ -38,6 +64,15 @@ def transcribe(audio_or_video: Path, language: str | None = None, size: str = "s
             text = w.word.strip()
             if text:
                 words.append(Word(text, float(w.start), float(w.end)))
+    if hit is not None:
+        try:
+            HEARD.mkdir(parents=True, exist_ok=True)
+            tmp = hit.with_suffix(".part")
+            tmp.write_text(json.dumps([[w.text, w.start, w.end] for w in words], ensure_ascii=False),
+                           encoding="utf-8")
+            tmp.replace(hit)
+        except OSError as e:
+            noted("media/transcribe.py:cache-write", e)
     return words
 
 

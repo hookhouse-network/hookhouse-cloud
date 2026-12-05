@@ -25,7 +25,8 @@ KEEP_POSTED_DAYS = 1      # big files of posted videos: 1 day (the platforms hav
 BIG = {".mp4", ".wav", ".mov", ".mkv", ".webm", ".m4a", ".aac", ".flac"}
 LIVE = {"planned", "making", "made", "approved", "redo", "needs_source", "failed"}
 CACHES = (("cache/images", 14), ("cache/footage", 14), ("cache/scenes", 14), ("cache/posters", 14),
-          ("cache/dash_previews", 4), ("test", 7), ("pc/footage", 30))
+          ("cache/dash_previews", 4), ("test", 7), ("pc/footage", 30),
+          ("cache/voice", 3), ("cache/heard", 7))       # 5 Dec: read lines + word timings for a retry (days)
 PC_EVERY_H = 20               # the desktop icon cleans at most this often (the PC no longer runs daily jobs)
 PC_STAMP = ROOT / "data" / "state" / "pc_cleanup.txt"
 

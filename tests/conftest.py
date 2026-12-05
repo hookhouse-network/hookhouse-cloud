@@ -30,6 +30,10 @@ def _no_real_publish_log(monkeypatch, tmp_path):
     import engine.publish as pub
     monkeypatch.setattr(pub, "LOG", tmp_path / "publish_log_test.jsonl")
     monkeypatch.setattr(pub, "FEATURES", tmp_path / "yt_features_test.json")   # 5 Dec: nor the channels' feature state
+    import engine.media.transcribe as tr
+    import engine.media.voice as vo
+    monkeypatch.setattr(vo, "CACHE", tmp_path / "voice_cache")       # 5 Dec: nor the read-line and word-timing caches
+    monkeypatch.setattr(tr, "HEARD", tmp_path / "heard_cache")       # (a fake line or transcript would be reused)
 
 
 @pytest.fixture(autouse=True)
