@@ -145,7 +145,9 @@ def test_a_failed_local_draw_is_remembered(monkeypatch):
 
 def test_sports_channels_ask_for_hidden_faces_from_the_first_draw():
     """26 Nov: two Cricket Shorts were held for word cards (3/9, 4/14): pictures showed real faces (likeness rule), the
-    one redraw still did, and the shot became a word card. The first prompt now asks for hidden faces."""
+    one redraw still did, and the shot became a word card. The first prompt now asks for hidden faces (5 Dec: in
+    positive words, distance and backlight; 'seen from behind' framed women athletes on their backside)."""
     from engine.config import channel
     for cid in story.NO_FACES:
-        assert "faces turned away or hidden" in channel(cid)["style"]["ai_style"], cid
+        st = channel(cid)["style"]["ai_style"]
+        assert "silhouettes" in st and "caps and helmets" in st and "behind" not in st, cid

@@ -82,6 +82,13 @@ def test_when_every_drawing_is_suggestive_nothing_is_kept(monkeypatch):
     assert any("suggestive" in s for s in said)
 
 
+def test_no_channel_picture_style_asks_for_back_views():
+    """The two sports styles said 'players seen from behind'; the flagged posted drawing came from one of them."""
+    from engine.config import channels
+    for ch in channels():
+        assert "behind" not in str((ch.get("style") or {}).get("ai_style") or "").lower(), ch["id"]
+
+
 def test_a_suggestive_drawing_is_never_a_spare_and_the_framing_avoids_back_views():
     v = {"score": 8, "text": False, "suggestive": True, "ok": False}
     assert not story._spare_ok({"source": "ai_scene_local_sd", "kind": "image"}, v)
