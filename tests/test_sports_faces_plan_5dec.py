@@ -32,6 +32,7 @@ def test_a_face_shot_is_reframed_before_drawing_and_looks_stay_out():
     assert sb.plan(br, s, CH, log=lambda *a: None)
     b0, b1, b2 = s["beats"]
     assert len(br.prompts) == 2 and "1. A close-up of the star's face" in br.prompts[1]
+    assert "jersey numbers" in br.prompts[1]          # a number is "text in picture" to the eyes check: a redraw
     assert "2. Close-up" not in br.prompts[1]                     # hands close-up: no face, not asked again
     assert b0["see"].startswith("Sweat dripping") and b1["see"].startswith("Close-up of the star's hands")
     assert all("ponytail" not in b["_prompt"] for b in (b0, b1, b2))

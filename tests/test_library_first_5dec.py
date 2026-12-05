@@ -44,6 +44,15 @@ def test_the_opening_is_still_drawn_and_other_channels_keep_their_budget(monkeyp
     assert _visual(used2, "clutch_tales")["source"] == "ai_scene_flux" and calls2 == ["scene"]
 
 
+def test_cosmos_draws_less_and_its_mission_words_reach_nasa():
+    """5 Dec evening: Cosmos Unboxed is library-first too; "Europa Clipper probe" never reached NASA's library."""
+    from engine.config import settings
+    assert "cosmos_unboxed" in (settings().get("library_first_channels") or [])
+    for q in ("Europa Clipper probe", "Gemini 7 spacecraft", "Perseverance rover tracks", "ISS spacewalk"):
+        assert story.SPACE_WORDS.search(q), q
+    assert not story.SPACE_WORDS.search("star striker scores a stunning goal")
+
+
 def test_the_setting_names_the_channels():
     from engine.config import settings
     chans = settings().get("library_first_channels") or []

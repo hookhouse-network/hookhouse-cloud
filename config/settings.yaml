@@ -65,7 +65,9 @@ local_pictures: {enabled: true, max_day: 120, idle_min: 3, threads: 6, steps: 4,
 outage_library_channels: [wild_instinct, deep_blue_files, money_cheat_codes]
 # 5 Dec: these channels' Shorts draw only their opening; later scenes try the free photo libraries first and are drawn
 # only when no photo fits (story.LIBRARY_FIRST_BUDGET). Money stays out until its topic experiment's verdict (7 Dec).
-library_first_channels: [wild_instinct, deep_blue_files]
+# 5 Dec evening: Cosmos Unboxed too (its Shorts drew 6-9 scenes while NASA's public-domain library returned pictures
+# for 9 of 10 typical beats, e.g. "Real NASA historical photograph of the Gemini 7 spacecraft" was drawn).
+library_first_channels: [wild_instinct, deep_blue_files, cosmos_unboxed]
 
 # 5 Dec: book pages drawn by the cloud at night with Cloudflare's free pictures. Off: Cloudflare's usage records show
 # the free allowance is a rolling 24 hours (not a reset at 00:00 UTC), so night pages took the next day's video

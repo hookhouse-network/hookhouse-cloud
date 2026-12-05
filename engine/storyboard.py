@@ -123,7 +123,8 @@ def needs_reframe(see: str) -> bool:
 FACELESS_FIX = """These storyboard shots for a sports video would show a real sportsperson's face, which the channel
 never shows. Rewrite each "see" so that no face is visible while the shot still shows the same moment: a close-up of
 hands, feet, the ball or the gear; a silhouette against bright light; or a wide shot where the players are small (a
-back view only in a wide shot). 18-40 words, English, same sport, place and era.
+back view only in a wide shot). Never describe readable numbers or writing (jersey numbers, scoreboards, signs).
+18-40 words, English, same sport, place and era.
 Shots:
 {shots}
 Return JSON only: {{"shots": [{{"i": 1, "see": "..."}}]}}"""

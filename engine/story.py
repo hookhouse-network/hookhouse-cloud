@@ -1397,10 +1397,14 @@ GENERIC_SEARCH = re.compile(r"\b(portrait|poster|still|photo|photograph|picture|
                             r"document|sign|scene|view)\b", re.I)
 
 
+# 5 Dec (Cosmos Unboxed library-first): beat queries like "Europa Clipper probe" or "Gemini 7 spacecraft" never reached
+# NASA's library ("spacecraft" is not the word "space"); the mission vocabulary below does.
 SPACE_WORDS = re.compile(r"\b(nasa|space|planet|planets|mars|martian|jupiter|saturn|venus|neptune|uranus|pluto|"
                          r"moon|lunar|apollo|artemis|rocket|astronaut|cosmonaut|orbit|galaxy|nebula|comet|asteroid|"
                          r"meteor|telescope|hubble|webb|space station|shuttle|satellite|eclipse|solar|"
-                         r"black hole|supernova|milky way)\b", re.I)          # not "star"/"sun": sports and weather
+                         r"black hole|supernova|milky way|spacecraft|spaceship|probe|rover|lander|spacewalk|iss|jwst|"
+                         r"voyager|europa|cassini|juno|starship|spacex|cosmic|interstellar|exoplanets?|pulsar|quasar|"
+                         r"launch ?pad|mission control|deep space)\b", re.I)   # not "star"/"sun": sports and weather
 
 
 def _photo_candidates(query: str) -> list:

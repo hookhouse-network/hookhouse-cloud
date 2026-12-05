@@ -29,3 +29,8 @@ manual:
     kind: pictures
     what: "Shorts draw only the opening; later scenes use real library photos first (drawn only when none fits); outage Shorts from libraries"
     since: "2026-12-05 10:30"
+  - id: cosmos_library_first
+    channel: cosmos_unboxed
+    kind: pictures
+    what: "Shorts draw only the opening; later scenes use real library photos first, NASA's public-domain library for space (drawn only when none fits)"
+    since: "2026-12-05 18:40"
