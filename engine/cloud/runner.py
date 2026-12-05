@@ -116,7 +116,15 @@ def _make_and_hand_over(store, start: str, it: dict, log=_log) -> Path:
     upload never means a remake), then upload. Shared by the claim-file path and the scheduler path."""
     from . import pc_outbox
     store.put(media.TAG, f"claim-{it['id']}.json", json.dumps({"id": it["id"], "at": time.time()}).encode())
-    log(f"making {it.get('channel_name')} {it.get('kind')}")
+    outage = ""
+    if it.get("kind") == "short" and _outage_ok(str(it.get("channel") or "")):
+        from .. import storyboard
+        try:
+            if storyboard.images_blocked():
+                outage = " (AI pictures are out: free photo libraries only)"
+        except Exception as e:  # noqa: BLE001 - only a note in the log; the make goes on
+            noted("runner.outage_note", e)
+    log(f"making {it.get('channel_name')} {it.get('kind')}{outage}")
     try:
         item = make_one(start, it, log)
     except Exception as e:
@@ -199,6 +207,25 @@ def _pc_fails_clear(item_id: str) -> None:
 def _pc_waiting(item_id: str) -> bool:
     rec = _pc_fails().get(item_id)
     return bool(rec) and (float(rec.get("until") or 0) > time.time() or int(rec.get("n") or 0) >= PC_MAX_TRIES)
+
+
+# 5 Dec: when every AI picture source was used up (the PC's daily cap hit by 06:00-08:00 on 7 of 12 days, Cloudflare
+# refusing even after its reset), the PC skipped every story Short until midnight and sat idle, although some channels
+# fill most shots from free photo libraries (Wild Instinct: 123 of 176 recent beats; the 3 matched story Shorts with no
+# AI picture all passed the gate). Those channels may still make a Short then. The picture stop (more word cards than
+# the gate allows -> NoPictures, script and found pictures kept) is the guard, and an item stopped that way today is
+# not tried again before the pictures are back (its kept script is made then).
+def _outage_ok(channel_id: str) -> bool:
+    from ..config import settings
+    try:
+        return channel_id in (settings().get("outage_library_channels") or [])
+    except Exception as e:  # noqa: BLE001 - unreadable settings: the old rule (wait) stays
+        noted("runner._outage_ok", e)
+        return False
+
+
+def _pc_nopics_today(item_id: str) -> bool:
+    return str((_pc_fails().get(item_id) or {}).get("error") or "").startswith("NoPictures")
 
 
 def _queue_sync(log=_log) -> dict | None:
@@ -453,9 +480,10 @@ def snapshot(kv, log=_log) -> None:
 
 
 def _due_to_make(kinds: set | None, skip: set, connected_only: bool = False,
-                 pictures: bool = True) -> list[tuple[str, dict]]:
+                 pictures: bool = True, outage_ok: bool = False) -> list[tuple[str, dict]]:
     """pictures=False: ignore this machine's own picture supply (the shared queue serves workers that each check
-    theirs when they claim: the PC draws locally when the cloud's free pictures are used up)."""
+    theirs when they claim: the PC draws locally when the cloud's free pictures are used up). outage_ok (the PC
+    helper only): with no AI picture source left, the outage_library_channels' Shorts are still due."""
     from .. import autopilot, weekly, storyboard
     now = autopilot._now()
     due = []
@@ -495,7 +523,9 @@ def _due_to_make(kinds: set | None, skip: set, connected_only: bool = False,
         if it.get("kind") == "long" and _long_paused(it["channel"]):
             continue                                       # 4 Dec: this channel makes no long videos for now
         if pictures_out and it.get("kind") in ("short", "long", "story") and _storyboarded(it["channel"]) \
-                and not _clip_slot(it) and not (it.get("kind") == "short" and _data_story(it["channel"])):
+                and not _clip_slot(it) and not (it.get("kind") == "short" and _data_story(it["channel"])) \
+                and not (outage_ok and it.get("kind") == "short" and _outage_ok(it["channel"])
+                         and not _pc_nopics_today(it["id"])):
             continue                                       # no free pictures left today: wait, never word cards
             # (P3b: a channel allowed to tell a data story makes its Short with charts instead)
             # (a clip slot cuts campaign footage and needs no pictures, 20 Nov)
@@ -1089,7 +1119,8 @@ def helper(once: bool = False, every_s: int = 300, log=_log, videos_only: bool =
                 raise _SkipClaim("disk low")
             taken = set(claims(store)) | {r["id"] for r in pc_outbox.pending()}
             # clips stay in the cloud: their spare-clip pool lives in the cloud memory, which the PC only reads
-            due = [(s, it) for s, it in _due_to_make(None, taken) if it["status"] != "making" and it.get("kind") != "clip"
+            due = [(s, it) for s, it in _due_to_make(None, taken, outage_ok=True)
+                   if it["status"] != "making" and it.get("kind") != "clip"
                    and not _pc_waiting(it["id"])            # 22 Nov: the PC's own retry list (failed makes)
                    and not pc_outbox.awaiting_merge(it)]    # 22 Nov: uploaded, the plan copy is older than the merge
             pick = "fallback"

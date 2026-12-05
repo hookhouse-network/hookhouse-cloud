@@ -68,7 +68,7 @@ def test_scheduler_on_with_an_empty_answer_still_makes_due_work(monkeypatch):
     monkeypatch.setattr(runner, "claims", lambda store: {})
     monkeypatch.setattr(runner, "_pc_waiting", lambda iid: False)
     item = {"id": "1127_0500_x_short", "status": "planned", "kind": "short"}
-    monkeypatch.setattr(runner, "_due_to_make", lambda kinds, taken: [("s", item)])
+    monkeypatch.setattr(runner, "_due_to_make", lambda kinds, taken, **kw: [("s", item)])
 
     class HB:
         client = None

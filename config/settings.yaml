@@ -57,6 +57,13 @@ cf_picture_models: [klein, flux]
 # Owner 23 Nov: "120 yes" (was 60, ~2 h of CPU; the PC sat idle every afternoon once both picture sources were used).
 local_pictures: {enabled: true, max_day: 120, idle_min: 3, threads: 6, steps: 4, timeout_s: 600}
 
+# 5 Dec: channels whose stories fill most shots from free photo libraries (Pixabay, Openverse, Wikimedia, GBIF) still
+# make their Shorts on the PC when every AI picture source is used up, instead of waiting until midnight. The picture
+# stop guards it (more word cards than the gate allows -> stopped before voice and render; the script and the found
+# pictures are kept and the Short is made once pictures are back). Measured 5 Dec: Wild Instinct 123 of 176 recent
+# beats from libraries; the 3 matched story Shorts with no AI picture (Wild Instinct, Deep Blue, Money) all passed.
+outage_library_channels: [wild_instinct, deep_blue_files, money_cheat_codes]
+
 # P3 script judge (22 Nov): the potential gate's rubric on the script BEFORE voice, pictures and render; below the bar
 # the script is rewritten with the judge's fixes (up to `rounds` times) and the best draft is kept. Since the strict
 # judge went live no video passed it (story Shorts 5-7 of 10 vs 8), each after ~12 pictures and ~35 minutes.
