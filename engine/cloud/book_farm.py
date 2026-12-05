@@ -135,6 +135,21 @@ def work(store, shard: int = 0, shards: int = 1, minutes: float = 330, log=print
 QUOTA_PAGES_PER_RUN = 5
 
 
+def _cloud_pages_on() -> bool:
+    """settings cloud_book_pages. 5 Dec: Cloudflare's own usage records show its free allowance is a rolling 24 hours
+    (0 neurons spent on 5 Dec, yet refused until the 4 Dec spending expired), not a reset at 00:00 UTC, so there is
+    no 'leftover' at night: every page drawn at night came out of the next day's video pictures. The night of 4 Dec
+    the farm spent 21 drawings on one page (20 failed the solid-black check). Off until the page check passes more
+    often; videos come first."""
+    from ..config import settings
+    try:
+        return str((settings() or {}).get("cloud_book_pages", "on")).lower() in ("on", "true", "yes")
+    except Exception as e:  # noqa: BLE001 - unreadable settings: the farm stays off (never takes video pictures)
+        from ..core.quiet import noted
+        noted("book_farm.cloud_pages_on", e)
+        return False
+
+
 def quota_pages(store, per_run: int = QUOTA_PAGES_PER_RUN, log=print, now_mins: int | None = None) -> str:
     """19 Nov: the book redesign stalled (Christmas book 8 of 50 pages) once the PC's night worker was switched off.
     This is NOT the old farm: no model runs on the runner. A few pages per tick, drawn only by API calls to the free
@@ -148,6 +163,8 @@ def quota_pages(store, per_run: int = QUOTA_PAGES_PER_RUN, log=print, now_mins: 
         now_mins = n.hour * 60 + n.minute
     if books_v2._book_time(now_mins) != "cloud":
         return "not book time"
+    if not _cloud_pages_on():
+        return "paused (settings cloud_book_pages: night pages took the next day's video pictures)"
     todo = unfinished(store)
     if not todo:
         return "all queued books built"

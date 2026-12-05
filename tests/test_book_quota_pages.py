@@ -23,6 +23,7 @@ def test_only_in_the_night_window():
 
 
 def test_draws_a_few_pages_without_local_flux(tmp_path, monkeypatch):
+    monkeypatch.setattr(book_farm, "_cloud_pages_on", lambda: True)
     monkeypatch.setattr(book_farm, "PROD", tmp_path)
     monkeypatch.setattr(books_v2, "QUEUE", ["christmas_colouring_book"])
     seen = {}
@@ -39,6 +40,15 @@ def test_draws_a_few_pages_without_local_flux(tmp_path, monkeypatch):
     assert seen == {"allow_local": False, "max_new": 5, "skip": False}      # cloud API only, bounded
     assert ("book-christmas_colouring_book", "v2__page_09.png") in store.files
     assert "pages still missing" in out
+
+
+def test_night_pages_are_off_while_they_take_the_next_days_video_pictures(monkeypatch):
+    """5 Dec: Cloudflare's free allowance is a rolling 24 hours, so a night page is a picture the videos lose."""
+    monkeypatch.setattr(book_farm, "maker_for", lambda pid: (_ for _ in ()).throw(AssertionError("no drawing")))
+    out = book_farm.quota_pages(FakeStore(), now_mins=23 * 60)
+    assert out.startswith("paused (settings cloud_book_pages")
+    from engine.config import settings
+    assert str(settings().get("cloud_book_pages")).lower() == "off"
 
 
 def test_the_tick_runs_it():

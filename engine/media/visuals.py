@@ -496,7 +496,9 @@ def ai_image(prompt: str, style: str = "", local: bool = True) -> Visual | None:
         # 21 Nov: "used up your daily free allocation of 10,000 neurons" was swallowed, so the NoPictures rule never
         # fired and story videos were made with word cards (then held). Mark it; the video waits for the reset.
         storyboard._block("cloudflare")
-        print("AI pictures: Cloudflare's free daily allowance is used up; resting until 00:00 UTC")
+        # 5 Dec: the allowance is a rolling 24 hours (Cloudflare's usage records), not a 00:00 UTC reset; the hourly
+        # test call (storyboard._probe) finds the moment older use expires
+        print("AI pictures: Cloudflare's free allowance is used up (rolling 24 hours); testing again every hour")
         return None
     if not img_b64:
         return None

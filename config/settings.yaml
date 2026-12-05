@@ -64,6 +64,11 @@ local_pictures: {enabled: true, max_day: 120, idle_min: 3, threads: 6, steps: 4,
 # beats from libraries; the 3 matched story Shorts with no AI picture (Wild Instinct, Deep Blue, Money) all passed.
 outage_library_channels: [wild_instinct, deep_blue_files, money_cheat_codes]
 
+# 5 Dec: book pages drawn by the cloud at night with Cloudflare's free pictures. Off: Cloudflare's usage records show
+# the free allowance is a rolling 24 hours (not a reset at 00:00 UTC), so night pages took the next day's video
+# pictures, and 20 of 21 drawings on 4 Dec failed the solid-black check. "on" switches it back.
+cloud_book_pages: "off"
+
 # P3 script judge (22 Nov): the potential gate's rubric on the script BEFORE voice, pictures and render; below the bar
 # the script is rewritten with the judge's fixes (up to `rounds` times) and the best draft is kept. Since the strict
 # judge went live no video passed it (story Shorts 5-7 of 10 vs 8), each after ~12 pictures and ~35 minutes.
