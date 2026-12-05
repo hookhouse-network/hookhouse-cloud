@@ -67,8 +67,10 @@ this named subject surely exists (a famous ship, a landmark, a museum object). "
 whose whole point is one striking number. One entry per beat, same order, i = beat number."""
 
 RULES = {
-    "no_faces": "Real sportspeople must never be recognisable: show them from behind, in silhouette, far away or as "
-                "hands/feet/equipment close-ups; generic players only.",
+    # 5 Dec: "from behind" close and medium shots of women athletes came out framed on the backside (see MODEST_SUFFIX)
+    "no_faces": "Real sportspeople must never be recognisable: show them small in wide shots, in silhouette against "
+                "bright light, or as hands/feet/ball/equipment close-ups (a back view only in a wide shot); generic "
+                "players only.",
     # 24 Nov: the anime look test's "match on TV" for Cricket Ke Kisse came out as football: an image model turns an
     # unnamed match into football (soccer)
     "sport": "Every shot that shows play, a ground, a crowd, gear or a screen names THIS story's sport and its gear "
@@ -553,8 +555,14 @@ def _eyes_ask(model: str, key: str, image: str, q: str):
 # 5 Dec: the Gemma checkers send their thinking as a first "thought" part, often quoting the asked JSON format; the
 # two parts were read as one text and the first-{ to last-} slice failed ("Extra data"): 368 pictures in the PC log
 # went out unchecked, most while Gemini's daily quota was used up and only Gemma was checking.
-ASKED = {"shows": "8 words", "score": 0, "text": False, "wrong": "none"}   # the asked format, word for word
+ASKED = {"shows": "8 words", "score": 0, "text": False, "suggestive": False, "wrong": "none"}   # the asked format
 # (a real verdict may keep the "8 words" placeholder with its own score: 14:45 '{"shows": "8 words", "score": 8, ...')
+
+
+def _echo(obj: dict) -> bool:
+    """The asked format sent back unfilled (with or without the suggestive field)."""
+    return not obj.get("suggestive") and ({k: v for k, v in obj.items() if k != "suggestive"}
+                                          == {k: v for k, v in ASKED.items() if k != "suggestive"})
 
 
 def _verdict(said: str) -> dict:
@@ -570,7 +578,7 @@ def _verdict(said: str) -> dict:
             continue
         if isinstance(obj, list):
             obj = next((x for x in obj if isinstance(x, dict)), None)
-        if isinstance(obj, dict) and "score" in obj and obj != ASKED:
+        if isinstance(obj, dict) and "score" in obj and not _echo(obj):
             found = obj
     if found is None:
         raise ValueError(f"no verdict in the answer ({said.strip()[:40]!r})")
@@ -591,8 +599,10 @@ def eyes(path: Path, narration: str, see: str, era: str = "") -> dict:
     im.save(buf, "JPEG", quality=85)
     q = (f'Narration at this moment: "{narration}"\nIntended shot: "{see}"\nStory era/place: {era or "unknown"}\n'
          'Rate how well the picture shows this moment for a viewer (0-10). Report any visible letters/text/garbled '
-         'writing, and anything clearly wrong (wrong era, wrong place, extra limbs, wrong object). JSON only: '
-         '{"shows": "8 words", "score": 0, "text": false, "wrong": "none"}')
+         'writing, anything clearly wrong (wrong era, wrong place, extra limbs, wrong object), and whether anyone is '
+         'shown in a sexualized or suggestive way (framing centred on buttocks, chest or underwear; a revealing pose '
+         'or outfit). JSON only: '
+         '{"shows": "8 words", "score": 0, "text": false, "suggestive": false, "wrong": "none"}')
     image = base64.b64encode(buf.getvalue()).decode()
     today = dt.datetime.now(dt.timezone.utc).date().isoformat()
     r = None
@@ -621,11 +631,21 @@ def eyes(path: Path, narration: str, see: str, era: str = "") -> dict:
     wrong = str(j.get("wrong") or "").strip()
     wrong = "" if wrong.lower() in ("none", "no", "n/a", "") else wrong
     text = bool(j.get("text"))
-    return {"score": score, "text": text, "wrong": wrong, "shows": j.get("shows", ""),
-            "ok": score >= PASS and not text and (not wrong or score >= 8)}   # light: nitpicks on a good shot pass
+    lewd = j.get("suggestive") is True or str(j.get("suggestive")).strip().lower() in ("true", "yes")
+    return {"score": score, "text": text, "wrong": wrong or ("suggestive framing" if lewd else ""),
+            "shows": j.get("shows", ""), "suggestive": lewd,
+            "ok": score >= PASS and not text and not lewd and (not wrong or score >= 8)}   # light: nitpicks pass
 
 
 # ---------------------------------------------------------------- one shot
+# 5 Dec (Clutch Tales, women's basketball; the 47 drawings of two Shorts looked at by eye): with "seen from behind" the
+# PC's SD1.5 model drew young women framed on their backside again and again, and the eyes check never asked about it;
+# one such drawing (no face) passed every check.
+# The check now reports suggestive framing; such a drawing is never kept (not even as the best of a bad lot) and the
+# redraw asks for a wide shot in loose clothes (positive words only: the PC's model runs without a negative prompt).
+MODEST_SUFFIX = ", wide shot, loose modest clothing"
+
+
 def _shows_face(path) -> bool:
     from .story import _big_face                   # YuNet, the detector the sports rule already uses
     return _big_face(path)
@@ -643,7 +663,7 @@ def scene(beat: dict, era: str, size: tuple[int, int], log=print, i: int = 0, tr
     if not prompt:
         return None
     best, base = None, seed if seed is not None else (int(hashlib.md5(prompt.encode()).hexdigest()[:6], 16) % 100000)
-    scores, faces = [], 0
+    scores, faces, lewds = [], 0, 0
     for t in range(tries):
         got = draw(prompt, base + t * 977, size, variant=t)
         if not got:
@@ -659,10 +679,14 @@ def scene(beat: dict, era: str, size: tuple[int, int], log=print, i: int = 0, tr
             continue
         verdict = eyes(path, beat.get("narration", ""), beat.get("see", ""), era)
         scores.append(verdict["score"])
-        if best is None or verdict["score"] > best[1]["score"]:
+        lewd = bool(verdict.get("suggestive"))
+        if not lewd and (best is None or verdict["score"] > best[1]["score"]):   # a suggestive drawing: never kept
             best = (path, verdict, src)
         if verdict["ok"]:
             break
+        if lewd:
+            lewds += 1
+            prompt = prompt if prompt.endswith(MODEST_SUFFIX) else prompt + MODEST_SUFFIX
         if src == "local_sd" and t + 1 >= LOCAL_TRIES:   # 22 Nov: ~2 CPU minutes a local picture: keep the best
             break
         why = "text in picture" if verdict["text"] else (verdict["wrong"] or f"score {verdict['score']}")
@@ -672,6 +696,8 @@ def scene(beat: dict, era: str, size: tuple[int, int], log=print, i: int = 0, tr
     if not best:
         if faces:
             log(f"  beat {i + 1}: every drawing showed a face (sports rule: no likeness); real pictures next")
+        if lewds:
+            log(f"  beat {i + 1}: the drawings were suggestive (never used); real pictures next")
         return None
     path, verdict, src = best
     return {"kind": "image", "path": path, "frame": "full", "credit": "AI-generated image",

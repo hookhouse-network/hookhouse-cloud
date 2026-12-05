@@ -1515,7 +1515,9 @@ def _big_face(path) -> bool:
 # 24 Nov, Cricket Ke Kisse: 4 of 13 drawn scenes showed a face, each became a word card at once, and the quality gate
 # held the video for "4/13 shots are word cards". One redraw that frames the people faceless comes first. Positive
 # words only: the PC's model runs at guidance 1.0 (no negative prompt) and a prompt that names "face" draws one.
-NO_FACE_SUFFIX = ", seen from behind, small dark silhouettes against bright light, wide shot"
+# 5 Dec: "seen from behind" made the PC's model frame young women on their backside (storyboard.MODEST_SUFFIX); distance
+# and backlight hide a face just as well.
+NO_FACE_SUFFIX = ", tiny distant silhouettes against bright light, very wide shot"
 
 
 def _faceless(channel: dict | None) -> str:
@@ -1976,7 +1978,8 @@ def _spare_ok(got: dict, verdict: dict) -> bool:
     Pass): 8 of 9 FLUX pictures (a tent in snow at night, hikers, misty slopes) were thrown away for 'modern gear' or a
     stray logo, six beats became text graphics, and the quality gate held the video for '6/10 shots are word cards'."""
     return (str(got.get("source") or "").startswith("ai_") and got.get("kind") == "image"
-            and not verdict.get("text") and float(verdict.get("score", -1)) >= SPARE_MIN)
+            and not verdict.get("text") and not verdict.get("suggestive")
+            and float(verdict.get("score", -1)) >= SPARE_MIN)
 
 
 # ---------- sound ----------
