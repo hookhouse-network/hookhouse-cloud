@@ -77,7 +77,7 @@ def test_scheduler_on_with_an_empty_answer_still_makes_due_work(monkeypatch):
             pass
     monkeypatch.setattr(sched, "start_pc_heartbeat", lambda log: HB())
     monkeypatch.setattr(sched, "top_up", lambda client, due, log=None: {"queued": [], "added": 0})
-    monkeypatch.setattr(sched, "next_job", lambda hb, items, log: None)       # the queue gives nothing
+    monkeypatch.setattr(sched, "next_job", lambda hb, items, log, **kw: None)  # the queue gives nothing
     monkeypatch.setattr(sched, "mode", lambda: "on")
     made, lines = [], []
 

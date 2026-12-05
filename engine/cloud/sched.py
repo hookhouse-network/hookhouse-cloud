@@ -329,10 +329,12 @@ class Heartbeat:
             self.log(f"scheduler release: {type(e).__name__}: {str(e)[:120]}")
 
 
-def next_job(hb: Heartbeat | None, items: dict[str, tuple[str, dict]], log=print):
+def next_job(hb: Heartbeat | None, items: dict[str, tuple[str, dict]], log=print,
+             picture_wait: set | frozenset = frozenset()):
     """Scheduler 'on' mode: (start, item, job) for this worker's next make job, None when the queue has nothing for
     it, or "fallback" when the queue cannot be reached (the caller uses the claim files this round). A job whose item
-    is no longer due is closed at once (the queue moves on)."""
+    is no longer due is closed at once (the queue moves on). picture_wait: items due but waiting only for pictures;
+    their jobs come back after PICTURE_HOLD_S instead of PUT_BACK_HOLD_S."""
     if hb is None or mode() != "on":
         return "fallback"
     import time
@@ -347,9 +349,12 @@ def next_job(hb: Heartbeat | None, items: dict[str, tuple[str, dict]], log=print
         for job in jobs:
             iid = str((job.get("payload") or {}).get("item") or "")
             if iid not in items:               # made or claimed elsewhere: back to the queue (no attempt counted);
-                hb.client.fail(job["id"], hb.wid, job["epoch"], "not due on this PC now", "quota",   # the cloud's next
-                               time.time() + PUT_BACK_HOLD_S)          # sync cancels it if it is done
-                log(f"scheduler: job {job['key']} put back: its item is not due here right now")
+                pics = iid in picture_wait                                    # the cloud's next sync cancels it if
+                hb.client.fail(job["id"], hb.wid, job["epoch"], "not due on this PC now", "quota",   # it is done
+                               time.time() + (PICTURE_HOLD_S if pics else PUT_BACK_HOLD_S))
+                log(f"scheduler: job {job['key']} put back: " + (
+                    f"it waits for pictures (asked again in {PICTURE_HOLD_S // 60} minutes)" if pics
+                    else "its item is not due here right now"))
                 continue
             hb.track(job)
             start, it = items[iid]
@@ -362,6 +367,10 @@ PUT_BACK_MAX = 6
 # used) were handed back every round, so each round spent its 6 put-backs and fell back to the claim files. A job
 # this PC can't make now is held 3 h (it still makes due work through the fallback meanwhile).
 PUT_BACK_HOLD_S = 3 * 3600
+# 5 Dec: during the morning picture outage every job of a picture channel was put back for 3 h; Cloudflare drew again
+# at 13:12, but saga part 1 (due 19:00, hours of work) stayed held until 13:31 and the PC took a Short for the day after
+# instead. A job that waits only for pictures comes back after one picture test interval (storyboard.PROBE_S).
+PICTURE_HOLD_S = 15 * 60
 
 
 def finish_job(hb: Heartbeat, job: dict, result: dict | None = None, error: Exception | None = None,

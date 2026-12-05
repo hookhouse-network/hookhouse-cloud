@@ -480,10 +480,12 @@ def snapshot(kv, log=_log) -> None:
 
 
 def _due_to_make(kinds: set | None, skip: set, connected_only: bool = False,
-                 pictures: bool = True, outage_ok: bool = False) -> list[tuple[str, dict]]:
+                 pictures: bool = True, outage_ok: bool = False,
+                 waiting: set | None = None) -> list[tuple[str, dict]]:
     """pictures=False: ignore this machine's own picture supply (the shared queue serves workers that each check
     theirs when they claim: the PC draws locally when the cloud's free pictures are used up). outage_ok (the PC
-    helper only): with no AI picture source left, the outage_library_channels' Shorts are still due."""
+    helper only): with no AI picture source left, the outage_library_channels' Shorts are still due. waiting: gets
+    the ids left out only because no picture source can draw now."""
     from .. import autopilot, weekly, storyboard
     now = autopilot._now()
     due = []
@@ -526,6 +528,8 @@ def _due_to_make(kinds: set | None, skip: set, connected_only: bool = False,
                 and not _clip_slot(it) and not (it.get("kind") == "short" and _data_story(it["channel"])) \
                 and not (outage_ok and it.get("kind") == "short" and _outage_ok(it["channel"])
                          and not _pc_nopics_today(it["id"])):
+            if waiting is not None:
+                waiting.add(it["id"])
             continue                                       # no free pictures left today: wait, never word cards
             # (P3b: a channel allowed to tell a data story makes its Short with charts instead)
             # (a clip slot cuts campaign footage and needs no pictures, 20 Nov)
@@ -1119,7 +1123,8 @@ def helper(once: bool = False, every_s: int = 300, log=_log, videos_only: bool =
                 raise _SkipClaim("disk low")
             taken = set(claims(store)) | {r["id"] for r in pc_outbox.pending()}
             # clips stay in the cloud: their spare-clip pool lives in the cloud memory, which the PC only reads
-            due = [(s, it) for s, it in _due_to_make(None, taken, outage_ok=True)
+            pic_wait: set = set()                          # due, but waiting only for pictures (5 Dec)
+            due = [(s, it) for s, it in _due_to_make(None, taken, outage_ok=True, waiting=pic_wait)
                    if it["status"] != "making" and it.get("kind") != "clip"
                    and not _pc_waiting(it["id"])            # 22 Nov: the PC's own retry list (failed makes)
                    and not pc_outbox.awaiting_merge(it)]    # 22 Nov: uploaded, the plan copy is older than the merge
@@ -1132,7 +1137,7 @@ def helper(once: bool = False, every_s: int = 300, log=_log, videos_only: bool =
                         seen = _sched.top_up(hb.client, due, log=log)
                     except Exception as e:  # noqa: BLE001 - the queue never stops video making (said, never silent)
                         log(f"scheduler: queue top-up failed ({type(e).__name__}: {str(e)[:100]})")
-                pick = _sched.next_job(hb, {it["id"]: (s, it) for s, it in due}, log)
+                pick = _sched.next_job(hb, {it["id"]: (s, it) for s, it in due}, log, picture_wait=pic_wait)
                 if pick == "fallback" and seen is not None and _sched.mode() == "shadow":
                     _sched.shadow_compare(seen["queued"], [it["id"] for _s, it in due], log=log)
             if pick is None and due:
