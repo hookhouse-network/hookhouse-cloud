@@ -2983,7 +2983,7 @@ def render(channel: dict, script: dict, out_dir: Path, fmt: str = "short", log=p
     # 6. Three thumbnails (Lallantop / MrBeast / question styles) for YouTube's thumbnail test
     log("Thumbnails")
     try:
-        meta["thumbnails"] = [str(p) for p in make_thumbnails(channel, script, out_dir)]
+        meta["thumbnails"] = [str(p) for p in make_thumbnails(channel, script, out_dir, fmt=fmt)]
     except Exception as e:          # a thumbnail problem must not lose the finished video
         log(f"  thumbnail error: {e}")
     (out_dir / "upload.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
@@ -3039,11 +3039,18 @@ def add_roman(brain, channel: dict, script: dict, log=print) -> dict:
     return script
 
 
-def make_thumbnails(channel: dict, script: dict, out_dir: Path) -> list[Path]:
+# 6 Dec: the thumbnail's own AI subject was a FLUX-schnell square (172.8 neurons, 1.66 story pictures) drawn for every
+# video while Cloudflare drew. A Short's cover is used only as its YouTube thumbnail, which 13 of 14 channels cannot
+# set (phone verification), and Shorts are watched from the feed, not picked by their cover; it now comes from the
+# Short's own best pictures (as the Reel cover already did). Long videos, where the thumbnail drives clicks, keep it.
+THUMB_AI_FORMATS = ("long",)
+
+
+def make_thumbnails(channel: dict, script: dict, out_dir: Path, fmt: str = "long") -> list[Path]:
     from .media import thumbnail
     thumb = script.get("thumbnail", {}) or {}
     images, ai_first = [], []
-    if thumb.get("subject_prompt"):                 # AI subject made just for the thumbnail
+    if thumb.get("subject_prompt") and fmt in THUMB_AI_FORMATS:   # AI subject made just for the thumbnail
         v = visuals.ai_image(thumb["subject_prompt"], channel.get("style", {}).get("mood", ""),
                              local=False)           # 22 Nov: a soft 512 px PC picture costs 2 CPU minutes; photos instead
         if v:

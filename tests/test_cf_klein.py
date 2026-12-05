@@ -1,8 +1,9 @@
 """23 Nov: Cloudflare's own usage records showed a FLUX-schnell picture costs 172.8 neurons (the step price is per
 512x512 tile), so the free 10,000 a day draw ~57 pictures, and a Short crops each 1024x1024 square to ~576x1024.
-FLUX.2 [klein] 4B costs 26.05 neurons per output tile with its 4 steps included, billed on the longer side: a 576x1024
-picture in the Short's own shape is ~104 neurons (~96 a day). It is a second Cloudflare model behind settings.yaml
-cf_picture_models, with its own request format (multipart form data, a size and a seed)."""
+FLUX.2 [klein] 4B draws in the Short's own shape for 104.2 neurons (~96 a day). It is a second Cloudflare model behind
+settings.yaml cf_picture_models, with its own request format (multipart form data, a size and a seed).
+6 Dec: klein is billed per output megapixel rounded up (576x1024, 752x1328 and 256x256 all cost 104.2), so it draws
+720x1280: the largest exact 9:16 with sides in multiples of 16 under one megapixel, for the same price."""
 import base64
 import io
 import json
@@ -76,19 +77,28 @@ def test_unknown_names_and_a_broken_setting_keep_a_working_order(monkeypatch):
 
 def test_klein_draws_the_short_in_its_own_shape_and_comes_back_full_size(cf):
     calls, answers, _ = cf
-    answers.append(Resp(image=_jpeg((576, 1024))))
+    answers.append(Resp(image=_jpeg((720, 1280))))
     data = sb._cloudflare("a lighthouse at dusk", 7, (1080, 1920))
     assert Image.open(io.BytesIO(data)).size == (1080, 1920)     # never under 650 px: no small framed card
     assert calls == [{"model": KLEIN, "json": None,
-                      "form": {"prompt": "a lighthouse at dusk", "width": "576", "height": "1024", "seed": "7"}}]
+                      "form": {"prompt": "a lighthouse at dusk", "width": "720", "height": "1280", "seed": "7"}}]
 
 
 def test_a_long_video_gets_a_landscape_klein_picture(cf):
     calls, answers, _ = cf
-    answers.append(Resp(image=_jpeg((1024, 576))))
+    answers.append(Resp(image=_jpeg((1280, 720))))
     data = sb._cloudflare("a harbour at night", 3, (1920, 1080))
     assert Image.open(io.BytesIO(data)).size == (1920, 1080)
-    assert (calls[0]["form"]["width"], calls[0]["form"]["height"]) == ("1024", "576")
+    assert (calls[0]["form"]["width"], calls[0]["form"]["height"]) == ("1280", "720")
+
+
+def test_klein_uses_the_whole_billed_megapixel_in_the_frames_exact_shape():
+    """Billed per started megapixel: the size stays inside one, as large as an exact 9:16 in steps of 16 allows."""
+    for (w, h), frame in ((sb.KLEIN_SIZE["vertical"], (1080, 1920)), (sb.KLEIN_SIZE["landscape"], (1920, 1080))):
+        assert w * h <= sb.KLEIN_MAX_PX and w % 16 == 0 and h % 16 == 0
+        assert w * frame[1] == h * frame[0]                       # exactly the frame's shape: nothing cropped
+        assert (w * 6 // 5) * (h * 6 // 5) > sb.KLEIN_MAX_PX      # the next exact step (864x1536) costs 2 megapixels
+    assert sb.KLEIN_SIZE["vertical"] == (720, 1280)
 
 
 def test_a_flux_square_is_kept_as_it_is(cf):

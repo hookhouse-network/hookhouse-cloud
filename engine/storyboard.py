@@ -360,9 +360,10 @@ def _open(source: str) -> bool:
 
 
 def _probe() -> bool:
-    """Does Cloudflare draw again? One tiny call to the first picture model (klein: a 256x256 picture, 1 tile, ~26
-    neurons; FLUX-schnell: 1 step, 57.6 neurons); the result counts for every Cloudflare model (the free allocation
-    is one per account). The next test is due PROBE_S later either way."""
+    """Does Cloudflare draw again? One small call to the first picture model (klein: a 256x256 picture, billed as a
+    whole megapixel, 104.2 neurons, when it draws; FLUX-schnell: 1 step, 57.6 neurons; a refusal costs nothing); the
+    result counts for every Cloudflare model (the free allocation is one per account). The next test is due PROBE_S
+    later either way."""
     from .core.where import in_runner
     path = QUOTA if in_runner() else QUOTA_PC
     now, ok = time.time(), False
@@ -443,13 +444,19 @@ def reset_at() -> float:
 # 23 Nov, measured in Cloudflare's own usage records (GraphQL aiInferenceAdaptiveGroups, 20-23 Nov): a FLUX-schnell
 # picture costs 172.8 neurons, not ~58. Its step price is charged per 512x512 tile: a 1024x1024 picture is 4 tiles x
 # (4.8 + 4 steps x 9.6). So the 10,000 free daily neurons draw only ~57 pictures (4-5 Shorts), and a Short crops that
-# square to ~576x1024. FLUX.2 [klein] 4B (Apache 2.0; in Cloudflare's catalog since 15 Jan 2026) costs 26.05 neurons
-# per output tile with its 4 steps included, billed on the longer side. A 576x1024 vertical picture is 4 tiles, about
-# 104 neurons (~96 pictures a day), drawn in the Short's own 9:16 shape. settings.yaml cf_picture_models sets the order.
+# square to ~576x1024. FLUX.2 [klein] 4B (Apache 2.0; in Cloudflare's catalog since 15 Jan 2026) is drawn in the
+# Short's own 9:16 shape. settings.yaml cf_picture_models sets the order.
+# 6 Dec, Cloudflare's per-request records (aiInferenceAdaptive costMetricName1 'processed_output_mpx'): klein is billed
+# per output megapixel ROUNDED UP, 104.2 neurons each (the price list's "26.05 per 512x512 tile" x 4). 576x1024
+# (0.59 MP), 752x1328 (0.998 MP) and the 256x256 test call were all billed 104.2: a smaller picture saves nothing and
+# a bigger one up to 1 MP is free. 720x1280 is the largest exact 9:16 with sides in multiples of 16 under 1 MP:
+# 1.56x the pixels, enlarged 1.5x to 1080x1920 instead of 1.875x, same ~96 pictures a day.
 CF_CATALOG = {"klein": "@cf/black-forest-labs/flux-2-klein-4b", "flux": "@cf/black-forest-labs/flux-1-schnell"}
 CF_MODELS = [("flux", CF_CATALOG["flux"])]        # the default order when settings.yaml names none
-KLEIN_SIZE = {"vertical": (576, 1024), "landscape": (1024, 576)}   # longer side 1024: 4 billed tiles
-PROBE_SIZE = (256, 256)                           # klein's test call: 1 tile, ~26 neurons when it draws
+KLEIN_SIZE = {"vertical": (720, 1280), "landscape": (1280, 720)}   # 0.92 MP: billed as 1 MP like anything smaller
+KLEIN_MAX_PX = 1_000_000                          # one billed megapixel (kept under the decimal million to be safe)
+PROBE_SIZE = (256, 256)                           # klein's test call: billed as a whole megapixel too when it draws
+# (104.2 neurons, once per opening; a refused call costs 0)
 DAILY_GONE = re.compile(r"4006|daily free allocation|neurons", re.I)
 RETIRED = re.compile(r"5028|deprecated", re.I)
 _CF_SAID: set = set()                             # odd Cloudflare answers already logged (once per model and code)
@@ -482,8 +489,8 @@ def _cf_post(short: str, model: str, prompt: str, seed: int, size: tuple[int, in
 
 
 def _full_size(data: bytes, short: str) -> bytes:
-    """A klein picture is 576 px on its short side; the renderer shows anything under 650 px as a small framed card
-    (story._v3_frame), so it is enlarged once to 1080 px (Lanczos + a light sharpen, like the PC's own pictures).
+    """A klein picture is 720 px on its short side; it is enlarged once to the frame's 1080 px (Lanczos + a light
+    sharpen, like the PC's own pictures; under 650 px the renderer would show a small framed card, story._v3_frame).
     A FLUX-schnell square is kept as it is."""
     if short != "klein":
         return data

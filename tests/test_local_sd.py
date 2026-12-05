@@ -174,6 +174,23 @@ def test_thumbnails_never_draw_on_the_pc(monkeypatch, tmp_path):
     assert asked == [False]
 
 
+def test_a_shorts_cover_comes_from_its_own_pictures(monkeypatch, tmp_path):
+    """6 Dec: the thumbnail subject was a 172.8-neuron FLUX square drawn for every Short while Cloudflare drew (02:32,
+    Wild Instinct), for a YouTube thumbnail 13 of 14 channels cannot set. Shorts use their own best pictures; long
+    videos still draw one (in the cloud only)."""
+    from engine import story
+    asked = []
+    monkeypatch.setattr(story.visuals, "ai_image", lambda prompt, style="", local=True: asked.append(local) or None)
+    monkeypatch.setattr(story, "rank_heroes", lambda script: [])
+    for fmt in ("short", "long"):
+        try:
+            story.make_thumbnails({"style": {"mood": "awe", "renderer": "v2"}}, {"thumbnail": {"subject_prompt": "x"}},
+                                  tmp_path, fmt=fmt)
+        except Exception:  # noqa: BLE001 - only the picture request matters here, not the thumbnail renderer
+            pass
+    assert asked == [False]                                       # the long video's request only
+
+
 def test_a_beat_draws_its_pc_picture_only_in_the_scene_drawer():
     """22 Nov (Cosmos beat 9): the beat's AI-image source drew a local picture, the eyes check turned it down, then
     the scene drawer drew two more. The source loop now asks the cloud models only; the scene drawer draws locally."""
