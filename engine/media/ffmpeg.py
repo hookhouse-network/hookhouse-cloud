@@ -57,6 +57,11 @@ def duration(path: Path) -> float:
 # maxrate 8M = YouTube's recommended 1080p upload rate; stops film grain from bloating files.
 H264 = ["-c:v", "libx264", "-preset", "medium", "-crf", "20", "-maxrate", "8M", "-bufsize", "16M",
         "-pix_fmt", "yuv420p", "-color_range", "tv", "-r", "30"]
-AAC = ["-c:a", "aac", "-b:a", "192k", "-ar", "48000"]
+# 5 Dec: the native AAC encoder's perceptual noise substitution (PNS, on by default) swaps noisy bands for generated
+# noise and pushed mastered Brain Snack mixes from -1.6 to +0.4 / +0.9 dBTP (the gate blocks over -1, and the peak
+# repair re-encoded with the same setting, so even a -4 dB ceiling ended at -0.1). Without PNS at 256k the file stays
+# within 0.1 dB of the mastered WAV (3 reels measured); YouTube recommends 384k AAC-LC stereo for uploads.
+AAC_CLEAN = ["-c:a", "aac", "-aac_pns", "0"]
+AAC = [*AAC_CLEAN, "-b:a", "256k", "-ar", "48000"]
 # For in-between files that get re-encoded later: fast, near-lossless.
 H264_FAST = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", "-r", "30"]

@@ -428,7 +428,7 @@ def fix_peaks(video: Path, log=print) -> bool:
               f"offset={m['target_offset']},alimiter=limit={lim}:attack=5:release=50:level=false") \
             if m and m.get("input_i") not in (None, "-inf") else f"alimiter=limit={lim}:level=false"
         r = subprocess.run([ffmpeg.ffmpeg_bin(), "-v", "error", "-y", "-i", str(video), "-i", str(wav), "-map", "0:v",
-                            "-map", "1:a", "-c:v", "copy", "-af", af, "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
+                            "-map", "1:a", "-c:v", "copy", "-af", af, *ffmpeg.AAC,
                             "-movflags", "+faststart", str(tmp)], timeout=1800)
         if r.returncode != 0 or not tmp.exists():
             break

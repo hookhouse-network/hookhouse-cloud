@@ -81,7 +81,7 @@ def mux(video: Path, mix: np.ndarray, out: Path, work: Path, subtitles: Path | N
         args += ["-vf", vf, *video_args(int(round(_fps(video))))]
     else:
         args += ["-c:v", "copy"]
-    args += ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest", "-movflags", "+faststart", str(out.resolve())]
+    args += [*ffmpeg.AAC, "-shortest", "-movflags", "+faststart", str(out.resolve())]
     ffmpeg.run(args, cwd=work)
     return out
 

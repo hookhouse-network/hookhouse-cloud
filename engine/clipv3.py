@@ -911,7 +911,7 @@ def render_clip_v3(video: Path, moment: dict, words: list, out_path: Path, style
            "-c:v", "libx264", "-profile:v", "high", "-preset", "medium", "-crf", "18", "-maxrate", "10M",
            "-bufsize", "20M", "-bf", "2", "-g", str(FPS // 2), "-flags", "+cgop", "-pix_fmt", "yuv420p",
            "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-r", str(FPS),
-           "-c:a", "aac", "-b:a", "320k", "-ar", "48000", "-shortest", "-movflags", "+faststart",
+           *ffmpeg.AAC_CLEAN, "-b:a", "320k", "-ar", "48000", "-shortest", "-movflags", "+faststart",
            str(out_path.resolve())]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE, cwd=work)
     cap = cv2.VideoCapture(str(video))

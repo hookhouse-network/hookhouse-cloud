@@ -631,7 +631,7 @@ def telegram_copy(video: Path) -> Path:
     kbps = max(300, int(TG_BOT_MAX * 0.9 * 8 / 1024 / dur) - 128)
     subprocess.run([ffmpeg.ffmpeg_bin(), "-y", "-v", "error", "-i", str(video), "-c:v", "libx264", "-preset", "medium",
                     "-b:v", f"{kbps}k", "-maxrate", f"{int(kbps * 1.2)}k", "-bufsize", f"{kbps * 2}k",
-                    "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(out)],
+                    "-pix_fmt", "yuv420p", *ffmpeg.AAC_CLEAN, "-b:a", "128k", "-movflags", "+faststart", str(out)],
                    check=True, timeout=3600)
     return out
 
@@ -852,7 +852,7 @@ def story_clip(video: Path, out: Path, seconds: float = 15.0, banner: str = "NEW
           "drawbox=x=0:y=150:w=iw:h=150:color=black@0.65:t=fill,"
           f"drawtext=fontfile='{font}':text='{txt}':fontcolor=white:fontsize=64:x=(w-text_w)/2:y=190")
     ffmpeg.run(["-i", str(video), "-t", f"{seconds:.1f}", "-vf", vf, "-c:v", "libx264", "-preset", "veryfast",
-                "-crf", "21", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(out)])
+                "-crf", "21", *ffmpeg.AAC_CLEAN, "-b:a", "128k", "-movflags", "+faststart", str(out)])
     return out
 
 
