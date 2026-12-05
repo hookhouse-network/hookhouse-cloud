@@ -3038,7 +3038,34 @@ def _writing_plan(channel: dict, topic: str | None, fmt: str, log=print) -> dict
             log(f"Script: reference notes skipped ({type(e).__name__})")
         if ref["rule"]:
             extra = "\n".join(x for x in (extra, ref["rule"]) if x)
+    if fmt == "short" and _photos_only_now(channel):
+        extra = "\n".join(x for x in (extra, PHOTOS_ONLY_RULE) if x)
+        log("Script: no AI pictures right now; written for real photos (no charts, no text-only lines)")
     return {"ser": ser, "pat": pat, "extra": extra, "ref": ref}
+
+
+# 5 Dec: the first three Shorts made while every AI picture source was out (Deep Blue 3/14, Wild Instinct 3/12, Money
+# 3/10 word cards) stopped one card over the gate's limit, mostly on lines no photo can show: text-only lines and
+# charts the chart rules dropped (one item where a comparison needs two). While AI pictures are out, a library
+# channel's script is written for real photos; the kept script then needs fewer drawings after the outage too.
+PHOTOS_ONLY_RULE = ("PICTURES: every shot of this video comes from real photo libraries (nothing is drawn). Write "
+                    "every line about a concrete subject a real photo can show (an animal, a place, a vehicle, an "
+                    "object, a crowd, a person seen from behind) and give it visual \"scene\" or \"photo\"; no "
+                    "text-only lines and no charts.")
+
+
+def _photos_only_now(channel: dict) -> bool:
+    """A photo-library channel (settings outage_library_channels) while no AI picture source can draw."""
+    from .config import settings
+    try:
+        if channel.get("id") not in (settings().get("outage_library_channels") or []):
+            return False
+        from . import storyboard
+        return bool(storyboard.images_blocked())
+    except Exception as e:  # noqa: BLE001 - unknown: the usual writing rules
+        from .core.quiet import noted
+        noted("story._photos_only_now", e)
+        return False
 
 
 def _long_body(brain, channel: dict, script: dict, fmt: str, log=print) -> dict:
