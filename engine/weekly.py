@@ -1110,7 +1110,9 @@ def clear_checkpoint(item: dict) -> None:
 
 def checkpoint(item: dict) -> dict | None:
     """The kept script of this item's last stopped try, or None (missing, older than a day, or the owner/gate asked
-    for changes since: then a fresh script is written with them)."""
+    for changes since: then a fresh script is written with them). Reading it counts a resume: only the make itself
+    calls it (6 Dec: the PC's due list called it every round and used up an item's two resumes in minutes); a mere
+    look reads the file (_read_checkpoint)."""
     try:
         rec = json.loads(_ck_path(item).read_text(encoding="utf-8"))
     except (OSError, ValueError):

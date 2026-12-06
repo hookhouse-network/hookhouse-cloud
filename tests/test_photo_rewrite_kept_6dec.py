@@ -108,6 +108,33 @@ def test_a_short_stopped_on_a_drawn_script_is_tried_again_with_a_photo_script(mo
     assert due == {"1206_0500_wild_instinct_short"}
 
 
+def test_the_due_list_only_looks_at_the_kept_script(monkeypatch, tmp_path):
+    """6 Dec 11:08: the PC's due list read the checkpoint every round, which counts a resume; two rounds used up the
+    two resumes and deleted the kept scripts of the items stopped that day."""
+    from engine.cloud import runner
+    it = _stopped_today(monkeypatch, tmp_path)
+    weekly.save_checkpoint(it, DRAWN)
+    for _ in range(5):                                                      # every PC round reads the due list
+        assert runner._due_to_make(None, set(), outage_ok=True)
+    rec = weekly._read_checkpoint(it)
+    assert rec and int(rec.get("resumed") or 0) == 0
+    assert weekly.checkpoint(it)["resumed"] == 1                            # the make itself still counts its resume
+
+
+def test_a_drawn_script_that_used_up_its_resumes_still_gets_the_photo_try(monkeypatch, tmp_path):
+    """Money 1207_0630: its drawn script was at the resume cap; its next make drops it and writes for photos."""
+    import json
+    from engine.cloud import runner
+    it = _stopped_today(monkeypatch, tmp_path)
+    weekly.save_checkpoint(it, DRAWN)
+    p = weekly._ck_path(it)
+    rec = json.loads(p.read_text(encoding="utf-8"))
+    rec["resumed"] = weekly.CHECKPOINT_RESUMES
+    p.write_text(json.dumps(rec), encoding="utf-8")
+    assert {x["id"] for _s, x in runner._due_to_make(None, set(), outage_ok=True)} == {it["id"]}
+    assert p.exists()                                                       # looking never deletes it
+
+
 def test_a_short_stopped_on_a_photo_script_waits_for_the_pictures(monkeypatch, tmp_path):
     from engine.cloud import runner
     it = _stopped_today(monkeypatch, tmp_path)

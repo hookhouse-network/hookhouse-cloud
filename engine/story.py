@@ -1921,7 +1921,8 @@ def find_beat_visual(beat: dict, seconds: float, palette: list[str], work: Path,
             from . import storyboard
             v = storyboard.photo_verdict(got, beat, beat.get("_era", ""))
             if not (v["ok"] or v["score"] < 0):
-                log(f"  beat {i + 1}: {got.get('source')} picture doesn't show this moment; next source")
+                log(f"  beat {i + 1}: {got.get('source')} picture doesn't show this moment (eyes {v['score']}/10"
+                    + (f": {str(v.get('wrong'))[:50]}" if v.get("wrong") else "") + "); next source")
                 used.add(str(got.get("path")))
                 if _spare_ok(got, v) and (spare is None or v["score"] > spare[1]):
                     spare = (got, v["score"])

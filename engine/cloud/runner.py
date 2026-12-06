@@ -229,13 +229,15 @@ def _pc_nopics_today(item_id: str) -> bool:
 
 def _photo_rewrite_due(it: dict) -> bool:
     """6 Dec: an item stopped at the picture limit today on a kept script planned for drawings (Wild Instinct 16/16
-    word cards) gets one more try in the outage: weekly.make_item writes it a new script for real photos. A script
-    already written for photos that stopped waits for the reset as before."""
+    word cards) gets one more try in the outage: its next make writes a new script for real photos (the kept one is
+    rewritten, or dropped when it is stale or used up its resumes). A script already written for photos that stopped
+    waits for the reset as before. Only the file is read: weekly.checkpoint() counts a resume (11:08: this check
+    called it every PC round and used up the kept scripts' resumes in minutes)."""
     try:
         from .. import weekly
         from ..story import FOR_PHOTOS
-        ck = weekly.checkpoint(it)
-        return bool(ck) and not (ck.get("script") or {}).get(FOR_PHOTOS)
+        rec = weekly._read_checkpoint(it)
+        return isinstance((rec or {}).get("script"), dict) and not rec["script"].get(FOR_PHOTOS)
     except Exception as e:  # noqa: BLE001 - unknown: the item waits for the reset (the old rule)
         noted("runner._photo_rewrite_due", e)
         return False
