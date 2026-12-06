@@ -175,20 +175,23 @@ class _Picker:
 
 def test_a_news_pick_stores_its_headline_as_the_hook_and_its_own_feeling(monkeypatch):
     from engine import autopilot, news_topics
+    # 6 Dec: not the Nvidia stock headline any more: since 5 Dec Money Cheat Codes never makes stock moves (its
+    # topic_avoid), and the news pick now checks it (test_never_topics_resume_6dec)
+    news = "Costco raises its membership fee for the first time in seven years"
     updates = []
     monkeypatch.setattr(news_topics, "FEEDS", {"money_cheat_codes": [("q", "en-US", "US", "en")]})
     monkeypatch.setattr(news_topics, "due_items", lambda cid, now=None: [("2026-11-23", dict(ITEM, news=None))])
-    monkeypatch.setattr(news_topics, "headlines", lambda cid, session=None: [{"title": NEWS, "source": "CNBC"}])
+    monkeypatch.setattr(news_topics, "headlines", lambda cid, session=None: [{"title": news, "source": "CNBC"}])
     monkeypatch.setattr("engine.config.channel", lambda cid: {"id": cid, "name": "Money Cheat Codes", "market": "US"})
     monkeypatch.setattr(weekly, "past_topics", lambda cid, limit=25: [])
     monkeypatch.setattr(autopilot, "update_item", lambda s, iid, **f: updates.append(f) or {})
-    b = _Picker({"topic": "Nvidia's worst week since 2008", "angle": "a", "why": "w", "feeling": "Shocking",
-                 "headline": NEWS})
+    b = _Picker({"topic": "Why Costco's membership fee is its real business", "angle": "a", "why": "w",
+                 "feeling": "Shocking", "headline": news})
     assert news_topics.refresh(brain=b, log=lambda *a: None) == 1
     assert "shocking|" in b.prompts[0] or "|shocking" in b.prompts[0]
     f = updates[0]
-    assert f["news"] == NEWS and f["now_hook"] == f"in the news: {NEWS}" and f["feeling"] == "shocking"
-    b2 = _Picker({"topic": "T", "headline": NEWS, "feeling": "sad-ish"})
+    assert f["news"] == news and f["now_hook"] == f"in the news: {news}" and f["feeling"] == "shocking"
+    b2 = _Picker({"topic": "T", "headline": news, "feeling": "sad-ish"})
     news_topics.refresh(brain=b2, log=lambda *a: None)
     assert updates[1]["feeling"] is None                          # never the replaced topic's feeling
 

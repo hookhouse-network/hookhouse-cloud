@@ -155,6 +155,12 @@ def refresh(brain=None, log=print, session=None) -> int:
                 log(f"news topics {cid}: {it['id']} keeps its topic (the pick names a protected franchise: "
                     f"{', '.join(names)})")
                 continue
+            from .trends import avoided
+            hit = avoided(cid, topic, str(pick.get("angle") or ""), headline)
+            if hit:                                     # 6 Dec: 'C3.ai shares fall 34%' became a Money Cheat Codes
+                log(f"news topics {cid}: {it['id']} keeps its topic (the pick is about '{hit}', which this channel "
+                    "never makes)")                     # headline; the writer opens with the headline, so it counts
+                continue
             feeling = str(pick.get("feeling") or "").strip().lower()
             used.append(headline)
             # 24 Nov: the new topic's own hook and feeling, never the replaced topic's ('why now: Trending search

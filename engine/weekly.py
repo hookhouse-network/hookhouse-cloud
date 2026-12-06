@@ -368,6 +368,21 @@ def franchise_names(t: dict) -> list[str]:
     return hits(f"{t.get('topic', '')} {t.get('angle', '')}")
 
 
+def topic_blocked(item: dict, ch: dict) -> str:
+    """Why a planned or kept topic can never be made on this channel ('' when it can): it names a protected franchise
+    (the content gate holds it) or a subject in the channel's topic_avoid. 6 Dec: both were checked only when a topic
+    was picked, so a topic planned or checkpointed before a rule existed came back at make time: Money Cheat Codes
+    resumed 'OpenAI's revenue shortfall sends AI chip stocks into a freefall' (kept 17 h, before its 'no stock moves'
+    rule) and made it."""
+    names = franchise_names(item)
+    if names:
+        return f"names a protected franchise ({', '.join(names)})"
+    from .trends import avoided
+    hit = avoided(str(ch.get("id") or item.get("channel") or ""), str(item.get("topic") or ""),
+                  str(item.get("angle") or ""))
+    return f"is about '{hit}', which {ch.get('name') or 'this channel'} never makes" if hit else ""
+
+
 def pick_topics(brain, ch: dict, n: int, memory=None, hints: list[str] | None = None,
                 taken: list[str] | None = None, log=print, cluster_out: dict | None = None) -> list[dict]:
     """cluster_out (a dict) asks for a hub topic (index, for the long video) and 2 spoke Shorts, filled in place."""
@@ -877,13 +892,25 @@ def topic_repeats(topic: str, others) -> str | None:
     return None
 
 
+def current_news(item: dict) -> str:
+    """The item's news headline while it still belongs to its topic, else ''. 6 Dec: a trend switch (fresh_topics)
+    kept the morning news pick's headline until 810b52f, so older plan items carry another topic's headline: the
+    writer was told to open with 'C3.ai shares fall 34%' in a DoorDash data-leak story. A news pick stores its headline
+    as now_hook ('in the news: ...') and a later switch writes its own reason there (with fresh_at), so a headline
+    whose hook was replaced is stale."""
+    news = str(item.get("news") or "").strip()
+    if news and item.get("fresh_at") and not str(item.get("now_hook") or "").startswith("in the news:"):
+        return ""
+    return news
+
+
 def why_now(item: dict) -> str:
     """Why this video is timely, in the plan's own words: the headline of a news topic, the reason a topic was
     switched to today's trend, else the hook planned with the topic ("evergreen" is no hook). 24 Nov: news_topics and
     fresh_topics replaced the topic but left the old topic's hook on the item, so the writer of an Nvidia video was
     told 'why now: Trending search "Taylor Sheridan"' (the hook of the Yellowstone topic it replaced)."""
-    if item.get("news"):
-        return str(item["news"]).strip()
+    if current_news(item):
+        return current_news(item)
     if item.get("fresh_at"):
         return str(item.get("why") or "").strip()
     hook = str(item.get("now_hook") or "").strip()
@@ -895,12 +922,12 @@ def now_line(item: dict) -> str:
     the angle), so "Nvidia stock plunges 14%, wraps up longest weekly losing streak since 2008 financial crisis"
     became a script about the January 2025 drop. The headline now leads the brief, and the fact-check reads it as a
     source (story.news_in_brief)."""
-    if item.get("news"):
+    if current_news(item):
         from datetime import date
         from .story import NEWS_MARK
         # 24 Nov: the models don't know today's date: the writer dated this week's drop "the week ending November 22,
         # 2024" and the fact-check "corrected" it to 2025 (it was 2026)
-        return (f"\n{NEWS_MARK}\"{str(item['news']).strip()}\". Today is {date.today():%d %B %Y}. Open with what this "
+        return (f"\n{NEWS_MARK}\"{current_news(item)}\". Today is {date.today():%d %B %Y}. Open with what this "
                 "headline says just happened, in plain words, then tell the true story behind it. About this week, say "
                 "only what the headline says, as \"this week\", never with a date or a year.")
     hook = why_now(item)
@@ -927,7 +954,7 @@ def _refresh_topic(plan: dict, item: dict, ch: dict, brain, memory=None, log=pri
     except Exception:  # noqa: BLE001
         fresh = []
     planned = f"{item['topic']}" + (f" (angle: {item['angle']})" if item.get("angle") else "")
-    blocked = franchise_names(item) or not offer_planned    # planned before the shift-left filter / a repeat: replace
+    blocked = bool(topic_blocked(item, ch)) or not offer_planned   # never makeable / a repeat: replace, never offer
     if not fresh and not blocked and not _days_late(item):
         # 5 Dec: with no trend for the channel today the picker only drew again from the week plan's own pools (topic
         # bank, channel hints) and swapped a demand-checked topic for an unchecked one: 'Tiger Woods' 2008 US Open' ->
@@ -1196,12 +1223,17 @@ def make_item(plan: dict, item: dict, brain, memory=None, log=print) -> None:
         got = pick_topics(brain, ch, 1, memory=memory, taken=taken, log=log)
         if got:
             item["topic"], item["angle"], item["why"] = got[0]["topic"], got[0].get("angle"), got[0].get("why")
-    if ch["type"] == "story" and item.get("topic") and brain is not None and franchise_names(item):
-        item["refreshed"] = False                      # a topic the content gate would hold: always replaced
+    never = topic_blocked(item, ch) if ch["type"] == "story" and item.get("topic") and brain is not None else ""
+    if never:                                          # a topic the gate would hold / the channel never makes: replaced
+        log(f"Topic for {ch['name']}: '{str(item['topic'])[:70]}' {never}; picking another topic")
+        if ck:                                         # 6 Dec: the kept script is about the old topic; it was passed
+            ck = None                                  # to the writer even after the topic was replaced
+            clear_checkpoint(item)
+        item["refreshed"] = False
         _refresh_topic(plan, item, ch, brain, memory, log)
-        if franchise_names(item):
-            raise RuntimeError("The planned topic names a protected franchise "
-                               f"({', '.join(franchise_names(item))}) and no replacement topic came; retried later")
+        if topic_blocked(item, ch):
+            raise RuntimeError(f"The planned topic {topic_blocked(item, ch)} and no replacement topic came; "
+                               "retried later")
         item.pop("gate_note", None)                    # the old video's findings belong to the old topic
     elif ch["type"] == "story" and item.get("kind") != "long" and item.get("topic") and brain is not None \
             and item.get("status") != "redo" and not item.get("refreshed") and item.get("role") not in ("hub", "spoke"):
@@ -1209,7 +1241,7 @@ def make_item(plan: dict, item: dict, brain, memory=None, log=print) -> None:
                 and o.get("channel") == item.get("channel") and o.get("status") in MADE_STATUSES]
         twin = topic_repeats(item["topic"], made) if cloud_freshened(item) else None
         if cloud_freshened(item) and not twin:
-            log(f"Topic for {ch['name']}: kept (" + (f"news: {str(item['news'])[:80]}" if item.get("news") else
+            log(f"Topic for {ch['name']}: kept (" + (f"news: {current_news(item)[:80]}" if current_news(item) else
                                                      f"checked against the trends on {item.get('fresh_day')}") + ")")
         elif twin:
             log(f"Topic for {ch['name']}: another slot already made '{twin[:70]}'; picking another topic")
