@@ -91,13 +91,32 @@ def _latest_metrics(conn, since: float) -> dict[tuple[str, str], dict]:
     return out
 
 
+RATIO_DAYS = 30                 # engaged views / views measured over this window, per channel and platform
+RATIO_MIN_VIDEOS = 3
+
+
+def engaged_ratios(conn, now: float | None = None, days: int = RATIO_DAYS) -> dict[tuple[str, str], float]:
+    """(channel, platform) -> the median share of views that were engaged views, from the videos YouTube Analytics has
+    filled in (it runs 2-3 days behind, so a week's review sees engaged views on only its oldest videos)."""
+    now = now or time.time()
+    rows = conn.execute("SELECT channel, platform, item_id, MAX(hours_after), engaged_views, views FROM video_metrics "
+                        "WHERE posted_at>? AND engaged_views>0 AND views>0 AND (format IS NULL OR format!='long') "
+                        "GROUP BY channel, platform, item_id", (now - days * 86400,)).fetchall()
+    shares: dict[tuple[str, str], list[float]] = {}
+    for ch, plat, _item, _h, engaged, views in rows:
+        shares.setdefault((ch, plat), []).append(min(1.0, float(engaged) / float(views)))
+    return {k: round(statistics.median(v), 3) for k, v in shares.items() if len(v) >= RATIO_MIN_VIDEOS}
+
+
 def collect(now: float | None = None, days: int = LOOKBACK_D) -> dict[tuple[str, str], list[dict]]:
     """(platform, channel) -> videos of the last `days`, each with numbers + what we know about how it was made."""
     from . import analytics, stats_fetch
     now = now or time.time()
     since = now - days * 86400
     items = _plan_items(days + 1)
-    metrics = _latest_metrics(analytics.connect(), since)
+    conn = analytics.connect()
+    metrics = _latest_metrics(conn, since)
+    ratios = engaged_ratios(conn, now)
     live = stats_fetch.live_stats().get("videos", {})
     out: dict[tuple[str, str], list[dict]] = {}
     for v in stats_fetch.posted_videos():
@@ -108,12 +127,20 @@ def collect(now: float | None = None, days: int = LOOKBACK_D) -> dict[tuple[str,
         if lv and (lv.get("views") or 0) >= (m.get("views") or 0):      # public counters are fresher
             m.update(views=lv["views"], likes=lv.get("likes"), comments=lv.get("comments"))
         it = items.get(v["item"]) or {}
+        # 6 Dec: Instagram / Facebook rows came without a title (Brain Snack's plan items have no topic), so the review
+        # and its AI lessons read '' for 20 of 23 Brain Snack Reels; the same video's YouTube title names it
+        yt_title = (live.get(it.get("youtube_id")) or {}).get("title") if it.get("youtube_id") else ""
+        ratio = ratios.get((v["channel"], v["platform"]))
         out.setdefault((v["platform"], v["channel"]), []).append({
-            "id": v["id"], "item": v["item"], "title": (lv or {}).get("title") or v.get("title") or it.get("topic") or "",
+            "id": v["id"], "item": v["item"],
+            "title": (lv or {}).get("title") or v.get("title") or yt_title or it.get("topic") or "",
             "topic": it.get("topic", ""), "kind": it.get("kind") or v.get("format") or "short",
             "hours": round((now - v["posted_at"]) / 3600, 1),
             "slot": slot_label(v["posted_at"], _market(v["channel"])),
             "music": it.get("music_mood", ""), "seconds": it.get("duration_s"),
+            # engaged views not filled in yet: the channel's own measured share of its views (None when unmeasured)
+            "engaged_est": (round(float(m["views"]) * ratio) if ratio and m.get("views") and not m.get("engaged_views")
+                            else None),
             **{k: m.get(k) for k in ("views", "engaged_views", "avg_pct_viewed", "avg_view_s", "likes", "comments",
                                      "shares", "saves", "subs_gained")}})
     return out
@@ -188,11 +215,17 @@ def judge(videos: list[dict]) -> dict:
             # 5 Dec: YouTube counts a view at every start or replay (Shorts since 31 Mar 2025, every video since 24 Aug
             # 2026); its 'engaged views' are the old count the 2 % benchmark was made for. On raw views nearly every
             # Short read as weak (Brain Snack: 19 YouTube 'few likes' points in a week at 2-7 likes per 100 engaged).
-            seen = float(v.get("engaged_views") or 0) or float(vw)
+            # 6 Dec: Analytics fills engaged views in 2-3 days late, so a week's newest videos were still judged on raw
+            # views (40-50 % of them engaged on most channels): their estimate comes from the channel's own share.
+            seen, what = float(vw), "views"
+            if v.get("engaged_views"):
+                seen, what = float(v["engaged_views"]), "engaged views"
+            elif v.get("engaged_est"):
+                seen, what = float(v["engaged_est"]), "engaged views (estimated)"
             rate = (v.get("likes") or 0) / seen
             if rate < BENCH["like_rate"]:
-                weak.append(f"{tag}: few likes for the {'engaged views' if v.get('engaged_views') else 'views'} "
-                            f"({rate:.1%}, target 2%+): weak payoff or no reason to react")
+                weak.append(f"{tag}: few likes for the {what} ({rate:.1%}, target 2%+): weak payoff or no reason "
+                            "to react")
             if v.get("shares") is not None and v["shares"] == 0:
                 # 22 Nov: never "add a 'send this to' line": Instagram does not recommend posts that ask for shares
                 weak.append(f"{tag}: nobody shared it: add a moment worth sending (a surprising true detail or a "

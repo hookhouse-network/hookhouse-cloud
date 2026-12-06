@@ -3105,6 +3105,20 @@ PHOTOS_ONLY_RULE = ("PICTURES: every shot of this video comes from real photo li
                     "text-only lines and no charts.")
 
 
+# 6 Dec: a script kept from a try made while AI pictures could draw was resumed during the outage (Wild Instinct
+# 'Gorillas Living Ladder Escape', kept 17 h; Money, kept 17 h): its shots were planned for drawings, no library photo
+# showed them (16/16 and 14/14 beats became word cards, ~23 minutes and ~40 picture checks each) and the Short waited
+# for the reset. A script written for real photos carries this mark; weekly.make_item writes a new one for the same
+# topic when an unmarked kept script meets the outage.
+FOR_PHOTOS = "_for_photos"
+
+
+def kept_needs_photo_rewrite(channel: dict, script: dict | None, fmt: str = "short") -> bool:
+    """A kept Short script planned for drawings while this photo-library channel can only use real photos now."""
+    return (fmt == "short" and isinstance(script, dict) and not script.get(FOR_PHOTOS)
+            and _photos_only_now(channel))
+
+
 def _photos_only_now(channel: dict) -> bool:
     """A photo-library channel (settings outage_library_channels) while no AI picture source can draw."""
     from .config import settings
@@ -3412,6 +3426,8 @@ def make(brain, channel: dict, topic: str | None = None, fmt: str = "short", scr
         script = _write_fresh(brain, channel, topic, fmt, memory, log, plan)
         if fmt == "short":
             script = _judge_loop(brain, channel, script, topic, fmt, memory, log, plan)
+        if PHOTOS_ONLY_RULE in str(plan.get("extra") or ""):
+            script[FOR_PHOTOS] = True                  # kept with the checkpoint: weekly.make_item resumes it as is
     else:
         if fmt == "short":
             if brain is None:

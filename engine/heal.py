@@ -84,6 +84,20 @@ def classify(error: str) -> tuple[str, str]:
     return "code", "Unexplained failure: needs a look at the code."
 
 
+def _refile(it: dict) -> bool:
+    """An entry filed as a code fault whose cause a later rule explains (a gate hold, a platform limit, a login) takes
+    that rule's kind and step. 6 Dec: YouTube's channel upload limit, filed as HIGH 40 minutes before its rule was
+    added, stayed HIGH (and was re-announced daily) because only a new failure would have corrected it."""
+    if it.get("kind") != "code":
+        return False
+    kind, step = classify(str(it.get("error") or ""))
+    if kind == "code":
+        return False
+    it.update(kind=kind, step=step)
+    it["priority"] = "improve" if kind == "content" and it.get("n", 0) >= CODE_AFTER else "normal"
+    return True
+
+
 def _load() -> dict:
     try:
         return json.loads(QUEUE.read_text(encoding="utf-8"))
@@ -117,8 +131,8 @@ def report(area: str, error, channel: str = "", platform: str = "", now: float |
             it[key].append(val)
     if kind == "code" and (it["n"] >= CODE_AFTER or len(it["channels"]) >= CODE_CHANNELS):
         it["priority"] = "high"
-    elif kind == "self" and it.get("kind") == "code":    # a cause learned later: an entry filed as a code fault is
-        it.update(kind="self", step=step, priority="normal")   # corrected (5 Dec: YouTube's channel upload limit)
+    elif kind in ("self", "owner") and it.get("kind") == "code":   # a cause learned later: an entry filed as a code
+        it.update(kind=kind, step=step, priority="normal")   # fault is corrected (5 Dec: YouTube's upload limit)
     elif kind == "content":
         it["kind"], it["step"] = "content", step         # entries filed as "code" before 25 Nov are corrected
         if it["n"] >= CODE_AFTER:
@@ -180,14 +194,13 @@ def resolve_listed(path=None, log=print) -> int:
 
 
 def sweep(now: float | None = None) -> int:
-    """Close items that stopped happening (not seen for STALE_DAYS) and re-file old gate holds as content items."""
+    """Close items that stopped happening (not seen for STALE_DAYS) and re-file entries filed as code faults whose
+    cause a rule now explains (old gate holds -> content, platform limits -> self, logins -> owner)."""
     now, q, n = now or time.time(), _load(), 0
     for it in q["items"].values():
         if it.get("status") != "open":
             continue
-        if GATE.search(str(it.get("error") or "")) and it.get("kind") == "code":
-            it["kind"], it["step"] = "content", GATE_STEP
-            it["priority"] = "improve" if it.get("n", 0) >= CODE_AFTER else "normal"
+        if _refile(it):
             n += 1
         if float(it.get("last") or 0) < now - STALE_DAYS * 86400:
             it["status"], it["fixed_at"], it["stale"] = "fixed", now, True
@@ -212,6 +225,7 @@ def notify_due(send=None, now: float | None = None) -> list[str]:
     if send is None:
         from .telegram_bot import notify as send
     now = now or time.time()
+    sweep(now)                                           # 6 Dec: re-filed / stale entries are never announced
     q = _load()
     high, owner = [], []
     for sig, it in q["items"].items():

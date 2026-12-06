@@ -1215,8 +1215,15 @@ def make_item(plan: dict, item: dict, brain, memory=None, log=print) -> None:
     if ck:                                             # P3: resume the stopped try (same topic, script, shot prompts)
         item.update({k: v for k, v in (ck.get("item") or {}).items() if v is not None})
         item["refreshed"] = True
-        log(f"   Resuming the last try's script (kept {(time.time() - float(ck['at'])) / 60:.0f} min ago): "
-            f"{str(ck['script'].get('title') or '')[:70]}")
+        from .story import kept_needs_photo_rewrite
+        if kept_needs_photo_rewrite(ch, ck.get("script"), "long" if item.get("kind") == "long" else "short"):
+            log(f"   The kept script '{str(ck['script'].get('title') or '')[:60]}' was planned for drawings and AI "
+                "pictures are out: a new one is written for real photos (same topic)")
+            ck = None                                  # 6 Dec: its drawn shots became 16/16 word cards in the outage
+            clear_checkpoint(item)
+        else:
+            log(f"   Resuming the last try's script (kept {(time.time() - float(ck['at'])) / 60:.0f} min ago): "
+                f"{str(ck['script'].get('title') or '')[:70]}")
     if ch["type"] == "story" and not item.get("topic") and brain is not None:
         # the week plan got fewer topics than slots (AI busy that day): pick one now instead of skipping the slot
         taken = [it.get("topic") for it in plan.get("items", []) if it.get("topic")]

@@ -227,6 +227,20 @@ def _pc_nopics_today(item_id: str) -> bool:
     return str((_pc_fails().get(item_id) or {}).get("error") or "").startswith("NoPictures")
 
 
+def _photo_rewrite_due(it: dict) -> bool:
+    """6 Dec: an item stopped at the picture limit today on a kept script planned for drawings (Wild Instinct 16/16
+    word cards) gets one more try in the outage: weekly.make_item writes it a new script for real photos. A script
+    already written for photos that stopped waits for the reset as before."""
+    try:
+        from .. import weekly
+        from ..story import FOR_PHOTOS
+        ck = weekly.checkpoint(it)
+        return bool(ck) and not (ck.get("script") or {}).get(FOR_PHOTOS)
+    except Exception as e:  # noqa: BLE001 - unknown: the item waits for the reset (the old rule)
+        noted("runner._photo_rewrite_due", e)
+        return False
+
+
 def _queue_sync(log=_log) -> dict | None:
     """Phase 2 (scheduler shadow/on): enqueue the due items into the shared queue, cancel the ones made elsewhere."""
     from . import sched
@@ -528,7 +542,7 @@ def _due_to_make(kinds: set | None, skip: set, connected_only: bool = False,
         if pictures_out and it.get("kind") in ("short", "long", "story") and _storyboarded(it["channel"]) \
                 and not _clip_slot(it) and not (it.get("kind") == "short" and _data_story(it["channel"])) \
                 and not (outage_ok and it.get("kind") == "short" and _outage_ok(it["channel"])
-                         and not _pc_nopics_today(it["id"])):
+                         and (not _pc_nopics_today(it["id"]) or _photo_rewrite_due(it))):
             if waiting is not None:
                 waiting.add(it["id"])
             continue                                       # no free pictures left today: wait, never word cards
