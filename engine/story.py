@@ -898,6 +898,104 @@ def _delete_wrong(brain, script: dict, verdict: dict, deep: bool, log=print, new
     return script, verdict
 
 
+# 6 Dec: the fact check reads only the narration's claims; the title, description, caption and on-screen hook were never
+# compared with it. Clutch Tales 30 Nov: the check caught 'Scoot Henderson recorded 50 points ... on November 27, 2026'
+# (an invented game), two targeted edits took it out of the narration, and the Short still went out titled 'Scoot
+# Henderson 50 PTS' with the description 'Scoot Henderson recorded an unprecedented 50-point triple-double on November
+# 27, 2026' (a viewer: "Ts never happened"). The same day 'USA vs Mexico 2026 Qualifier Hype' told the 2021 Nations
+# League final (no such qualifier: both host the 2026 World Cup), and on 6 Dec an Ending Decoded description put the
+# Season 1 hospital ending of The Last of Us in Season 2 while the narration said 'that last season ending'.
+META_PROMPT = """A short video's narration was fact-checked against sources. Its title, description, caption and on-screen
+hook must not state any fact the narration does not state.
+Narration:
+{narration}
+
+For each numbered item, name a fact in it (a name, number, date, year, season, episode, place, result or event) that
+the narration does not state or that contradicts it. Questions, hooks, opinions and wording are fine; only facts count.
+{items}
+Return JSON only: {{"wrong": [{{"n": 1, "fact": "the fact the narration does not state"}}]}} (an empty list when all fit)"""
+META_FIX_PROMPT = """These parts of a short video's title and description state facts its fact-checked narration does not:
+{problems}
+Narration:
+{narration}
+Rewrite each part so every fact in it is stated in the narration. Keep its language, style and length, and keep the
+search words it starts with when they are true. Return JSON only: {{"fixes": [{{"n": 1, "text": "the rewritten part"}}]}}"""
+META_FIELDS = (("title", "title"), ("summary", "description"), ("instagram_caption", "caption"),
+               ("hook_text", "on-screen hook"))
+META_CHARS = 20000       # a long video's whole narration (~1,500 words), so a fact said late is not reported missing
+
+
+def check_meta(brain, script: dict, log=print) -> dict:
+    """The title, description, caption and on-screen hook may state only facts the (fact-checked) narration states:
+    one checker call names the facts they add; a wrong title gives way to the first fitting title option (else it is
+    rewritten), a wrong title option is dropped, and the other wrong parts are rewritten from the narration in one
+    writer call. Marked _meta_check so a kept script is not checked twice; never stops a video (the gate still runs)."""
+    narration = " ".join(str(b.get("narration") or "") for b in script.get("beats") or []).strip()
+    if brain is None or not narration:
+        return script
+    items = [(key, label, str(script.get(key) or "").strip()) for key, label in META_FIELDS
+             if str(script.get(key) or "").strip()]
+    title = str(script.get("title") or "").strip()
+    items += [("title_options", "another title", o) for o in dict.fromkeys(
+        str(t).strip() for t in script.get("title_options") or []) if o and o != title][:4]
+    if not items:
+        return script
+    listing = "\n".join(f"{n}. {label}: {text[:500]}" for n, (_, label, text) in enumerate(items, 1))
+    try:
+        data, _ = brain.ask_json("checker", META_PROMPT.format(narration=narration[:META_CHARS], items=listing),
+                                 temperature=0.0)
+    except Exception as e:  # noqa: BLE001 - the video still goes to the gate
+        log(f"Title/description check skipped ({type(e).__name__}: {str(e)[:80]})")
+        return script
+    wrong: dict[int, str] = {}
+    for w in (data if isinstance(data, dict) else {}).get("wrong") or []:
+        try:
+            k = int(w.get("n")) - 1
+        except (AttributeError, TypeError, ValueError):
+            continue
+        if 0 <= k < len(items) and str(w.get("fact") or "").strip():
+            wrong[k] = str(w["fact"]).strip()
+    script = dict(script, _meta_check={"checked": True, "wrong": [f"{items[k][1]}: {v}" for k, v in wrong.items()]})
+    if not wrong:
+        return script
+    log("Title/description: facts the narration does not state: "
+        + "; ".join(f"{items[k][1]} '{items[k][2][:50]}' ({v[:60]})" for k, v in wrong.items()))
+    bad_opts = {items[k][2] for k in wrong if items[k][0] == "title_options"}
+    opts = [o for o in dict.fromkeys(str(t).strip() for t in script.get("title_options") or [])
+            if o and o not in bad_opts]
+    redo = [k for k in wrong if items[k][0] in ("summary", "instagram_caption", "hook_text")]
+    title_bad = any(items[k][0] == "title" for k in wrong)
+    if title_bad:
+        spare = [o for o in opts if o != title]
+        pick = next((o for o in spare if 20 <= len(o) <= 40), spare[0] if spare else "")
+        if pick:
+            script["title"] = pick
+            log(f"Title: '{pick}' (the title stated what the narration does not)")
+        else:
+            redo.insert(0, next(k for k in wrong if items[k][0] == "title"))
+    opts = [o for o in opts if o != title or not title_bad]
+    if redo:
+        try:
+            data, _ = brain.ask_json("writer", META_FIX_PROMPT.format(
+                problems="\n".join(f"{n}. {items[k][1]}: {items[k][2][:500]}\n   not in the narration: {wrong[k]}"
+                                   for n, k in enumerate(redo, 1)), narration=narration[:META_CHARS]), temperature=0.3)
+        except Exception as e:  # noqa: BLE001
+            log(f"Title/description: rewrite failed ({type(e).__name__}: {str(e)[:80]})")
+            data = {}
+        for f in (data if isinstance(data, dict) else {}).get("fixes") or []:
+            try:
+                k = redo[int(f.get("n")) - 1]
+            except (AttributeError, IndexError, TypeError, ValueError):
+                continue
+            text = str(f.get("text") or "").strip()
+            if text and text != items[k][2]:
+                script[items[k][0]] = text
+                log(f"Title/description: {items[k][1]} rewritten from the narration")
+    script["title_options"] = list(dict.fromkeys([str(script.get("title") or "")] + opts)) if script.get("title") \
+        else opts
+    return script
+
+
 def _fc_score(verdict: dict) -> tuple[int, int]:
     """Lower is better: (wrong details, unsupported details)."""
     return len(verdict.get("problems") or []), len(verdict.get("warnings") or [])
@@ -3479,6 +3577,11 @@ def make(brain, channel: dict, topic: str | None = None, fmt: str = "short", scr
     script = drop_empty_beats(script, log)         # 30 Nov: a 13-of-15-empty-lines draft rendered as a silent clip
     check_words(channel, script, fmt)              # far too few words: stop before voice, pictures and render
     check_facts(channel, script)                   # facts the gate would hold: stop before voice, pictures, render
+    if (channel.get("content_rules") or {}).get("fact_check") and not script.get("_meta_check"):
+        if brain is None:                          # 6 Dec: the title and description say only what the narration says
+            from .brain import Brain
+            brain = Brain()
+        script = check_meta(brain, script, log)
     script = cap_long_beats(script, fmt, log)      # 4 Dec: a long video's beats fit its picture budget
     if saga:                                       # P3s: the saga's cast looks + era before the shot plan, Part N title
         from . import saga as _saga

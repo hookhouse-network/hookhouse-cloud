@@ -351,6 +351,75 @@ EVERGREEN_RULE = """- EVERGREEN: this channel tells famous, well-documented subj
   season or a real anniversary only when it truly fits, write "evergreen" as its now_hook otherwise, and never invent
   news, a release, a study, a declassified file or a discovery."""
 
+# 6 Dec: two posted Shorts told events that never happened, each picked here with no live line about it. Clutch Tales
+# 30 Nov: "Scoot Henderson's 50-point triple-double in his rookie season (Nov 27 2026)", now_hook "went viral on Nov
+# 28, 2026 - the clip has 12 M TikTok views and is the top discussion thread on r/nba" (that day's only trend for the
+# channel was 'ja morant'; a viewer wrote "Ts never happened"). Ending Decoded 6 Dec: "The Last of Us Season 2 Finale",
+# now_hook "season 2 premiere week (Dec 2026)" (no trend for the channel; the description then put the Season 1
+# hospital ending in Season 2). CURRENT_RULE forbids invented news, but the free models cannot know this week's events
+# and wrote them anyway. A topic that claims something is happening now must name a subject that one of the live
+# lines given to the picker (trends, news, calendar, the owner's notes) names; otherwise it is dropped. Checked on the
+# 468 planned topics of 16 Nov - 13 Dec: a vague reason alone ("trending on TikTok this week") is left to the writing
+# rules (it came with true evergreen topics: the 2018 Ronaldo bicycle kick, the 1518 dancing plague); a topic line
+# that claims a current event, or a reason that names one (a date this year, "went viral", "premiere week"), is not.
+_MONTHS = "jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec"
+NOW_EVENT = re.compile(                                # a specific event claimed for now (topic, angle or reason)
+    r"\bwent viral\b|(?<!\w)r/\w+|\bpremiere week\b|\bjust (?:dropped|released|announced|premiered|happened)\b", re.I)
+NOW_WORDS = re.compile(                                # 'now' words: an event claim only in the topic line itself
+    r"\b(?:goes|gone|going) viral\b|\bviral (?:clip|video|moment|game|play|post|thread)s?\b|\btik ?toks?\b"
+    r"|\b(?:this|last) (?:week|weekend|night)\b|\byesterday\b|\btonight\b", re.I)
+_NOT_NAMES = frozenset((
+    "the this that these those why how what when where who which inside behind after before from with into over under "
+    "about season finale episode part chapter game match night day week month year rookie record records story stories "
+    "secret secrets hidden truth real ending endings decoded explained breakdown trailer teaser official final first "
+    "last best worst biggest greatest most every never ever one two three new old top shocking untold legendary famous "
+    "iconic epic incredible impossible comeback miracle rise fall meaning choice moment moments history mystery myth "
+    "facts fact quiz challenge would rather can you your our his her their its and but for not all was were tie ties "
+    "doc documentary series film movie show reveals revealed trending viral tiktok youtube instagram reels twitter "
+    "reddit google wikipedia netflix social media searches search fans viewers "
+    "january february march april june july august september october november december sept monday tuesday wednesday "
+    "thursday friday saturday sunday nba nfl mlb nhl ipl fifa uefa wwe ufc icc bcci usa"
+).split()) | frozenset(_MONTHS.split("|"))
+
+
+def _claim_date(year: int) -> re.Pattern:
+    """A day of this year: 'Nov 27 2026', 'Nov 28, 2026', 'Dec 1st 2026'."""
+    return re.compile(rf"\b(?:{_MONTHS})[a-z]*\.?\s+\d{{1,2}}(?:st|nd|rd|th)?,?\s+{year}\b", re.I)
+
+
+def _year_event(year: int) -> re.Pattern:
+    """This year next to a one-off sports or screen event: 'USA vs. Mexico 2026 World Cup Qualifier'."""
+    ev = r"(?:qualifiers?|finals?|semi-?finals?|playoffs?|premiere|finale|draft|trade)"
+    return re.compile(rf"\b{year}\b(?:\W+\w+){{0,3}}?\W+{ev}\b|\b{ev}\b(?:\W+\w+){{0,3}}?\W+{year}\b", re.I)
+
+
+def _names(text: str) -> list[str]:
+    """The subject words of a topic: capitalised words (or words in another script) that are not common words."""
+    out = []
+    for w in re.findall(r"[^\W\d_][\w'’.\-]*", text or ""):
+        w = re.sub(r"['’]s$", "", w).strip(".-'’")
+        if len(w) >= 3 and w.lower() not in _NOT_NAMES and (w[0].isupper() or not w.isascii()):
+            out.append(w)
+    return list(dict.fromkeys(out))
+
+
+def unbacked_now(t: dict, live: list[str], year: int | None = None) -> str:
+    """The words in a picked topic that claim something is happening now while no live line backs it ('' = it claims
+    nothing current, or a live line names its subject). live: the trend / news / calendar / owner lines the picker
+    was given (not the evergreen demand lists, lessons or comment ideas)."""
+    year = year or datetime.now(_zone()).year
+    head = f"{t.get('topic') or ''} {t.get('angle') or ''}"
+    hook = str(t.get("now_hook") or "")
+    m = (NOW_EVENT.search(head) or NOW_WORDS.search(head) or _claim_date(year).search(head)
+         or _year_event(year).search(head) or NOW_EVENT.search(hook) or _claim_date(year).search(hook))
+    if not m:
+        return ""
+    names = _names(f"{head} {hook}")
+    hay = " ".join(str(x) for x in live or []).lower()
+    if hay and (not names or any(re.search(rf"(?<!\w){re.escape(n.lower())}(?!\w)", hay) for n in names)):
+        return ""
+    return m.group(0)
+
 
 def _weak(t: dict, floor: int = 7) -> bool:
     """A topic the writer scored under `floor` for stopping the scroll (missing score = kept)."""
@@ -388,6 +457,7 @@ def pick_topics(brain, ch: dict, n: int, memory=None, hints: list[str] | None = 
     """cluster_out (a dict) asks for a hub topic (index, for the long video) and 2 spoke Shorts, filled in place."""
     if n <= 0:
         return []
+    live = [str(h) for h in hints or []]               # the lines that can back a "happening now" claim (unbacked_now)
     avoid = past_topics(ch["id"])
     mem = memory.context_block(ch["niche"], ch["id"]) if memory else ""
     from .topic_bank import hints as demand_hints        # real search demand (Wikipedia views) for this niche
@@ -430,7 +500,7 @@ def pick_topics(brain, ch: dict, n: int, memory=None, hints: list[str] | None = 
             cluster_out["hub"] = data.get("hub")
             cluster_out["spokes"] = [x for x in (data.get("spokes") or []) if isinstance(x, dict) and x.get("topic")
                                      and not topic_flags(f"{x.get('topic', '')} {x.get('angle', '')}", mode="topic")
-                                     and not franchise_names(x)][:2]
+                                     and not franchise_names(x) and not unbacked_now(x, live)][:2]
         for t in (data.get("topics") or []):
             if not (isinstance(t, dict) and t.get("topic")) or len(topics) >= n:
                 continue
@@ -453,6 +523,11 @@ def pick_topics(brain, ch: dict, n: int, memory=None, hints: list[str] | None = 
             if names:                                   # 20 Nov: the content gate holds these; never make them
                 log(f"Topic dropped (protected franchise: {', '.join(names)}): {t.get('topic')}")
                 dropped.append(f"{t['topic']} (names a protected franchise: {', '.join(names)})")
+                continue
+            claim = unbacked_now(t, live)
+            if claim:                                   # 6 Dec: an invented current event (see NOW_CLAIM)
+                log(f"Topic dropped ('{claim}' claims something happening now; no live line names it): {t.get('topic')}")
+                dropped.append(f"{t['topic']} (an invented current event: only the live lines above are current)")
                 continue
             if ch.get("type") == "story":               # 20 Nov: proof of demand now (engine/topic_proof.py)
                 try:
