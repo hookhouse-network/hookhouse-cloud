@@ -12,7 +12,7 @@ def _setup(monkeypatch, drawn, photo=None):
     monkeypatch.setattr(storyboard, "reuse", lambda *a, **k: None)
     monkeypatch.setattr(story, "_photo_candidates", lambda q: calls.append("library") or [])
     monkeypatch.setattr(story, "_pick_photo", lambda cands, text, used, bar, must=None: photo)
-    monkeypatch.setattr(storyboard, "photo_verdict", lambda got, beat, era: {"ok": True, "score": 8})
+    monkeypatch.setattr(storyboard, "photo_verdict", lambda got, beat, era, real=False: {"ok": True, "score": 8})
     monkeypatch.setattr(story.footage, "search", lambda q, o: [])
     used = {f"{story.AI_MARK}{k}" for k in range(drawn)}
     return calls, used

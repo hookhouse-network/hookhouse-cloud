@@ -18,7 +18,7 @@ def finder(monkeypatch, tmp_path):
     monkeypatch.setattr(story, "_photo_candidates", lambda q: [])
     monkeypatch.setattr(story, "_cached", lambda kind, query, fn: [])
     monkeypatch.setattr(storyboard, "scene", lambda *a, **k: None)
-    monkeypatch.setattr(storyboard, "photo_verdict", lambda vis, beat, era: verdicts.pop(0))
+    monkeypatch.setattr(storyboard, "photo_verdict", lambda vis, beat, era, real=False: verdicts.pop(0))
     beat = {"visual": "ai", "_prompt": "a tent in deep snow at night", "see": "a tent in deep snow at night",
             "narration": "Their tent was found half buried in snow.", "query": "tent snow night"}
 

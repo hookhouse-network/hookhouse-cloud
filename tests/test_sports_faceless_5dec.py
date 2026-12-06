@@ -20,7 +20,7 @@ def drawing(monkeypatch):
         calls["prompts"].append(prompt)
         return next(paths), calls.get("src", "cloudflare")
 
-    def eyes(path, narration, see, era=""):
+    def eyes(path, narration, see, era="", real=False):
         calls["eyes"] += 1
         return dict(OK)
     monkeypatch.setattr(storyboard, "draw", draw)

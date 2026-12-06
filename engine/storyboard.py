@@ -91,6 +91,19 @@ RULES = {
 }
 
 
+# 6 Dec: while no AI picture source can draw, a photo-library channel's Short is filled from free photo libraries, but
+# the planner still wrote drawing briefs ("a red icon pulses on the blurred screen, casting a crimson glow", "a
+# mechanical hand removes four coins") and the eyes check scored the real photos against them: Money's beats got 0-3/10
+# ("the lighting is blue instead of crimson") and 11 of 12 became word cards; Wild Instinct 7 of 11.
+PHOTO_RULE = ("PICTURES: every shot is a real photo from a free library (Pixabay, Wikimedia, Openverse, GBIF); nothing "
+              "is drawn. For each beat describe a common real photo such a library surely has, in plain words: the "
+              "subject and its setting (a person holding a smartphone, a gorilla in a forest clearing, a supermarket "
+              "aisle, a coastline from above). Real signs, screens and logos are fine. No lighting colours, glows, "
+              "overlays, camera moves or symbols of an idea: nothing only a film crew or an artist could make. "
+              "\"type\" is \"real\" for every beat.")
+PHOTO_SHOTS = "_photo_shots"          # the script's shot plan was made for real photos (kept with its checkpoint)
+
+
 # 5 Dec (Clutch Tales 02:19, women's basketball): despite the no-faces rule the planner wrote "a close-up of the star's
 # face, showing sweat and intensity" and put the star's look (ponytail, build) into 10 of 11 shots; all 22 drawings
 # showed a face and 8 beats became word cards (the 01:04 version, 5 of 14 shots with a cast: 6 faces in 25 drawings).
@@ -201,9 +214,10 @@ def _rules(channel: dict) -> str:
     return "\n".join(out)
 
 
-def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chunk: int = 40) -> bool:
+def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chunk: int = 40,
+         photos: bool = False) -> bool:
     """Adds see/cast/shot/action to every beat and script['bible']. One writer call per 40 beats. False = no plan
-    (the old picture search runs unchanged)."""
+    (the old picture search runs unchanged). photos: every shot will be a real library photo (PHOTO_RULE)."""
     beats = script.get("beats") or []
     if not beats or all(b.get("see") for b in beats):
         return bool(beats)
@@ -219,7 +233,7 @@ def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chun
             lines = f"(Keep this bible: {json.dumps(bible, ensure_ascii=False)})\n" + lines
         prompt = PLAN_PROMPT.format(channel=channel.get("name", channel["id"]), fmt=fmt, title=script.get("title", ""),
                                     lang=channel.get("language", "en"), era=style.get("visual_era") or "from the story",
-                                    rules=_rules(channel), beats=lines,
+                                    rules=_rules(channel) + ("\n" + PHOTO_RULE if photos else ""), beats=lines,
                                     max_numbers=max(1, round(len(part) * (0.12 if fmt == "short" else 0.06))))
         # 30 Nov: a Deep Blue long got 64 of 123 shots planned (a batch came back short) and one failed batch used to
         # abort every batch after it; unplanned beats fall back to the photo search, which for Itihaas' 'ancient' era
@@ -258,8 +272,12 @@ def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chun
             if who and who in (bible.get("cast") or {}) and who not in b["cast"]:
                 b["cast"].append(who)
             b["shot"] = s.get("type") if s.get("type") in TYPES else "scene"
+            if photos:                            # a library photo (a number card would be one more word card, and
+                b["shot"] = "real"                # the no-writing reframe is for drawings: real signs are fine)
             b["action"] = s.get("action") if s.get("action") in ACTIONS else ""
     script["bible"] = bible
+    if photos:
+        script[PHOTO_SHOTS] = True
     from .story import NO_FACES
     sports = channel["id"] in NO_FACES
     _reframe_shots(brain, beats, channel, sports, log)
@@ -688,9 +706,22 @@ def _verdict(said: str) -> dict:
     return found
 
 
-def eyes(path: Path, narration: str, see: str, era: str = "") -> dict:
+SUGGESTIVE_Q = ('whether anyone is shown in a sexualized or suggestive way (framing centred on buttocks, chest or '
+                'underwear; a revealing pose or outfit)')
+# 6 Dec: a real library photo was asked the drawing question, so "the lighting is blue instead of crimson" or "medium
+# shot instead of close-up" sank it (Money: 12 beats at 0-3/10), and any real sign, logo or app screen counted as the
+# AI tell "writing in the picture". A real photo is B-roll: the right subject and setting at this moment is what counts,
+# and only garbled writing or a watermark is a fault. Drawings keep the drawing question.
+REAL_Q = ('This is a real photo from a free library, not a drawing. Rate how well it shows what the narration says at '
+          'this moment for a viewer (0-10): the right subject, setting and action count; exact framing, lighting and '
+          'colours do not. For "text" report only garbled or fake-looking writing, a watermark or a stock-site stamp '
+          '(real signs, logos and screens are fine). Report anything clearly wrong (wrong animal or species, wrong '
+          'era, wrong place, wrong object), and ' + SUGGESTIVE_Q + '. JSON only: ')
+
+
+def eyes(path: Path, narration: str, see: str, era: str = "", real: bool = False) -> dict:
     """Free Gemini vision check. {"score": 0-10, "text": bool, "wrong": str, "ok": bool}. No key/limit -> ok with
-    score -1 (unchecked) so a video is never blocked by the checker itself."""
+    score -1 (unchecked) so a video is never blocked by the checker itself. real: a library photo (REAL_Q)."""
     key = os.environ.get("GEMINI_API_KEY")
     if not key:
         return {"score": -1, "text": False, "wrong": "", "ok": True}
@@ -701,11 +732,11 @@ def eyes(path: Path, narration: str, see: str, era: str = "") -> dict:
     buf = io.BytesIO()
     im.save(buf, "JPEG", quality=85)
     q = (f'Narration at this moment: "{narration}"\nIntended shot: "{see}"\nStory era/place: {era or "unknown"}\n'
-         'Rate how well the picture shows this moment for a viewer (0-10). Report any visible letters/text/garbled '
-         'writing, anything clearly wrong (wrong era, wrong place, extra limbs, wrong object), and whether anyone is '
-         'shown in a sexualized or suggestive way (framing centred on buttocks, chest or underwear; a revealing pose '
-         'or outfit). JSON only: '
-         '{"shows": "8 words", "score": 0, "text": false, "suggestive": false, "wrong": "none"}')
+         + (REAL_Q if real else
+            'Rate how well the picture shows this moment for a viewer (0-10). Report any visible letters/text/garbled '
+            'writing, anything clearly wrong (wrong era, wrong place, extra limbs, wrong object), and '
+            + SUGGESTIVE_Q + '. JSON only: ')
+         + '{"shows": "8 words", "score": 0, "text": false, "suggestive": false, "wrong": "none"}')
     image = base64.b64encode(buf.getvalue()).decode()
     today = dt.datetime.now(dt.timezone.utc).date().isoformat()
     r = None
@@ -900,9 +931,9 @@ def reuse(beat: dict, bank: list[dict], era: str = "", log=print, i: int = 0) ->
 UNCHECKED = {"score": -1, "text": False, "wrong": "", "ok": True}
 
 
-def photo_verdict(vis: dict, beat: dict, era: str) -> dict:
+def photo_verdict(vis: dict, beat: dict, era: str, real: bool = False) -> dict:
     """The eyes verdict for a photo/clip/AI picture found for a storyboard beat (score -1 = not checked: no picture,
-    no intended shot, or the checker is off)."""
+    no intended shot, or the checker is off). real: a library photo or footage frame (asked REAL_Q)."""
     path = vis.get("path")
     if not path or not beat.get("see"):
         return dict(UNCHECKED)
@@ -915,7 +946,7 @@ def photo_verdict(vis: dict, beat: dict, era: str) -> dict:
         if not frame.exists():
             return dict(UNCHECKED)
         p = frame
-    return eyes(p, beat.get("narration", ""), beat.get("see", ""), era)
+    return eyes(p, beat.get("narration", ""), beat.get("see", ""), era, real=real)
 
 
 def check_photo(vis: dict, beat: dict, era: str) -> bool:

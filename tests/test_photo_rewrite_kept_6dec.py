@@ -136,9 +136,19 @@ def test_a_drawn_script_that_used_up_its_resumes_still_gets_the_photo_try(monkey
 
 
 def test_a_short_stopped_on_a_photo_script_waits_for_the_pictures(monkeypatch, tmp_path):
+    from engine import storyboard
     from engine.cloud import runner
     it = _stopped_today(monkeypatch, tmp_path)
-    weekly.save_checkpoint(it, dict(DRAWN, **{story.FOR_PHOTOS: True}))
+    weekly.save_checkpoint(it, dict(DRAWN, **{story.FOR_PHOTOS: True, storyboard.PHOTO_SHOTS: True}))
     waiting = set()
     assert runner._due_to_make(None, set(), outage_ok=True, waiting=waiting) == []
     assert "1206_0500_wild_instinct_short" in waiting
+
+
+def test_a_photo_script_with_drawn_shots_gets_its_shots_planned_again(monkeypatch, tmp_path):
+    """6 Dec 12:04: the two photo scripts of the morning still had shots planned for drawings (0-3/10 on library
+    photos); one more try plans their shots as real photos."""
+    from engine.cloud import runner
+    it = _stopped_today(monkeypatch, tmp_path)
+    weekly.save_checkpoint(it, dict(DRAWN, **{story.FOR_PHOTOS: True}))
+    assert {x["id"] for _s, x in runner._due_to_make(None, set(), outage_ok=True)} == {it["id"]}

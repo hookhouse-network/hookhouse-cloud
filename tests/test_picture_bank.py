@@ -26,7 +26,7 @@ def _bank(tmp_path):
 
 
 def _eyes(score=8, ok=True, seen=None):
-    def fake(path, narration, see, era=""):
+    def fake(path, narration, see, era="", real=False):
         if seen is not None:
             seen.append(str(path))
         return {"score": score, "text": False, "wrong": "", "ok": ok}

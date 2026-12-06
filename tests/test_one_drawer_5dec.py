@@ -17,7 +17,7 @@ def _setup(monkeypatch):
     monkeypatch.setattr(storyboard, "reuse", lambda *a, **k: None)
     monkeypatch.setattr(story, "_photo_candidates", lambda q: calls.append("library") or [])
     monkeypatch.setattr(story, "_pick_photo", lambda cands, text, used, bar, must=None: None)
-    monkeypatch.setattr(storyboard, "photo_verdict", lambda got, beat, era: {"ok": False, "score": 3})
+    monkeypatch.setattr(storyboard, "photo_verdict", lambda got, beat, era, real=False: {"ok": False, "score": 3})
     monkeypatch.setattr(story.footage, "search", lambda q, o: [])
     monkeypatch.setattr(visuals, "ai_image", lambda *a, **k: calls.append("flux") or
                         visuals.Visual(Path("cf.jpg"), "ai_flux_cloudflare", "AI-generated image", "Own"))

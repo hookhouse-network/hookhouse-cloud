@@ -1919,7 +1919,8 @@ def find_beat_visual(beat: dict, seconds: float, palette: list[str], work: Path,
             got = None
         if got and beat.get("_prompt") and not got.get("graphic") and got.get("source") != "chart":
             from . import storyboard
-            v = storyboard.photo_verdict(got, beat, beat.get("_era", ""))
+            v = storyboard.photo_verdict(got, beat, beat.get("_era", ""),
+                                         real=not str(got.get("source") or "").startswith("ai_"))
             if not (v["ok"] or v["score"] < 0):
                 log(f"  beat {i + 1}: {got.get('source')} picture doesn't show this moment (eyes {v['score']}/10"
                     + (f": {str(v.get('wrong'))[:50]}" if v.get("wrong") else "") + "); next source")
@@ -3474,11 +3475,17 @@ def make(brain, channel: dict, topic: str | None = None, fmt: str = "short", scr
         from . import saga as _saga
         script = _saga.seed(script, saga, channel.get("language", "en"))
     from . import storyboard                       # owner 15 Nov: every shot shows what is being said
+    photos = storyboard.enabled(channel) and fmt == "short" and _photos_only_now(channel)
+    if photos and not script.get(storyboard.PHOTO_SHOTS) and any(b.get("see") for b in script.get("beats") or []):
+        for b in script["beats"]:                  # 6 Dec: a kept shot plan made for drawings is planned again as photos
+            for k in ("see", "_prompt", "shot", "cast", "action", "_era"):
+                b.pop(k, None)
+        log("  storyboard: the kept shots were planned for drawings; planning real photos instead")
     if storyboard.enabled(channel) and not all(b.get("see") for b in script.get("beats") or []):
         if brain is None:
             from .brain import Brain
             brain = Brain()
-        storyboard.plan(brain, script, channel, fmt, log)
+        storyboard.plan(brain, script, channel, fmt, log, photos=photos)
     if on_script is not None:                      # P3 checkpoint: the finished script + shot plan, kept for a retry
         try:
             on_script(script)
