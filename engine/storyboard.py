@@ -174,6 +174,54 @@ Shots:
 Return JSON only: {{"shots": [{{"i": 1, "see": "..."}}]}}"""
 
 
+# 6 Dec 17:57: the PC's re-plan of Money's 'Starbucks bank' Short with the photo prompt (another model answered than in
+# the trial) still planned what no library photo holds: 'a sticky note reading "0% interest"', 'a wooden sign reading
+# "No FDIC Insurance"', 'a bar chart labeled "Starbucks"', 'a green upward-pointing arrow graphic', 'a question mark
+# etched onto glass', 'a card with a coffee cup illustration': 12 of 15 beats became word cards (the trial's plan of the
+# same script: 8). Such a photo shot is rewritten once as an ordinary photo, like a drawn shot that would show writing.
+PHOTO_FLAW = re.compile(
+    r"[\"“”][^\"“”]{1,40}[\"“”]|\b(?:reading|labell?ed|that says|saying|with the words?|captioned|inscribed)\b|"
+    r"\b(?:charts?|graphs?|arrows?|question marks?|icons?|symbols?|infographics?|diagrams?|graphics?|emojis?|"
+    r"illustrat\w*|drawings?|cartoons?|renders?|rendering|overlays?|holograms?)\b", re.I)
+PHOTO_REFRAME = """These shots for a {channel} video must each be a real photo from a free library (Pixabay, Wikimedia
+Commons, Openverse, GBIF), but they describe something no library photo holds: written words, labels, charts, arrows,
+symbols or drawings. Rewrite each as a common real photo that still shows what its narration says: "query" = the 2-5
+plain words to type into such a library's search box, "see" = the photo that search finds (8-20 words, one main subject
+in its setting, no written words, no symbols).
+Shots (narration -> planned photo):
+{shots}
+Return JSON only: {{"shots": [{{"i": 1, "query": "...", "see": "..."}}]}}"""
+
+
+def _reframe_photos(brain, beats: list[dict], channel: dict, log=print) -> int:
+    """One writer call rewrites the planned photo shots no library holds (PHOTO_FLAW); a rewrite that still has the
+    flaw is not taken. Returns how many shots changed."""
+    bad = [(k, b) for k, b in enumerate(beats) if b.get("see") and PHOTO_FLAW.search(str(b["see"]))]
+    if not bad:
+        return 0
+    shots = "\n".join(f"{k + 1}. {b.get('narration', '')} -> {b['see']}" for k, b in bad)
+    try:
+        ans, _ = brain.ask_json("writer", PHOTO_REFRAME.format(channel=channel.get("name", channel.get("id", "")),
+                                                               shots=shots), temperature=0.3)
+    except Exception as e:  # noqa: BLE001 - the eyes check still judges every photo found for these shots
+        log(f"  storyboard: rewriting photo shots failed ({type(e).__name__})")
+        return 0
+    new = {int(s["i"]): s for s in (ans or {}).get("shots") or []
+           if isinstance(s, dict) and str(s.get("i", "")).isdigit()} if isinstance(ans, dict) else {}
+    fixed = 0
+    for k, b in bad:
+        s = new.get(k + 1) or {}
+        see = str(s.get("see") or "").strip()
+        if see and not PHOTO_FLAW.search(see):
+            b["see"] = see
+            words = re.sub(r"\s+", " ", str(s.get("query") or "")).strip()
+            if words:
+                b["query"] = words[:60]
+            fixed += 1
+    log(f"  storyboard: {fixed}/{len(bad)} photo shot(s) rewritten (words, charts or symbols no library photo has)")
+    return fixed
+
+
 def _problems(beat: dict, sports: bool) -> list[str]:
     """What a planned shot would show that it must not: "face" (sports channels), "writing" (drawn shots only)."""
     see = str(beat.get("see") or "")
@@ -304,6 +352,8 @@ def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chun
     from .story import NO_FACES
     sports = channel["id"] in NO_FACES
     _reframe_shots(brain, beats, channel, sports, log)
+    if photos:
+        _reframe_photos(brain, beats, channel, log)
     done = sum(1 for b in beats if b.get("see"))
     for b in beats:
         if b.get("see"):
