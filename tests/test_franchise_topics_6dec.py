@@ -148,3 +148,58 @@ def test_the_cloud_clears_the_headline_the_pc_dropped_with_the_old_topic(monkeyp
 def test_a_marker_from_older_pc_code_leaves_the_plans_headline_alone(monkeypatch):
     f = _merge(monkeypatch, {"topic": "Same topic", "angle": "a"})
     assert f["topic"] == "Same topic" and "news" not in f and "fresh_at" not in f
+
+
+# ------------------------------------------------------------------ a franchise TOPIC gets its remake (a new video)
+def _approved(monkeypatch, topic: str, redos: int = 1):
+    calls = {}
+    monkeypatch.setattr(autopilot, "update_item", lambda start, iid, **kw: calls.update(kw) or kw)
+    monkeypatch.setattr(autopilot, "_channel", lambda cid: {"id": cid, "type": "story"})
+    monkeypatch.setattr("engine.core.ledger.event", lambda *a, **k: None)
+    monkeypatch.setattr("engine.telegram_bot.notify", lambda t: True)
+    return {"id": "1206_0500_ending_decoded_short", "channel": "ending_decoded", "gate_redos": redos,
+            "topic": topic}, calls
+
+
+def test_an_approved_video_on_a_franchise_topic_is_remade_after_its_remake_was_used(monkeypatch):
+    it, calls = _approved(monkeypatch, TOPIC)                       # config/gates.yaml: auto_redo_max 1, used
+    res = "upload failed: 🛑 blocked: names a protected franchise/character: mysterio, spider-verse"
+    assert autopilot._redo_if_blocked("2026-11-30", it, res, log=lambda *a: None)
+    assert calls["status"] == "redo" and calls["gate_redos"] == 2
+
+
+def test_a_clean_topic_out_of_remakes_is_still_set_aside(monkeypatch):
+    it, calls = _approved(monkeypatch, "Why 1967 changed film endings")   # the writer named it, not the topic
+    res = "upload failed: 🛑 blocked: names a protected franchise/character: star wars"
+    assert autopilot._redo_if_blocked("2026-11-30", it, res, log=lambda *a: None)
+    assert calls["status"] == "missed"
+
+
+def _held(monkeypatch, topic: str, probs: list[str]):
+    import engine.clip_gate as clip_gate
+    import engine.content_gate as content_gate
+    store, calls = {}, {}
+    monkeypatch.setattr(autopilot, "_load", lambda: json.loads(json.dumps(store.get("s", {}))))
+    monkeypatch.setattr(autopilot, "_save", lambda s: store.__setitem__("s", s))
+    monkeypatch.setattr(autopilot, "_with_local_media", lambda start, it: it)
+    monkeypatch.setattr(autopilot, "_channel", lambda cid: {"id": cid, "type": "story"})
+    monkeypatch.setattr(autopilot, "update_item", lambda start, iid, **kw: calls.update(kw) or kw)
+    monkeypatch.setattr("engine.core.ledger.event", lambda *a, **k: None)
+    monkeypatch.setattr(clip_gate, "verify", lambda it, brain_fn=None, **k: [])
+    monkeypatch.setattr(content_gate, "base_problems", lambda it, brain_fn=None, **k: list(probs))
+    it = {"id": "1206_0500_ending_decoded_short", "channel": "ending_decoded", "channel_name": "Ending Decoded",
+          "status": "made", "gate_redos": 1, "topic": topic}
+    return autopilot._campaign_held("2026-11-30", it, log=lambda *a: None), calls
+
+
+def test_a_held_video_on_a_franchise_topic_goes_back_for_a_new_topic(monkeypatch):
+    held, calls = _held(monkeypatch, TOPIC, ["names a protected franchise/character: mysterio, spider-man"])
+    assert held is True and calls["status"] == "redo" and calls["gate_redos"] == 2
+
+
+def test_a_held_video_out_of_remakes_for_other_findings_waits_for_the_owner(monkeypatch):
+    held, calls = _held(monkeypatch, "Why 1967 changed film endings",
+                        ["names a protected franchise/character: star wars"])
+    assert held is True and "status" not in calls
+    held, calls = _held(monkeypatch, TOPIC, ["quality: score 78/100 (needs 85.0)"])   # a franchise topic, but the
+    assert held is True and "status" not in calls                                    # finding is not the franchise

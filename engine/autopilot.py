@@ -632,6 +632,17 @@ def _schedule_youtube(start: str, it: dict) -> str:
     return "upload failed: " + str((up.result or {}).get("error") if up else "unknown")
 
 
+def _new_topic_remake(it: dict, probs: list[str]) -> bool:
+    """A franchise hold on a video whose own topic or angle names the franchise: its remake is a new video, because
+    weekly.make_item replaces such a topic before making (and fails early when no clean topic comes). 6 Dec: Ending
+    Decoded's 'Spider‑Man: Beyond the Spider‑Verse' slot used its one remake (auto_redo_max 1) while the name check
+    still missed the non-breaking hyphens, so the remake kept the topic, was held again and would have waited for the
+    owner. Such a hold gets its remake whatever the count; once the topic is clean this is never true again for the
+    item, and the franchise rule itself never relaxes."""
+    from .weekly import franchise_names
+    return any(str(x).startswith("names a protected franchise") for x in probs) and bool(franchise_names(it))
+
+
 def _redo_if_blocked(start: str, it: dict, result: str, log=print) -> bool:
     """21 Nov: approved videos whose upload the content gate blocks (franchise topic, weak potential, fact-check) were
     retried every tick forever; only not-yet-approved videos were remade. A block that a remake can fix sends the
@@ -647,7 +658,8 @@ def _redo_if_blocked(start: str, it: dict, result: str, log=print) -> bool:
     except Exception as e:  # noqa: BLE001 - keep retrying the upload as before
         log(f"{it['id']}: redo check skipped ({type(e).__name__})")
         return False
-    if int(it.get("gate_redos") or 0) >= limit and fixable_by_remake(probs):
+    out_of_remakes = int(it.get("gate_redos") or 0) >= limit and not _new_topic_remake(it, probs)
+    if out_of_remakes and fixable_by_remake(probs):
         # 26 Nov: a Hot Take clip (black bars) was blocked at upload ~45 times since 24 Nov and a Cricket Short (word
         # cards) ~40 times overnight: both had used their remakes, stayed 'approved' and were re-tried every tick. Out
         # of remakes, the video is set aside ('missed'; a replan 'redo' can still bring it back) and the owner is told
@@ -664,7 +676,7 @@ def _redo_if_blocked(start: str, it: dict, result: str, log=print) -> bool:
         except Exception as e:  # noqa: BLE001 - the plan change already stops the retries (said, never silent)
             log(f"{it['id']}: owner note failed ({type(e).__name__})")
         return True
-    if not fixable_by_remake(probs) or int(it.get("gate_redos") or 0) >= limit:
+    if not fixable_by_remake(probs) or out_of_remakes:
         return False
     note = "; ".join(probs)[:900]
     update_item(start, it["id"], status="redo", gate_note=note, gate_redos=int(it.get("gate_redos") or 0) + 1)
@@ -955,10 +967,12 @@ def _campaign_held(start, it: dict, log) -> bool:
         limit = int(rules_for(_channel(it["channel"])).get("auto_redo_max", 2))
     except Exception:  # noqa: BLE001 - no auto-redo when the rules can't be read
         fixable_by_remake, limit = (lambda _p: False), 0
-    if fixable_by_remake(probs) and int(it.get("gate_redos") or 0) < limit and it.get("status") == "made":
+    if fixable_by_remake(probs) and it.get("status") == "made" and (
+            int(it.get("gate_redos") or 0) < limit or _new_topic_remake(it, probs)):
         note = "; ".join(probs)[:900]
         update_item(start, it["id"], status="redo", gate_note=note, gate_redos=int(it.get("gate_redos") or 0) + 1)
-        log(f"Quality gate: remaking {it['id']} ({int(it.get('gate_redos') or 0) + 1}/{limit}): {note[:200]}")
+        log(f"Quality gate: remaking {it['id']} ({int(it.get('gate_redos') or 0) + 1}/{limit}"
+            f"{', with a new topic' if _new_topic_remake(it, probs) else ''}): {note[:200]}")
         from .core import ledger
         ledger.event("gate.redo", item=it["id"], channel=it.get("channel") or "", data={"problems": probs})
     if probs and (_load().get("gate_held") or {}).get(it["id"], {}).get("problems") != probs:
