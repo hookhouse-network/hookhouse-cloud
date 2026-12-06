@@ -45,7 +45,7 @@ def freshen_due(brain, hints: dict | None = None, now=None, log=print) -> int:
         return 0
     from . import autopilot
     from .config import channel as channel_cfg
-    from .weekly import FEELINGS, topic_repeats
+    from .weekly import FEELINGS, franchise_names, topic_repeats
     if hints is None:
         from . import trends
         hints = trends.trend_hints(brain, log=log)
@@ -97,12 +97,20 @@ def freshen_due(brain, hints: dict | None = None, now=None, log=print) -> int:
                     "this channel never makes)")
                 autopilot.update_item(start, it["id"], **fields)
                 continue
+            names = franchise_names(data)
+            if names:                                # 6 Dec: 'AVENGERS DOOMSDAY TRAILER CCXP Footage Breakdown' (a
+                log(f"fresh topics: {it['id']} kept (the switch '{str(data['topic'])[:60]}' names a protected "
+                    f"franchise: {', '.join(names)})")  # trending video title) reached Ending Decoded at 00:53
+                autopilot.update_item(start, it["id"], **fields)
+                continue
             feeling = str(data.get("feeling") or "").strip().lower()
             why = str(data.get("why") or "")[:300]
-            # 24 Nov: the new topic's own hook and feeling, never the replaced topic's
+            # 24 Nov: the new topic's own hook and feeling, never the replaced topic's. 6 Dec: nor its news headline:
+            # a switch kept the morning news pick's 'IMDb's greatest movie lands on free streaming', and the remake
+            # was told to open with it in a video about another film
             fields.update(topic=str(data["topic"])[:200], angle=str(data.get("angle") or "")[:300],
                           why=why, fresh_at=time.time(), planned_topic=it.get("planned_topic") or it.get("topic"),
-                          now_hook=why or None, feeling=feeling if feeling in FEELINGS else None)
+                          now_hook=why or None, feeling=feeling if feeling in FEELINGS else None, news=None)
             topics.setdefault(it["channel"], {})[it["id"]] = fields["topic"]
             switched += 1
             log(f"fresh topics: {it['id']}: '{it.get('topic')}' -> '{fields['topic']}' ({fields['why'][:80]})")

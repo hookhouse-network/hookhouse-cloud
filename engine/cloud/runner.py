@@ -138,11 +138,10 @@ def _make_and_hand_over(store, start: str, it: dict, log=_log) -> Path:
     except Exception as e:  # noqa: BLE001 - the video still goes up without its training record
         log(f"training record: {type(e).__name__}: {e}")
         training = None
+    from ..weekly import made_topic
     pc_outbox.add(item["id"], folder, {
         "id": item["id"], "start": start, "out_rel": media.rel_out(folder), "file": item.get("file"),
-        "topic": item.get("topic"), "angle": item.get("angle"), "made_at": time.time(),
-        "feeling": item.get("feeling"), "now_hook": item.get("now_hook"),
-        "planned_topic": item.get("planned_topic"), "training": training,
+        **made_topic(item), "made_at": time.time(), "training": training,
         "clip_source": item.get("clip_source"), "clip_skipped": item.get("clip_skipped"),
         "made_as": item.get("made_as")})
     if pc_outbox.flush(store, log):
@@ -273,13 +272,15 @@ def merge_helper(store, log=_log) -> int:
         try:
             it = next((it for s, it in autopilot.items(14, 21) if it["id"] == info.get("id")), None)
             if it and it["status"] not in ("made", "approved", "posted", "scheduled"):
+                from ..weekly import MADE_TOPIC_FIELDS
                 autopilot.update_item(info["start"], info["id"], status="made", made_at=info.get("made_at"),
                                       out_dir=str(ROOT / info["out_rel"]), file=info.get("file"),
-                                      cloud_asset=media.asset_name(info["id"]), topic=info.get("topic"),
-                                      angle=info.get("angle"), error=None, attempts=0, retry_at=None, made_by="pc",
-                                      feeling=info.get("feeling"), now_hook=info.get("now_hook"),
-                                      planned_topic=info.get("planned_topic"), made_as=info.get("made_as"),
-                                      clip_source=info.get("clip_source"))
+                                      cloud_asset=media.asset_name(info["id"]),
+                                      # the topic the PC made, its cleared headline included (a marker written by
+                                      # older code lacks news/fresh_at/why: the plan's own stay)
+                                      **{k: info.get(k) for k in MADE_TOPIC_FIELDS if k in info},
+                                      error=None, attempts=0, retry_at=None, made_by="pc",
+                                      made_as=info.get("made_as"), clip_source=info.get("clip_source"))
                 n += 1
                 done_with = [x for x in [info.get("clip_source"), *(info.get("clip_skipped") or [])] if x]
                 if done_with:                              # 20 Nov: footage the PC cut or found unusable: never again
@@ -875,11 +876,10 @@ def render(budget_min: float = 40, log=_log) -> int:
             item = make_one(start, it, log)
             folder = Path(item["out_dir"])
             media.upload(store, item["id"], folder)
+            from ..weekly import made_topic
             autopilot.update_item(start, item["id"], status="made", made_at=time.time(), out_dir=item["out_dir"],
                                   file=item.get("file"), cloud_asset=media.asset_name(item["id"]), error=None,
-                                  attempts=0, retry_at=None, topic=item.get("topic"), angle=item.get("angle"),
-                                  planned_topic=item.get("planned_topic"), feeling=item.get("feeling"),
-                                  now_hook=item.get("now_hook"), made_by="cloud",
+                                  attempts=0, retry_at=None, **made_topic(item), made_by="cloud",
                                   made_as=item.get("made_as"),             # 22 Nov: a clip in a story slot is judged
                                   clip_source=item.get("clip_source"))     # as a clip (the PC path always sent these)
             made += 1

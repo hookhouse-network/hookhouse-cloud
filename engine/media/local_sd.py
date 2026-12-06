@@ -23,6 +23,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -145,6 +146,29 @@ def available() -> bool:
     return why_not(start=True) is None
 
 
+# 6 Dec: every storyboard prompt ends with "no text, no letters, no words, no captions, no signs, no logos, no
+# watermark" (storyboard.NO_TEXT), written for the cloud models, whose text encoders read a sentence. SD1.5 reads the
+# prompt through CLIP, which has no "no": those are seven more words asking for writing, and at cfg 1.0 (LCM) there is
+# no negative prompt to put them in. 'Text in picture' was a quarter of the PC's redraw reasons (82 of 347 in the PC
+# log) and Ending Decoded's 6 Dec pictures scored 0-3. Short items that only say what NOT to draw (no / not / without
+# / never ...) and meta rules a picture model cannot follow are left out of the PC's prompt; the eyes check still
+# judges every picture.
+_NOT_ITEM = re.compile(r"^(?:no|not|without|never|avoid)\b", re.I)
+_META_ITEM = re.compile(r"^original (?:characters|characters and places|design)(?: only)?$", re.I)
+
+
+def for_clip(prompt: str) -> str:
+    """The prompt as SD1.5's CLIP text encoder should get it (see above)."""
+    from ..ip_guard import ORIGINAL
+    keep = []
+    for part in prompt.replace(ORIGINAL, "").split(","):
+        part = part.strip()
+        if not part or _META_ITEM.match(part) or (_NOT_ITEM.match(part) and len(part.split()) <= 6):
+            continue
+        keep.append(part)
+    return ", ".join(keep)
+
+
 def _size(size: tuple[int, int]) -> tuple[int, int]:
     """SD1.5 draws best near 512 px: 512x896 for a 9:16 Short (the maker scales it up), 896x512 for 16:9."""
     return (512, 896) if size[1] > size[0] else (896, 512)
@@ -164,7 +188,7 @@ def draw(prompt: str, seed: int, size: tuple[int, int] = (1080, 1920)) -> bytes 
     w, h = _size(size)
     with _LOCK, tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "pic.png"
-        args = [str(EXE), "-m", str(MODEL), "-p", prompt[:1500], "--sampling-method", "lcm",
+        args = [str(EXE), "-m", str(MODEL), "-p", for_clip(prompt)[:1500], "--sampling-method", "lcm",
                 "--steps", str(int(c["steps"])), "--cfg-scale", "1.0", "-W", str(w), "-H", str(h),
                 "-t", str(int(c["threads"])), "-s", str(int(seed) % 2_000_000_000), "-o", str(out),
                 "--type", "q8_0"]                                     # 8-bit weights: ~10 % faster, same look

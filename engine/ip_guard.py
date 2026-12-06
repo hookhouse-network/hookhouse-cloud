@@ -13,6 +13,7 @@ or wildlife, space and money prompts would break."""
 from __future__ import annotations
 
 import re
+import unicodedata
 
 RULE = ("Copyright and likeness (every channel): never show copyrighted or trademarked characters, costumes, masks, "
         "logos, vehicles or props from films, TV, comics, cartoons or games, and never a real actor, celebrity or "
@@ -26,7 +27,8 @@ NEUTRAL = "an unnamed original subject"
 
 _NAMES = [
     # Marvel
-    "avengers", "doctor doom", "dr\\.? doom", "iron man", "tony stark", "spider-?man", "peter parker",
+    "avengers", "doctor doom", "dr\\.? doom", "iron man", "tony stark", "spider-?man", "spider-?verse",
+    "miles morales", "gwen stacy", "mysterio", "peter parker",
     "captain america", "thor odinson", "the incredible hulk", "the hulk", "thanos", "black panther", "black widow",
     "wolverine", "x-men", "deadpool", "doctor strange", "scarlet witch", "wanda maximoff", "ant-man",
     "fantastic four", "galactus", "groot", "rocket raccoon", "guardians of the galaxy", "nick fury", "marvel studios",
@@ -36,7 +38,8 @@ _NAMES = [
     "green lantern", "justice league", "catwoman", "lex luthor", "batmobile", "dc comics",
     # Star Wars / sci-fi
     "darth vader", "yoda", "baby yoda", "grogu", "jedi", "sith lord", "stormtroopers?", "lightsabers?",
-    "mandalorian", "chewbacca", "r2-?d2", "c-?3po", "star wars", "star trek", "xenomorph", "t-800",
+    "mandalorian", "chewbacca", "r2-?d2", "c-?3po", "star wars", "star trek", "xenomorph",
+    "t\\-800",                                    # hyphen only (escaped): a 'Model T 800' is not the robot
     # Disney / Pixar / DreamWorks / kids
     "mickey mouse", "minnie mouse", "donald duck", "queen elsa", "anna and elsa", "simba", "mufasa",
     "buzz lightyear", "lightning mcqueen", "finding nemo", "shrek", "despicable me", "spongebob", "patrick star",
@@ -66,11 +69,50 @@ _NAMES = [
     # NOT listed on purpose: Naruto (a Japanese city and its whirlpools), "demon slayer" (Durga in Hindu myth),
     # Son Goku / Sun Wukong (Journey to the West, public domain), Laputa (Gulliver's Travels), "castle in the sky"
 ]
-_RX = re.compile(r"(?<![\w-])(" + "|".join(_NAMES) + r")(?![\w-])", re.I)
+
+# 6 Dec: the topic 'Spider‑Man: Beyond the Spider‑Verse...' was written with non-breaking hyphens (U+2011, as the topic
+# models often type them) and matched no name, so the PC made it (1 h 40 min) and the gate held the video only because
+# its description happened to spell the name with a plain hyphen; the remake kept the topic for the same reason. Text
+# is read the way a viewer reads it: look-alike dashes, quotes and spaces count as plain ones, invisible characters
+# (soft hyphen, zero-width) as nothing, and a name's parts may be joined by a hyphen, a space or (where the name
+# allows it) nothing: 'Spider Man', 'Spider-Man' and 'Spiderman' are one name, as are 'Iron Man' and 'Iron-Man'.
+_FOLD = {**dict.fromkeys(map(ord, "‐‑‒–—―−﹘﹣－"), "-"),
+         **dict.fromkeys(map(ord, "‘’‛ʼ′＇`"), "'"),
+         **dict.fromkeys(map(ord, "­​‌‍⁠﻿"), None)}
+
+
+def plain(text: str) -> str:
+    """The text as the name list reads it (see _FOLD)."""
+    t = unicodedata.normalize("NFKC", text or "").translate(_FOLD)
+    return re.sub(r"\s+", " ", t)
+
+
+def _flex(pattern: str) -> str:
+    """A name pattern whose word breaks ('-' or ' ' outside a [...] set) accept either a hyphen or a space."""
+    out, i, in_set = [], 0, False
+    while i < len(pattern):
+        c = pattern[i]
+        if c == "\\":
+            out.append(pattern[i:i + 2])
+            i += 2
+            continue
+        if in_set:
+            in_set = c != "]"
+            out.append(c)
+        elif c == "[":
+            in_set = True
+            out.append(c)
+        else:
+            out.append("[- ]" if c in "- " else c)
+        i += 1
+    return "".join(out)
+
+
+_RX = re.compile(r"(?<![\w-])(" + "|".join(map(_flex, _NAMES)) + r")(?![\w-])", re.I)
 
 
 def hits(text: str) -> list[str]:
-    return sorted({m.group(0).lower() for m in _RX.finditer(text or "")})
+    return sorted({m.group(0).lower() for m in _RX.finditer(plain(text))})
 
 
 def scrub(prompt: str) -> tuple[str, list[str]]:
@@ -79,6 +121,6 @@ def scrub(prompt: str) -> tuple[str, list[str]]:
     found = hits(prompt)
     if not found:
         return prompt, []
-    clean = _RX.sub(NEUTRAL, prompt)
+    clean = _RX.sub(NEUTRAL, plain(prompt))
     clean = re.sub(rf"({NEUTRAL})(?:[\s,'’s]+{NEUTRAL})+", r"\1", clean, flags=re.I)
     return f"{clean}, {ORIGINAL}", found

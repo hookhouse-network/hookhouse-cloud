@@ -1037,6 +1037,15 @@ CHECKPOINTS = ROOT / "data" / "checkpoints"
 CHECKPOINT_MAX_H = 24
 CHECKPOINT_RESUMES = 2                                 # a kept plan is resumed at most this often
 CK_FIELDS = ("topic", "angle", "why", "feeling", "now_hook", "planned_topic")
+# What a finished make writes back to the shared plan about the topic it used. 6 Dec: the PC replaced a topic
+# (_refresh_topic drops the old topic's news headline and trend-switch time) but only topic/angle/feeling/now_hook/
+# planned_topic went back, so the plan kept the old headline: the remake was told to open with "IMDb's greatest movie
+# lands on free streaming" in a video about another film. A field the make cleared goes back as None.
+MADE_TOPIC_FIELDS = CK_FIELDS + ("news", "fresh_at")
+
+
+def made_topic(item: dict) -> dict:
+    return {k: item.get(k) for k in MADE_TOPIC_FIELDS}
 
 
 def _ck_path(item: dict) -> Path:

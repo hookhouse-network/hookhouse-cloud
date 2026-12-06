@@ -150,6 +150,11 @@ def refresh(brain=None, log=print, session=None) -> int:
             if dup:
                 log(f"news topics {cid}: {it['id']} keeps its topic (the pick repeats '{dup[:60]}')")
                 continue
+            names = weekly.franchise_names(pick)
+            if names:                                   # 6 Dec: the content gate holds these, so they are never made
+                log(f"news topics {cid}: {it['id']} keeps its topic (the pick names a protected franchise: "
+                    f"{', '.join(names)})")
+                continue
             feeling = str(pick.get("feeling") or "").strip().lower()
             used.append(headline)
             # 24 Nov: the new topic's own hook and feeling, never the replaced topic's ('why now: Trending search

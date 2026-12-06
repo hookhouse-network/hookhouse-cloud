@@ -50,6 +50,8 @@ def test_a_clean_story_short_passes_everywhere_it_is_allowed(story, monkeypatch)
     ({"title": ""}, "no title"),
     ({"ai_label": False}, "AI disclosure"),
     ({"title": "Mickey Mouse explains the moon"}, "protected franchise"),
+    ({"title": "The one frame in the Spider‑Verse teaser"}, "protected franchise"),   # 6 Dec: U+2011 hyphen
+    ({"description": "Why Spider Man's mask changed"}, "protected franchise"),            # spelled with a space
     ({"policy_flags": ["gambling"]}, "never-topic"),
 ])
 def test_each_record_problem_blocks(story, change, expect):
