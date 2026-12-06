@@ -62,7 +62,7 @@ def test_every_model_busy_leaves_the_picture_unchecked_and_says_so(pic, monkeypa
     n = len(sb.EYES_MODELS)
     calls = _answers(monkeypatch, [R(503, {}), R(503, {}), R(500, {})] * n)
     v = sb.eyes(p, "n", "s")
-    assert v == {"score": -1, "text": False, "wrong": "", "ok": True} and len(calls) == 3 * n
+    assert v == {"score": -1, "text": False, "wrong": "", "ok": True, "skipped": True} and len(calls) == 3 * n
     assert waits == list(sb.EYES_RETRY_S) * n and "eyes check skipped" in capsys.readouterr().out
 
 

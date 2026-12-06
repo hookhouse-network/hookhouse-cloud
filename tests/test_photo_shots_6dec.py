@@ -34,7 +34,8 @@ def test_outage_shots_are_planned_as_real_photos():
     storyboard.plan(brain, script, get_channel("money_cheat_codes"), "short", log=lambda *a: None, photos=True)
     assert storyboard.PHOTO_RULE in brain.prompts[0] and len(brain.prompts) == 1      # no 'writing' reframe call
     assert [b["shot"] for b in script["beats"]] == ["real", "real"]
-    assert [b["visual"] for b in script["beats"]] == ["photo", "photo"] and script[storyboard.PHOTO_SHOTS] is True
+    assert [b["visual"] for b in script["beats"]] == ["photo", "photo"]
+    assert script[storyboard.PHOTO_SHOTS] == storyboard.PHOTO_PLAN_V
 
 
 def test_with_ai_pictures_the_plan_is_unchanged():
@@ -88,10 +89,42 @@ def test_a_drawing_keeps_the_drawing_question_word_for_word(monkeypatch, tmp_pat
 
 def test_the_maker_asks_real_photos_and_drawings_their_own_question():
     import inspect
-    assert 'real=not str(got.get("source") or "").startswith("ai_")' in inspect.getsource(story)
+    src = inspect.getsource(story)
+    assert 'real = not str(got.get("source") or "").startswith("ai_")' in src
+    assert 'photo_verdict(got, beat, beat.get("_era", ""), real=real)' in src
 
 
 # ------------------------------------------------------------------ a kept drawing plan meets the outage
+import pytest  # noqa: E402
+
+
+@pytest.mark.parametrize("mark, planned_again", [(None, True), (True, True), (storyboard.PHOTO_PLAN_V, False)])
+def test_a_kept_shot_plan_is_planned_again_unless_it_is_todays_photo_plan(monkeypatch, tmp_path, mark, planned_again):
+    """None: planned for drawings; True: the morning's photo rule inside the drawing prompt (searched for one picture,
+    checked another); PHOTO_PLAN_V: today's photo plan, kept as it is."""
+    ch = dict(get_channel("money_cheat_codes"), content_rules={})
+    kept = {"title": "Coinbase fees", "search_phrase": "coinbase fees", story.FOR_PHOTOS: True,
+            "beats": [dict(b, see="a person holding a smartphone", _prompt="x", shot="real") for b in BEATS]}
+    if mark is not None:
+        kept[storyboard.PHOTO_SHOTS] = mark
+    monkeypatch.setattr(story, "_photos_only_now", lambda c: True)
+    monkeypatch.setattr(story, "fit_length", lambda brain, c, s, log: s)
+    monkeypatch.setattr(story, "script_tells", lambda s: False)
+    monkeypatch.setattr(story, "check_words", lambda *a, **k: None)
+    monkeypatch.setattr(story, "check_facts", lambda *a, **k: None)
+    planned = []
+
+    def plan(brain, script, channel, fmt="short", log=print, chunk=40, photos=False):
+        planned.append(photos)
+        return True
+    monkeypatch.setattr(storyboard, "plan", plan)
+    monkeypatch.setattr(story, "ROOT", tmp_path)
+    monkeypatch.setattr(story, "render", lambda *a, **k: (_ for _ in ()).throw(StopIteration))
+    with pytest.raises(StopIteration):
+        story.make(object(), ch, topic="t", script=kept, log=lambda *a: None)
+    assert planned == ([True] if planned_again else [])
+
+
 def test_a_kept_shot_plan_for_drawings_is_planned_again_as_photos(monkeypatch, tmp_path):
     ch = dict(get_channel("money_cheat_codes"), content_rules={})
     kept = {"title": "Coinbase fees", "search_phrase": "coinbase fees", story.FOR_PHOTOS: True,

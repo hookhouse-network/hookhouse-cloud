@@ -1919,8 +1919,17 @@ def find_beat_visual(beat: dict, seconds: float, palette: list[str], work: Path,
             got = None
         if got and beat.get("_prompt") and not got.get("graphic") and got.get("source") != "chart":
             from . import storyboard
-            v = storyboard.photo_verdict(got, beat, beat.get("_era", ""),
-                                         real=not str(got.get("source") or "").startswith("ai_"))
+            real = not str(got.get("source") or "").startswith("ai_")
+            v = storyboard.photo_verdict(got, beat, beat.get("_era", ""), real=real)
+            if real and v.get("skipped"):
+                # 6 Dec: 23 eyes checks got no answer (503 on all three models) and their pictures went in unchecked,
+                # ~10 of them library photos. Of the library photos checked that day ~5 % fitted (14 of ~314), so an
+                # unchecked one is almost surely the wrong picture. A drawing of the planned shot usually fits and keeps
+                # the old rule (kept unchecked); a real photo goes to the next source.
+                log(f"  beat {i + 1}: {got.get('source')} picture not used: the eyes check gave no answer and a real "
+                    "photo is never used unchecked; next source")
+                used.add(str(got.get("path")))
+                continue
             if not (v["ok"] or v["score"] < 0):
                 log(f"  beat {i + 1}: {got.get('source')} picture doesn't show this moment (eyes {v['score']}/10"
                     + (f": {str(v.get('wrong'))[:50]}" if v.get("wrong") else "") + "); next source")
@@ -3476,11 +3485,12 @@ def make(brain, channel: dict, topic: str | None = None, fmt: str = "short", scr
         script = _saga.seed(script, saga, channel.get("language", "en"))
     from . import storyboard                       # owner 15 Nov: every shot shows what is being said
     photos = storyboard.enabled(channel) and fmt == "short" and _photos_only_now(channel)
-    if photos and not script.get(storyboard.PHOTO_SHOTS) and any(b.get("see") for b in script.get("beats") or []):
-        for b in script["beats"]:                  # 6 Dec: a kept shot plan made for drawings is planned again as photos
-            for k in ("see", "_prompt", "shot", "cast", "action", "_era"):
+    if photos and script.get(storyboard.PHOTO_SHOTS) != storyboard.PHOTO_PLAN_V \
+            and any(b.get("see") for b in script.get("beats") or []):
+        for b in script["beats"]:                  # 6 Dec: a kept shot plan made for drawings (or by an older photo
+            for k in ("see", "_prompt", "shot", "cast", "action", "_era"):     # plan) is planned again as photos
                 b.pop(k, None)
-        log("  storyboard: the kept shots were planned for drawings; planning real photos instead")
+        log("  storyboard: the kept shots were planned for drawings or by an older photo plan; planning real photos")
     if storyboard.enabled(channel) and not all(b.get("see") for b in script.get("beats") or []):
         if brain is None:
             from .brain import Brain

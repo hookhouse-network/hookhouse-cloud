@@ -43,7 +43,7 @@ EYES_BUSY = (429, 500, 502, 503, 504)
 EYES_RETRY_S = (4, 12)
 PASS = 7                                          # eyes score (0-10) a picture needs
 
-PLAN_PROMPT = """You are the storyboard artist for a {channel} video ({fmt}). The narration is split into numbered beats.
+_PLAN_TOP = """You are the storyboard artist for a {channel} video ({fmt}). The narration is split into numbered beats.
 For EVERY beat decide what the viewer SEES at that exact moment, so the story is clear even with the sound off.
 
 Video: "{title}"
@@ -55,7 +55,8 @@ Beats:
 Return JSON only:
 {{"bible": {{"era": "time and place of the story, e.g. 'Louisiana, USA, November 1980'",
             "cast": {{"ID": "fixed look of each recurring person/creature/object, 15-25 words, same in every shot"}}}},
-  "shots": [{{"i": 1, "type": "scene|real|number", "see": "...", "cast": ["ID"], "action": "push_in|pan_left|pan_right|drift_up"}}]}}
+"""
+PLAN_PROMPT = _PLAN_TOP + """  "shots": [{{"i": 1, "type": "scene|real|number", "see": "...", "cast": ["ID"], "action": "push_in|pan_left|pan_right|drift_up"}}]}}
 
 Rules for "see" (English, 18-40 words): one concrete filmable moment that matches what the beat SAYS happens - who,
 doing what, where, camera angle (wide/close/aerial/low angle). Show the action itself (the drill piercing the mine, the
@@ -95,13 +96,29 @@ RULES = {
 # the planner still wrote drawing briefs ("a red icon pulses on the blurred screen, casting a crimson glow", "a
 # mechanical hand removes four coins") and the eyes check scored the real photos against them: Money's beats got 0-3/10
 # ("the lighting is blue instead of crimson") and 11 of 12 became word cards; Wild Instinct 7 of 11.
-PHOTO_RULE = ("PICTURES: every shot is a real photo from a free library (Pixabay, Wikimedia, Openverse, GBIF); nothing "
-              "is drawn. For each beat describe a common real photo such a library surely has, in plain words: the "
-              "subject and its setting (a person holding a smartphone, a gorilla in a forest clearing, a supermarket "
-              "aisle, a coastline from above). Real signs, screens and logos are fine. No lighting colours, glows, "
-              "overlays, camera moves or symbols of an idea: nothing only a film crew or an artist could make. "
-              "\"type\" is \"real\" for every beat.")
+# 6 Dec 17:30: with that rule added to the drawing prompt, the planner still followed the drawing rules after it (18-40
+# words, a camera angle, the action itself): "close-up photo of a pile of shiny metallic coins lying next to a white
+# paper coffee cup with a cardboard sleeve on a desk". And the library was searched with the WRITER's query, a different
+# picture ("empty bank vault door"), so the photo found was judged against a shot nobody searched for ("gold bars instead
+# of coins and no coffee cup"): Money 15/15 word cards, Wild Instinct 10/14. Photo shots now get their own prompt: the
+# planner writes the search words and the one-subject photo they find, and the search uses those words.
+PHOTO_PLAN = _PLAN_TOP + """  "shots": [{{"i": 1, "query": "2-5 search words", "see": "...", "cast": ["ID"], "action": "push_in|pan_left|pan_right|drift_up"}}]}}
+
+"""
+PHOTO_RULE = ('Every shot is a real photo from a free library (Pixabay, Wikimedia Commons, Openverse, GBIF); nothing is '
+              'drawn.\nRules for "query": the 2-5 plain words you would type into such a library\'s search box to find '
+              'this photo ("lighthouse rocky coast", "hand holding smartphone", "elephants crossing river"); no camera, '
+              'style or mood words.\nRules for "see" (English, 8-20 words): the photo that search finds, showing what '
+              'the beat SAYS: one main subject in its setting, the way such a library shows it (a lighthouse on a rocky '
+              'coast, a hand holding a smartphone, a herd of elephants crossing a river). Never two things that rarely '
+              'share one photo (a pile of coins beside a coffee cup). No lighting colours, glows, overlays, camera '
+              'moves or symbols of an idea: nothing only a film crew or an artist could make. Real signs, screens and '
+              'logos are fine. A question or a feeling shows the story\'s main subject. Vary the subjects. One entry '
+              'per beat, same order, i = beat number.')
 PHOTO_SHOTS = "_photo_shots"          # the script's shot plan was made for real photos (kept with its checkpoint)
+# the version of that photo plan: 2 = PHOTO_PLAN with its own search words. A kept script with an older photo plan
+# (True: the morning's rule inside the drawing prompt) is planned again in the outage (story.make, runner).
+PHOTO_PLAN_V = 2
 
 
 # 5 Dec (Clutch Tales 02:19, women's basketball): despite the no-faces rule the planner wrote "a close-up of the star's
@@ -217,7 +234,8 @@ def _rules(channel: dict) -> str:
 def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chunk: int = 40,
          photos: bool = False) -> bool:
     """Adds see/cast/shot/action to every beat and script['bible']. One writer call per 40 beats. False = no plan
-    (the old picture search runs unchanged). photos: every shot will be a real library photo (PHOTO_RULE)."""
+    (the old picture search runs unchanged). photos: every shot will be a real library photo (PHOTO_PLAN + PHOTO_RULE);
+    the planner's search words replace the beat's query, so the library is searched for the photo that is checked."""
     beats = script.get("beats") or []
     if not beats or all(b.get("see") for b in beats):
         return bool(beats)
@@ -231,10 +249,12 @@ def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chun
                           for k, b in enumerate(part))
         if bible:
             lines = f"(Keep this bible: {json.dumps(bible, ensure_ascii=False)})\n" + lines
-        prompt = PLAN_PROMPT.format(channel=channel.get("name", channel["id"]), fmt=fmt, title=script.get("title", ""),
-                                    lang=channel.get("language", "en"), era=style.get("visual_era") or "from the story",
-                                    rules=_rules(channel) + ("\n" + PHOTO_RULE if photos else ""), beats=lines,
-                                    max_numbers=max(1, round(len(part) * (0.12 if fmt == "short" else 0.06))))
+        prompt = (PHOTO_PLAN if photos else PLAN_PROMPT).format(
+            channel=channel.get("name", channel["id"]), fmt=fmt, title=script.get("title", ""),
+            lang=channel.get("language", "en"), era=style.get("visual_era") or "from the story", rules=_rules(channel),
+            beats=lines, max_numbers=max(1, round(len(part) * (0.12 if fmt == "short" else 0.06))))
+        if photos:
+            prompt += PHOTO_RULE
         # 30 Nov: a Deep Blue long got 64 of 123 shots planned (a batch came back short) and one failed batch used to
         # abort every batch after it; unplanned beats fall back to the photo search, which for Itihaas' 'ancient' era
         # (Indian, non-stock, painting sources only) rarely fits. A short batch is asked once more (the better answer
@@ -274,10 +294,13 @@ def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chun
             b["shot"] = s.get("type") if s.get("type") in TYPES else "scene"
             if photos:                            # a library photo (a number card would be one more word card, and
                 b["shot"] = "real"                # the no-writing reframe is for drawings: real signs are fine)
+                words = re.sub(r"\s+", " ", str(s.get("query") or "")).strip()
+                if words:                         # searched for the photo that is checked, not the writer's picture
+                    b["query"] = words[:60]
             b["action"] = s.get("action") if s.get("action") in ACTIONS else ""
     script["bible"] = bible
     if photos:
-        script[PHOTO_SHOTS] = True
+        script[PHOTO_SHOTS] = PHOTO_PLAN_V
     from .story import NO_FACES
     sports = channel["id"] in NO_FACES
     _reframe_shots(brain, beats, channel, sports, log)
@@ -760,8 +783,9 @@ def eyes(path: Path, narration: str, see: str, era: str = "", real: bool = False
         j = _verdict(said)
         score = int(float(j.get("score") or 0))
     except Exception as e:  # noqa: BLE001 - checker down / odd answer: don't block (said, never silent)
-        print(f"  eyes check skipped: {str(e)[:80] or type(e).__name__}; the picture is kept unchecked", flush=True)
-        return {"score": -1, "text": False, "wrong": "", "ok": True}
+        print(f"  eyes check skipped: {str(e)[:80] or type(e).__name__}; "
+              + ("a real photo is never used unchecked" if real else "the picture is kept unchecked"), flush=True)
+        return {"score": -1, "text": False, "wrong": "", "ok": True, "skipped": True}   # (a real photo is not: story)
     wrong = str(j.get("wrong") or "").strip()
     wrong = "" if wrong.lower() in ("none", "no", "n/a", "") else wrong
     text = bool(j.get("text"))

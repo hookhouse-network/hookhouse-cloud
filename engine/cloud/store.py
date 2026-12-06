@@ -3,11 +3,17 @@ GitHub's docs). Used for the encrypted state bundle and the finished video folde
 from __future__ import annotations
 
 import os
+import time
 
 import requests
 
 API = "https://api.github.com"
 UPLOADS = "https://uploads.github.com"
+# 6 Dec 17:18: one GitHub 502 while listing the videos release (right after an upload) cost the PC maker its round, and
+# the same answer in a cloud run's state pull costs the whole run; GitHub's 5xx answers are usually gone seconds later.
+# Reads are asked again (uploads have their own retries in pc_outbox).
+GET_BUSY = (502, 503, 504)
+GET_RETRY_S = (3, 10)
 
 
 class StoreError(RuntimeError):
@@ -70,17 +76,25 @@ class Store:
                   "X-GitHub-Api-Version": "2022-11-28"}
         self._rel: dict[str, dict] = {}
 
+    def _get(self, url: str, **kw):
+        """A GET asked again after a busy answer (502/503/504); any other answer is returned as it is."""
+        for wait in GET_RETRY_S + (None,):
+            r = self.s.get(url, **kw)
+            if r.status_code not in GET_BUSY or wait is None:
+                return r
+            time.sleep(wait)
+
     # ----- releases -----
     def release(self, tag: str) -> dict:
         if tag in self._rel:
             return self._rel[tag]
-        r = self.s.get(f"{API}/repos/{self.repo}/releases/tags/{tag}", headers=self.h, timeout=30)
+        r = self._get(f"{API}/repos/{self.repo}/releases/tags/{tag}", headers=self.h, timeout=30)
         if r.status_code == 404:
             r = self.s.post(f"{API}/repos/{self.repo}/releases", headers=self.h, timeout=30,
                             json={"tag_name": tag, "name": f"HookHouse {tag}", "prerelease": True,
                                   "body": "Managed by HookHouse (state / finished videos). Do not edit by hand."})
             if r.status_code == 422 and "already_exists" in r.text:     # 18 Nov: farm machines raced to create it
-                r = self.s.get(f"{API}/repos/{self.repo}/releases/tags/{tag}", headers=self.h, timeout=30)
+                r = self._get(f"{API}/repos/{self.repo}/releases/tags/{tag}", headers=self.h, timeout=30)
         if r.status_code not in (200, 201):
             raise StoreError(f"release {tag}: {r.status_code} {r.text[:200]}")
         self._rel[tag] = r.json()
@@ -90,8 +104,8 @@ class Store:
         rel = self.release(tag)
         out, page = {}, 1
         while True:
-            r = self.s.get(f"{API}/repos/{self.repo}/releases/{rel['id']}/assets", headers=self.h, timeout=30,
-                           params={"per_page": 100, "page": page})
+            r = self._get(f"{API}/repos/{self.repo}/releases/{rel['id']}/assets", headers=self.h, timeout=30,
+                          params={"per_page": 100, "page": page})
             if r.status_code != 200:
                 raise StoreError(f"assets {tag}: {r.status_code}")
             batch = r.json()
@@ -104,8 +118,8 @@ class Store:
         a = self.assets(tag).get(name)
         if not a:
             return None
-        r = self.s.get(f"{API}/repos/{self.repo}/releases/assets/{a['id']}", timeout=300,
-                       headers=dict(self.h, Accept="application/octet-stream"))
+        r = self._get(f"{API}/repos/{self.repo}/releases/assets/{a['id']}", timeout=300,
+                      headers=dict(self.h, Accept="application/octet-stream"))
         if r.status_code != 200:
             raise StoreError(f"download {name}: {r.status_code}")
         return r.content

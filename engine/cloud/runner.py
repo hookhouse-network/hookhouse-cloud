@@ -235,11 +235,13 @@ def _photo_rewrite_due(it: dict) -> bool:
     called it every PC round and used up the kept scripts' resumes in minutes)."""
     try:
         from .. import weekly
-        from ..storyboard import PHOTO_SHOTS
+        from ..storyboard import PHOTO_PLAN_V, PHOTO_SHOTS
         from ..story import FOR_PHOTOS
         rec = weekly._read_checkpoint(it)
-        s = (rec or {}).get("script")               # written AND shot-planned for photos, or the next try changes it
-        return isinstance(s, dict) and not (s.get(FOR_PHOTOS) and s.get(PHOTO_SHOTS))
+        s = (rec or {}).get("script")
+        # written AND shot-planned for photos by today's photo plan (it searches for the photo it checks), or the next
+        # try changes it (6 Dec evening: the morning's photo plans searched for one picture and checked another)
+        return isinstance(s, dict) and not (s.get(FOR_PHOTOS) and s.get(PHOTO_SHOTS) == PHOTO_PLAN_V)
     except Exception as e:  # noqa: BLE001 - unknown: the item waits for the reset (the old rule)
         noted("runner._photo_rewrite_due", e)
         return False
