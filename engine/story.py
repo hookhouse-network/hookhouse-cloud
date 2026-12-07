@@ -421,9 +421,12 @@ def _ref_words(s: str) -> list[str]:
 
 
 def ground_sources(script: dict, titles: list[str]) -> dict:
-    """The reference articles lead the script's sources, so the fact-check reads the text the writer was given."""
+    """The reference articles lead the script's sources, so the fact-check reads the text the writer was given.
+    script['grounded'] keeps them apart from the writer's own sources: their names are the usual names of what the
+    narration tells (check_meta)."""
     if titles:
         script["sources"] = list(dict.fromkeys(list(titles) + [str(s) for s in script.get("sources") or []]))[:6]
+        script["grounded"] = list(dict.fromkeys(str(t) for t in titles))[:6]
     return script
 
 
@@ -910,29 +913,80 @@ hook must not state any fact the narration does not state.
 Narration:
 {narration}
 
-For each numbered item, name a fact in it (a name, number, date, year, season, episode, place, result or event) that
-the narration does not state or that contradicts it. Questions, hooks, opinions and wording are fine; only facts count.
+For each numbered item, list every fact in it (a name, number, date, year, season, episode, place, result or event)
+that the narration does not state or that contradicts it, one entry each. A fact the narration states in other words,
+in another language or script, or rounded counts as stated, and so does the usual name of the event, person or work
+the narration tells; a number, date, year, season or episode counts only when the narration gives it.
+Only facts count: questions, hooks, teasers, opinions and framing words (secret, truth, true story, worst, shocking,
+hidden, trick) are fine, and so are emojis, hashtags, calls to action and the channel and series names ({names}).
 {items}
-Return JSON only: {{"wrong": [{{"n": 1, "fact": "the fact the narration does not state"}}]}} (an empty list when all fit)"""
+Return JSON only: {{"wrong": [{{"n": 1, "words": "the item's exact words that state it", "fact": "the fact the narration
+does not state"}}]}} (an empty list when all fit)"""
 META_FIX_PROMPT = """These parts of a short video's title and description state facts its fact-checked narration does not:
 {problems}
 Narration:
 {narration}
-Rewrite each part so every fact in it is stated in the narration. Keep its language, style and length, and keep the
-search words it starts with when they are true. Return JSON only: {{"fixes": [{{"n": 1, "text": "the rewritten part"}}]}}"""
+Rewrite each part so every fact in it is stated in the narration. Change only what states the wrong fact and keep the
+rest: its hook, emojis, language, style and length (never longer), and the search words it starts with when true.
+Return JSON only: {{"fixes": [{{"n": 1, "text": "the rewritten part"}}]}}"""
 META_FIELDS = (("title", "title"), ("summary", "description"), ("instagram_caption", "caption"),
                ("hook_text", "on-screen hook"))
 META_CHARS = 20000       # a long video's whole narration (~1,500 words), so a fact said late is not reported missing
+# 7 Dec: the first night flagged 13 parts of 7 videos, several of them wrongly: 'Starbucks Bank: The $1.8B Secret'
+# ("secret", while the narration opens 'Is Starbucks secretly an unregulated bank?') became 'Starbucks Bank: $1.8 B on
+# the Apps'; 'True Story' and 'The Truth' (framing), the series name 'Cricket Kisse', 'teaching each other' (the
+# narration: mother bears 'demonstrating how to open doors for their cubs'). The checker now also returns the item's
+# words, and a flag whose every word the narration (or, never a number, the channel/series/grounding article names)
+# already holds is a misread, not a fact.
+META_STOP = frozenset("a an and are as at be by for from has have in is it its of on or that the their this to was "
+                      "were with vs".split())
+META_LABEL = re.compile(r"^\s*(?:\d+\.\s*)?(?:another title|title|description|caption|on-screen hook)\s*:\s*", re.I)
+ODD_SPACES = str.maketrans({"\u00a0": " ", "\u2007": " ", "\u2009": " ", "\u200a": " ", "\u202f": " ",
+                            "\u2010": "-", "\u2011": "-", "\u2012": "-"})
 
 
-def check_meta(brain, script: dict, log=print) -> dict:
+def _same_word(a: str, b: str) -> bool:
+    """'secret' ~ 'secretly', 'teach' ~ 'teaches', 'cars' ~ 'car' (not 'qualifier' ~ 'quality'); numbers and short
+    words must match exactly."""
+    if a == b:
+        return True
+    if min(len(a), len(b)) < 4 or any(c.isdigit() for c in a + b):
+        return a.rstrip("s") == b.rstrip("s")
+    same = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+    return same >= max(4, max(len(a), len(b)) - 3)
+
+
+def _meta_misread(words: str, item: str, narration: str, names=()) -> bool:
+    """True when the flagged words are the item's own and every one of them is already in the narration, or (not a
+    number) in the names: the channel, series and source article names ('Called Shot' for a narration grounded on
+    "Babe Ruth's called shot"). A paraphrase or a hook word the checker took for a new fact. Words that are not the
+    item's own prove nothing, and a number counts only when the narration says it ('Season 2' from a source named
+    'The Last of Us season 2' does not), so those flags stand."""
+    toks = [w for w in re.findall(r"\w+", str(words or "").lower())
+            if w not in META_STOP and (len(w) > 1 or w.isdigit())]
+    own = set(re.findall(r"\w+", item.lower()))
+    if not toks or not all(t in own for t in toks):
+        return False
+    said = set(re.findall(r"\w+", narration.lower()))
+    named = set(re.findall(r"\w+", " ".join(str(n or "") for n in names).lower()))
+    return all(any(_same_word(t, h) for h in said)
+               or (not any(c.isdigit() for c in t) and any(_same_word(t, h) for h in named)) for t in toks)
+
+
+def check_meta(brain, script: dict, log=print, names=(), sources=()) -> dict:
     """The title, description, caption and on-screen hook may state only facts the (fact-checked) narration states:
     one checker call names the facts they add; a wrong title gives way to the first fitting title option (else it is
     rewritten), a wrong title option is dropped, and the other wrong parts are rewritten from the narration in one
-    writer call. Marked _meta_check so a kept script is not checked twice; never stops a video (the gate still runs)."""
+    writer call. names: the channel and series names (not facts); sources: the articles the script was grounded on
+    (their names are the usual names of what it tells; used only to clear a flag on their words, never a number, and
+    kept out of the checker's prompt: a source named 'The Last of Us season 2' made it pass 'Season 2' on a narration
+    of the Season 1 ending). Marked _meta_check so a kept script is not checked twice; never stops a video (the gate
+    still runs)."""
     narration = " ".join(str(b.get("narration") or "") for b in script.get("beats") or []).strip()
     if brain is None or not narration:
         return script
+    names = tuple(str(n).strip() for n in names or () if str(n or "").strip())
+    sources = tuple(str(n).strip() for n in sources or () if str(n or "").strip())
     items = [(key, label, str(script.get(key) or "").strip()) for key, label in META_FIELDS
              if str(script.get(key) or "").strip()]
     title = str(script.get("title") or "").strip()
@@ -942,24 +996,35 @@ def check_meta(brain, script: dict, log=print) -> dict:
         return script
     listing = "\n".join(f"{n}. {label}: {text[:500]}" for n, (_, label, text) in enumerate(items, 1))
     try:
-        data, _ = brain.ask_json("checker", META_PROMPT.format(narration=narration[:META_CHARS], items=listing),
-                                 temperature=0.0)
+        data, _ = brain.ask_json("checker", META_PROMPT.format(narration=narration[:META_CHARS], items=listing,
+                                                               names=", ".join(names) or "none"), temperature=0.0)
     except Exception as e:  # noqa: BLE001 - the video still goes to the gate
         log(f"Title/description check skipped ({type(e).__name__}: {str(e)[:80]})")
         return script
-    wrong: dict[int, str] = {}
+    wrong: dict[int, list[str]] = {}
+    misread: list[str] = []
     for w in (data if isinstance(data, dict) else {}).get("wrong") or []:
         try:
             k = int(w.get("n")) - 1
         except (AttributeError, TypeError, ValueError):
             continue
-        if 0 <= k < len(items) and str(w.get("fact") or "").strip():
-            wrong[k] = str(w["fact"]).strip()
-    script = dict(script, _meta_check={"checked": True, "wrong": [f"{items[k][1]}: {v}" for k, v in wrong.items()]})
+        fact = str(w.get("fact") or "").strip()
+        if not (0 <= k < len(items) and fact):
+            continue
+        words = str(w.get("words") or "").strip() or fact        # a short answer may name only the words
+        if _meta_misread(words, items[k][2], narration, names + sources):
+            misread.append(f"{items[k][1]} '{words[:40]}'")
+            continue
+        wrong.setdefault(k, []).append(fact)
+    script = dict(script, _meta_check={"checked": True,
+                                       "wrong": [f"{items[k][1]}: {v}" for k, fs in wrong.items() for v in fs],
+                                       **({"ignored": misread} if misread else {})})
+    if misread:
+        log(f"Title/description: {len(misread)} flag(s) ignored (the narration already says it): " + "; ".join(misread))
     if not wrong:
         return script
     log("Title/description: facts the narration does not state: "
-        + "; ".join(f"{items[k][1]} '{items[k][2][:50]}' ({v[:60]})" for k, v in wrong.items()))
+        + "; ".join(f"{items[k][1]} '{items[k][2][:50]}' ({'; '.join(fs)[:90]})" for k, fs in wrong.items()))
     bad_opts = {items[k][2] for k in wrong if items[k][0] == "title_options"}
     opts = [o for o in dict.fromkeys(str(t).strip() for t in script.get("title_options") or [])
             if o and o not in bad_opts]
@@ -977,8 +1042,9 @@ def check_meta(brain, script: dict, log=print) -> dict:
     if redo:
         try:
             data, _ = brain.ask_json("writer", META_FIX_PROMPT.format(
-                problems="\n".join(f"{n}. {items[k][1]}: {items[k][2][:500]}\n   not in the narration: {wrong[k]}"
-                                   for n, k in enumerate(redo, 1)), narration=narration[:META_CHARS]), temperature=0.3)
+                problems="\n".join(f"{n}. {items[k][1]}: {items[k][2][:500]}\n"
+                                   f"   not in the narration: {'; '.join(wrong[k])}" for n, k in enumerate(redo, 1)),
+                narration=narration[:META_CHARS]), temperature=0.3)
         except Exception as e:  # noqa: BLE001
             log(f"Title/description: rewrite failed ({type(e).__name__}: {str(e)[:80]})")
             data = {}
@@ -987,10 +1053,12 @@ def check_meta(brain, script: dict, log=print) -> dict:
                 k = redo[int(f.get("n")) - 1]
             except (AttributeError, IndexError, TypeError, ValueError):
                 continue
-            text = str(f.get("text") or "").strip()
+            text = re.sub(r"[ \t]+", " ", str(f.get("text") or "").translate(ODD_SPACES)).strip()
+            text = META_LABEL.sub("", text, count=1).strip()     # 7 Dec: 'description: The Starbucks bank ...'
             if text and text != items[k][2]:
                 script[items[k][0]] = text
-                log(f"Title/description: {items[k][1]} rewritten from the narration")
+                log(f"Title: '{text}' (rewritten from the narration)" if items[k][0] == "title"
+                    else f"Title/description: {items[k][1]} rewritten from the narration")
     script["title_options"] = list(dict.fromkeys([str(script.get("title") or "")] + opts)) if script.get("title") \
         else opts
     return script
@@ -3581,7 +3649,11 @@ def make(brain, channel: dict, topic: str | None = None, fmt: str = "short", scr
         if brain is None:                          # 6 Dec: the title and description say only what the narration says
             from .brain import Brain
             brain = Brain()
-        script = check_meta(brain, script, log)
+        was = script.get("title")
+        script = check_meta(brain, script, log, names=(channel.get("name"), script.get("series")),
+                            sources=script.get("grounded") or ())
+        if fmt == "short" and script.get("title") != was:  # 7 Dec: a rewritten title came back 46 characters (best
+            script = shorten_title(brain, script, log)     # 20-40: -7 points held The Heidi Game Short at 79/85)
     script = cap_long_beats(script, fmt, log)      # 4 Dec: a long video's beats fit its picture budget
     if saga:                                       # P3s: the saga's cast looks + era before the shot plan, Part N title
         from . import saga as _saga

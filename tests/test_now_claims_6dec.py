@@ -134,5 +134,7 @@ def test_no_brain_or_a_failing_checker_never_stops_the_video():
 def test_make_checks_titles_once_after_the_facts():
     src = inspect.getsource(story.make)
     at = src.index("check_facts(channel, script)")
-    assert src.index("check_meta(brain, script, log)") > at
-    assert 'not script.get("_meta_check")' in src[at:src.index("check_meta(brain, script, log)")]
+    assert src.index("check_meta(brain, script, log") > at
+    assert 'not script.get("_meta_check")' in src[at:src.index("check_meta(brain, script, log")]
+    after = src[src.index("check_meta(brain, script, log"):]                  # 7 Dec: a rewritten Short title is
+    assert after.index("shorten_title(brain, script, log)") < after.index("cap_long_beats")   # fitted to 20-40 again

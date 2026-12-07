@@ -127,9 +127,17 @@ def _mmss(t: float) -> str:
     return f"{int(t // 60)}:{int(t % 60):02d}"
 
 
+def hold_text(hold: float, hook: float) -> str:
+    """'85% still watching at 3 s'. YouTube's watch ratio counts replays, so a looping Short passes 100% (6 Dec
+    reviews: '135% still watching at 3 s', more viewers than views); above 100% the line says what it means."""
+    if hold > 1.0:
+        return f"{hold:.0%} watch ratio at {hook:.0f} s (above 100%: replays outnumber the viewers who left)"
+    return f"{hold:.0%} still watching at {hook:.0f} s"
+
+
 def lesson(title: str, fmt: str, a: dict, line_at=lambda t: "") -> str:
     hook = HOOK_S.get(fmt, 3.0)
-    parts = [f"Retention ({fmt}, \"{title[:60]}\"): {a['hook_hold']:.0%} still watching at {hook:.0f} s"]
+    parts = [f"Retention ({fmt}, \"{title[:60]}\"): {hold_text(a['hook_hold'], hook)}"]
     for t, size in a["drops"]:
         line = line_at(t)
         parts.append(f"lost {size:.0%} at {_mmss(t)}" + (f" during \"{line}\"" if line else ""))
@@ -232,7 +240,7 @@ def report_lines(conn, channels: list[str]) -> list[str]:
         s = summary(conn, ch)
         for fmt, d in s.items():
             hook = HOOK_S[fmt]
-            txt = f"  RETENTION {fmt}: {d['hook_hold']:.0%} still watching at {hook:.0f} s (median of {d['videos']})"
+            txt = f"  RETENTION {fmt}: {hold_text(d['hook_hold'], hook)} (median of {d['videos']})"
             if d.get("drop_at") is not None:
                 txt += f", biggest drop usually {d['drop_at']:.0%} of the way in"
             lines.append(f"{ch}:{txt}")
