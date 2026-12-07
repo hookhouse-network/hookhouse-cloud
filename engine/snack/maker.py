@@ -280,6 +280,7 @@ MADE_WITH = {   # the description's "how it was made" line (true per format)
     "colorsort": "Drawn and animated from scratch in code, no AI. Every note is played by a swap.",
 }
 CTA_DEFAULT = ("Which rule should we try next? 👇",)
+CAP_S_TEXT = "12-second"          # spiral.CAP_S: the per-try clock the viewer sees
 
 
 def cta_for(fmt: str) -> tuple[str, ...]:
@@ -303,7 +304,9 @@ def describe(spec: dict, info: dict) -> str:
         rule = {"speed": "starts faster", "size": "is smaller", "boost": "gets a bigger boost"}.get(spec.get("rule"),
                                                                                                     "changes")
         return (f"0:00 A glowing ball drops into a neon spiral with the question on screen. It tries to reach the "
-                f"center {info.get('attempts', 'several')} times; every try the ball {rule}, ricocheting off the rings. "
+                f"center {info.get('attempts', 'several')} times, with a {CAP_S_TEXT} clock on screen for each try "
+                f"(a try fails when the clock hits 0 or the ball stops); every try the ball {rule}, ricocheting off the "
+                f"rings. "
                 f"The last try breaks through to the center at {_mmss(info.get('win_at'))}: a flash and a chord.{tune} "
                 f"{total:.0f} s, the end loops back to the start.")
     if fmt == "multiply":

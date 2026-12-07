@@ -17,6 +17,9 @@ CX, CY = 540.0, 960.0
 R_GUIDE, R_WIN = 486.0, 62.0
 THICK = 24.0
 SUB = 240                     # physics steps per second
+# 8 Dec: a viewer wrote "Rules unclear. Failure condition not specified." A try ends when its time runs out
+# (CAP_S) or the ball stops; the screen now shows the seconds left and why a try failed.
+CAP_S = 12.0
 
 
 def build_spiral(n_target: int = 260, r0: float = 70.0, pitch: float = 58.0, r_max: float = 470.0) -> np.ndarray:
@@ -119,7 +122,7 @@ RULES = {
 }
 
 
-def run_attempt(segs: np.ndarray, rule: str, value: float, seed: int, cap_s: float = 12.0) -> Attempt:
+def run_attempt(segs: np.ndarray, rule: str, value: float, seed: int, cap_s: float = CAP_S) -> Attempt:
     rng = np.random.default_rng(seed)
     speed, r, mult = 520.0, 13.0, 1.025
     if rule == "speed":
@@ -198,6 +201,12 @@ class Particles:
             cv2.fillConvexPoly(layer, pts, (int(c[0]), int(c[1]), int(c[2])), cv2.LINE_AA)
 
 
+def time_left(local: float, frozen: bool, attempt: "Attempt") -> float:
+    """Whole seconds left on this try's clock (rounded up while running; frozen at the end of the try)."""
+    used = attempt.duration if frozen else min(local, attempt.duration)
+    return float(max(0, math.ceil(CAP_S - used - 1e-9)))
+
+
 def render(spec: dict, writer, fps: int, mascot_sprite: np.ndarray | None, log=print) -> dict:
     """spec: rule, attempts, seed, hue_shift, melody, instrument. Returns timeline info for audio + meta."""
     rng = np.random.default_rng(spec["seed"])
@@ -245,6 +254,8 @@ def render(spec: dict, writer, fps: int, mascot_sprite: np.ndarray | None, log=p
     rule_small = text_sprite(label["hook"], "Poppins Black", 50, stroke=7)
     hook_big = text_sprite(label["hook"], "Poppins ExtraBold", 42, stroke=0, shadow=0, align="left")
     win_banner = text_sprite(f"MADE IT ON TRY {len(attempts)}!", "Poppins Black", 96, fill="#22C55E", stroke=10)
+    fail_banner = {0: text_sprite("TIME'S UP!", "Poppins Black", 96, fill="#EF4444", stroke=10),
+                   -1: text_sprite("STUCK!", "Poppins Black", 96, fill="#EF4444", stroke=10)}
     n_frames = int(total * fps)
     prev_alive = None
     win_started = False
@@ -296,6 +307,10 @@ def render(spec: dict, writer, fps: int, mascot_sprite: np.ndarray | None, log=p
                 cv2.addWeighted(frame, 1 - 0.6 * a, np.full_like(frame, 255), 0.6 * a, 0, dst=frame)
             if abs(g - 0.35) < 0.5 / fps:
                 sfx_events.append((tv, "rebuild"))
+            banner = fail_banner.get(cur.outcome)
+            if banner is not None and g < 0.8:
+                from .canvas import pop_scale
+                blit(frame, banner, W / 2, CY, scale=pop_scale(g, 0.2, 1.12))
         if is_win and tv >= win_end - slow_len:             # win: burst + camera push-in + banner
             if not win_started:
                 win_started = True
@@ -320,6 +335,7 @@ def render(spec: dict, writer, fps: int, mascot_sprite: np.ndarray | None, log=p
         val = cur.rule_value
         stat = (f"{label['label']}: {val:.0f} {label['unit']}" if rule != "boost"
                 else f"{label['label']}: +{val:.1f}{label['unit']}")
+        stat += f"  ·  {time_left(local, in_gap or (is_win and tv >= win_end - slow_len), cur):.0f}s left"
         blit(frame, text_sprite(stat, "Poppins ExtraBold", 38, stroke=4), W / 2, 428, alpha=0.8)
         writer.write(frame)
     return {"total": total, "events": events, "sfx": sfx_events, "attempts": len(attempts),

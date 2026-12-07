@@ -70,7 +70,8 @@ Category: {category}. {topic_line}
 Difficulty rises: questions 1-2 easy, 3-4 medium, 5-6 hard, 7 very hard.
 Rules: each question is at most 9 words; each answer is 1-3 words; every answer must be 100% true and the only
 correct answer (no trick questions, no opinions, nothing about living private people, no brands, no dates that
-change). Use simple words. Write 9 questions so weak ones can be dropped.
+change). Use simple words. A question never contains its own answer. Write 9 questions so weak
+ones can be dropped.
 The hook dares the viewer to get all 7 right in THIS quiz (never a fact, a joke or a question the quiz doesn't ask).
 The titles say what the quiz is about as a challenge (max 8 words, plain words, one emoji at most).
 Return JSON only: {{"hook": "max 7 words, e.g. Only 1% get all 7. Ready?", "questions": [{{"q": "...", "a": "...",
@@ -82,10 +83,26 @@ answer. Be strict.
 Return JSON only: {{"bad": [indexes of wrong, doubtful or ambiguous items]}}"""
 
 
+GIVE_STOP = {"the", "and", "of", "a", "an", "in", "on", "to", "is", "it"}
+
+
+def gives_away(q: str, a: str) -> bool:
+    """True when the question already says its whole answer ("What color is the Red Sea?" -> "Red", "Which animal is
+    tallest, the giraffe?" -> "Giraffe"). An answer that only repeats the category word ("largest ocean" ->
+    "Pacific Ocean") still asks something. 8 Dec: a viewer on an animal quiz wrote "You literally gave us all the
+    answers". Short words (numbers, under 4 letters) count only as whole words; longer ones also by stem (giraffes)."""
+    qw = set(re.findall(r"[a-z0-9]+", str(q).lower()))
+    words = [w for w in re.findall(r"[a-z0-9]+", str(a).lower()) if w not in GIVE_STOP]
+
+    def said(w: str) -> bool:
+        return w in qw or (len(w) >= 4 and any(x.startswith(w[:max(4, len(w) - 2)]) for x in qw if len(x) >= 4))
+    return bool(words) and all(said(w) for w in words)
+
+
 def write_quiz(brain, category: str, topic: str | None = None) -> dict:
     data, res = brain.ask_json("writer", QUIZ_PROMPT.format(
         category=category, topic_line=f"Theme idea: {topic}." if topic else ""), temperature=0.8)
-    qs = [q for q in data.get("questions", []) if q.get("q") and q.get("a")]
+    qs = [q for q in data.get("questions", []) if q.get("q") and q.get("a") and not gives_away(q["q"], q["a"])]
     try:
         items = "\n".join(f"{i}. Q: {q['q']} A: {q['a']}" for i, q in enumerate(qs))
         verdict, _ = brain.ask_json("checker", CHECK_PROMPT.format(items=items), temperature=0.0)

@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS comments (
     n INTEGER PRIMARY KEY AUTOINCREMENT, platform TEXT, comment_id TEXT UNIQUE, channel TEXT, video_id TEXT,
     item_id TEXT, author TEXT, text TEXT, published REAL, likes INTEGER, kind TEXT, idea TEXT, draft TEXT,
     status TEXT, fetched_at REAL, replied_at REAL, reply_id TEXT);
+CREATE TABLE IF NOT EXISTS video_about (video_id TEXT PRIMARY KEY, about TEXT, fetched_at REAL);
 """
 KINDS = ("question", "idea", "praise", "correction", "criticism", "spam", "abuse", "other")
 DAYS_BACK, KEEP_DAYS, FETCH_MAX, DIGEST_MAX, REPLY_MAX = 7, 30, 60, 6, 20
@@ -61,13 +62,16 @@ For each viewer comment below, return JSON:
 {{"comments": [{{"n": <number>, "kind": "question|idea|praise|correction|criticism|spam|abuse|other",
   "idea": "a video topic the viewer asks for, else empty",
   "reply": "a short, warm reply (max 200 characters) in the comment's own language"}}]}}
-Rules for replies: sound like a friendly human from the channel; answer questions only with facts you are sure of
-(else thank them and say you'll look into it); thank corrections and say you'll check; never argue; no links,
+Rules for replies: sound like a friendly human from the channel; answer a question from its video's title and
+description when they hold the answer (the song, the rules, the number); otherwise only with facts you are sure of,
+else just thank them warmly (never promise to check, look into it or answer later: nobody will follow up); thank
+corrections and say you'll check; never argue; no links,
 no @mentions, no promises of dates, giveaways or money, no personal details, nothing about politics, religion
 disputes, adult topics or gambling. Spam and abuse get an empty reply.
 
-Comments:
+{videos}Comments:
 {rows}"""
+ABOUT_CHARS = 500
 
 
 def connect(path: Path | None = None) -> sqlite3.Connection:
@@ -124,6 +128,48 @@ def fetch_instagram(channel_id: str, media_id: str, session=HTTP) -> list[dict]:
             for x in r.get("data") or [] if x.get("id")]
 
 
+def fetch_about(platform: str, channel_id: str, video_id: str, session=HTTP) -> str:
+    """The video's own title + description (YouTube, 1 unit) or caption (Instagram), so a reply can answer from it.
+    7 Dec: a viewer asked "What's the song" on a Brain Snack Short whose description names the melody (public
+    domain); with no video context the drafted reply was "We'll check which song was used and let you know soon"."""
+    if platform == "youtube":
+        from .publish import add_quota, quota_ok, yt_access_token
+        tok = yt_access_token(channel_id, session)
+        if not tok or not quota_ok(1):
+            return ""
+        r = session.get(f"{YT}/videos", headers={"Authorization": f"Bearer {tok}"}, timeout=30,
+                        params={"part": "snippet", "id": video_id})
+        add_quota(1)
+        if getattr(r, "status_code", 200) != 200:
+            return ""
+        items = (r.json() or {}).get("items") or []
+        sn = (items[0].get("snippet") or {}) if items else {}
+        text = f"{sn.get('title', '')}\n{sn.get('description', '')}"
+    else:
+        from .publish import GRAPH, IG_GRAPH, meta_creds
+        c = meta_creds(channel_id)
+        if not c:
+            return ""
+        host = IG_GRAPH if c.get("login") == "instagram" else GRAPH
+        r = session.get(f"{host}/{video_id}", timeout=30,
+                        params={"fields": "caption", "access_token": c["access_token"]}).json()
+        text = "" if r.get("error") else str(r.get("caption") or "")
+    text = re.sub(r"https?://\S+|www\.\S+", "", text)
+    return re.sub(r"\s+", " ", text).strip()[:ABOUT_CHARS]
+
+
+def remember_about(conn, video_id: str, about: str) -> None:
+    if about:
+        conn.execute("INSERT OR REPLACE INTO video_about(video_id, about, fetched_at) VALUES (?,?,?)",
+                     (video_id, about, time.time()))
+        conn.commit()
+
+
+def known_about(conn, video_id: str) -> str:
+    row = conn.execute("SELECT about FROM video_about WHERE video_id=?", (video_id,)).fetchone()
+    return row[0] if row else ""
+
+
 def store(conn, rows: list[dict], channel: str, video_id: str, item_id: str = "") -> int:
     n = 0
     for r in rows:
@@ -164,19 +210,31 @@ def _rules(text: str) -> str:
 def classify(conn, brain=None, log=print) -> int:
     """Labels new comments and drafts replies (one AI call per channel); rules only when no AI answers."""
     from .config import channel as get_channel
-    rows = conn.execute("SELECT n, channel, text FROM comments WHERE status='new' ORDER BY n LIMIT 120").fetchall()
+    rows = conn.execute("SELECT n, channel, text, video_id FROM comments WHERE status='new' ORDER BY n LIMIT 120"
+                        ).fetchall()
     by_ch: dict[str, list] = {}
-    for n, ch, text in rows:
+    vid_of: dict[int, str] = {}
+    for n, ch, text, vid in rows:
         by_ch.setdefault(ch, []).append((n, text))
+        vid_of[n] = vid or ""
     done = 0
     for cid, items in by_ch.items():
         labels: dict[int, dict] = {}
         if brain is not None:
             try:
                 ch = get_channel(cid)
+                videos, tag, lines = [], {}, []
+                for n, t in items:
+                    vid = vid_of.get(n, "")
+                    about = known_about(conn, vid) if vid else ""
+                    if about and vid not in tag:
+                        tag[vid] = f"V{len(tag) + 1}"
+                        videos.append(f"{tag[vid]}: {about}")
+                    lines.append(f"{n}. " + (f"(on {tag[vid]}) " if vid in tag else "") + t[:400])
+                block = ("Videos (title, then description):\n" + "\n".join(videos) + "\n\n") if videos else ""
                 data, _ = brain.ask_json("manager", PROMPT.format(
                     lang="Hindi" if ch.get("language") == "hi" else "English", name=ch.get("name", cid),
-                    niche=ch.get("niche", ""), rows="\n".join(f"{n}. {t[:400]}" for n, t in items)), temperature=0.4)
+                    niche=ch.get("niche", ""), videos=block, rows="\n".join(lines)), temperature=0.4)
                 labels = {int(x.get("n")): x for x in data.get("comments", []) if str(x.get("n", "")).isdigit()}
             except Exception as e:  # noqa: BLE001 - the rules below still sort them
                 log(f"comments: AI labelling for {cid} failed ({str(e)[:80]})")
@@ -334,7 +392,13 @@ def daily(brain=None, log=print, session=HTTP, conn=None, send=None, videos=None
         except Exception as e:  # noqa: BLE001
             log(f"comments {v['id']}: {str(e)[:100]}")
             continue
-        new += store(conn, rows, v["channel"], v["id"], v.get("item", ""))
+        got = store(conn, rows, v["channel"], v["id"], v.get("item", ""))
+        new += got
+        if got and not known_about(conn, v["id"]):
+            try:
+                remember_about(conn, v["id"], fetch_about(v["platform"], v["channel"], v["id"], session))
+            except Exception as e:  # noqa: BLE001 - a reply without the video's text is still drafted
+                log(f"comments {v['id']}: video text unavailable ({str(e)[:80]})")
     labelled = classify(conn, brain, log) if new else 0
     sent = digest(conn, send, log)
     return {"videos": calls, "new": new, "labelled": labelled, "sent": sent}
