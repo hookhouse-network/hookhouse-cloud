@@ -47,7 +47,7 @@ KNOWN = [
      r"Service Unavailable|Bad Gateway",
      "self", "A network or platform blip. Retried automatically."),
     # 11 Dec: Brain Snack's Threads posts failed 103 times as a "code" fault on Meta's account checkpoint
-    (r"till you log in to www\.threads\.com|follow the instructions given|checkpoint_required", "owner",
+    (r"cannot access the app till you log in|follow the instructions given|checkpoint_required", "owner",
      "Meta paused this account's app access until someone signs in: open threads.com (or the Threads app) signed in "
      "as this channel and follow the steps it shows (usually a security check). Posting resumes by itself after; "
      "until then the system tries once a day."),

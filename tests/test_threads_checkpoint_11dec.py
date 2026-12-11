@@ -52,3 +52,8 @@ def test_threads_own_answer_is_reported_when_instagram_has_no_link(tmp_path, mon
     acts = pub.upload_item(it, dry_run=False, platforms=("instagram", "threads"))
     th = [a for a in acts if a.platform == "threads"][0]
     assert not th.done and "till you log in" in th.result["error"]
+
+
+def test_a_cut_off_checkpoint_message_is_still_recognised():
+    cut = "{'message': 'Error validating access token: You cannot access the app till you log in to w"
+    assert heal.classify(cut)[0] == "owner" and governor.META_REFUSED.search(cut)
