@@ -1254,16 +1254,20 @@ def upload_item(it: dict, dry_run: bool = True, session=HTTP, platforms=("youtub
                         # it used to fall through to "Instagram gave no video link" and queue a high heal item
                         return post_video(it["channel"], "", text, session=session, dry_run=True, item_id=it["id"])
                     link = share_link(reel_file) if _live(session) else None
+                    first = None
                     if link:
                         url, cleanup = link
                         try:
-                            a = post_video(it["channel"], url, text, session=session, dry_run=False, item_id=it["id"])
+                            first = post_video(it["channel"], url, text, session=session, dry_run=False,
+                                               item_id=it["id"])
                         finally:
                             cleanup()
-                        if a.done:
-                            return a
+                        if first.done:
+                            return first
                     url = ig_video_url(it["channel"], media_id, session=session) if media_id else None
                     if not url:
+                        if first is not None:     # 11 Dec: Threads' own answer is the reason (a login checkpoint
+                            return first          # was reported as "no video link" and filed as a code fault)
                         a = Action("threads", it["channel"], it["id"], "publish Threads video")
                         a.result = {"error": "Instagram gave no video link to pass on to Threads"}
                         _log(a)

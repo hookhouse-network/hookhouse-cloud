@@ -46,6 +46,11 @@ KNOWN = [
     (r"timed? ?out|ConnectionError|ConnectTimeout|ReadTimeout|RemoteDisconnected|temporarily|50[234]|"
      r"Service Unavailable|Bad Gateway",
      "self", "A network or platform blip. Retried automatically."),
+    # 11 Dec: Brain Snack's Threads posts failed 103 times as a "code" fault on Meta's account checkpoint
+    (r"till you log in to www\.threads\.com|follow the instructions given|checkpoint_required", "owner",
+     "Meta paused this account's app access until someone signs in: open threads.com (or the Threads app) signed in "
+     "as this channel and follow the steps it shows (usually a security check). Posting resumes by itself after; "
+     "until then the system tries once a day."),
     (r"invalid_grant|token (has )?expired|expired token|Session has expired|OAuthException.*(190|463|467)|"
      r"unauthori[sz]ed|401", "owner",
      "The login for this account expired. Open Telegram > Setup and reconnect it (one tap on the consent screen)."),

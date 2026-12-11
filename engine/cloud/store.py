@@ -14,6 +14,8 @@ UPLOADS = "https://uploads.github.com"
 # Reads are asked again (uploads have their own retries in pc_outbox).
 GET_BUSY = (502, 503, 504)
 GET_RETRY_S = (3, 10)
+GONE_WAIT_S = (5, 20)        # 11 Dec: an asset being replaced (delete, then upload) is listed again
+TMP = "tmp."                 # 11 Dec: uploads go up as tmp.<ms>.<name> and are renamed when complete
 
 
 class StoreError(RuntimeError):
@@ -100,7 +102,10 @@ class Store:
         self._rel[tag] = r.json()
         return self._rel[tag]
 
-    def assets(self, tag: str) -> dict[str, dict]:
+    def assets(self, tag: str, raw: bool = False) -> dict[str, dict]:
+        """The release's finished assets by name. 11 Dec: an upload that GitHub answered with a 500 stays listed as
+        state "starter" and every download of it is a 404; the cloud read that broken state.bin for a day and every
+        run failed. Unfinished assets and the temporary upload names (TMP) are left out unless raw=True."""
         rel = self.release(tag)
         out, page = {}, 1
         while True:
@@ -109,37 +114,58 @@ class Store:
             if r.status_code != 200:
                 raise StoreError(f"assets {tag}: {r.status_code}")
             batch = r.json()
-            out.update({a["name"]: a for a in batch})
+            out.update({a["name"]: a for a in batch
+                        if raw or (a.get("state", "uploaded") == "uploaded" and not a["name"].startswith(TMP))})
             if len(batch) < 100:
                 return out
             page += 1
 
     def get(self, tag: str, name: str) -> bytes | None:
-        a = self.assets(tag).get(name)
-        if not a:
-            return None
-        r = self._get(f"{API}/repos/{self.repo}/releases/assets/{a['id']}", timeout=300,
-                      headers=dict(self.h, Accept="application/octet-stream"))
-        if r.status_code != 200:
-            raise StoreError(f"download {name}: {r.status_code}")
-        return r.content
+        """The asset's bytes, None when there is no such asset. 11 Dec: a save replaces an asset (delete, then
+        upload), so a reader that listed the old one got "download state.bin: 404"; a 404 lists the assets again
+        and takes the new copy (GONE_WAIT_S apart). Other refusals raise at once."""
+        for wait in GONE_WAIT_S + (None,):
+            a = self.assets(tag).get(name)
+            if not a:
+                return None
+            r = self._get(f"{API}/repos/{self.repo}/releases/assets/{a['id']}", timeout=300,
+                          headers=dict(self.h, Accept="application/octet-stream"))
+            if r.status_code == 200:
+                return r.content
+            if r.status_code != 404 or wait is None:
+                raise StoreError(f"download {name}: {r.status_code}")
+            time.sleep(wait)
 
     def delete(self, tag: str, name: str) -> bool:
-        a = self.assets(tag).get(name)
+        a = self.assets(tag, raw=True).get(name)
         if not a:
             return False
         r = self.s.delete(f"{API}/repos/{self.repo}/releases/assets/{a['id']}", headers=self.h, timeout=30)
         return r.status_code == 204
 
     def put(self, tag: str, name: str, data: bytes, content_type: str = "application/octet-stream") -> dict:
+        """Upload under a temporary name, then swap it in: delete the old asset and rename the new one (11 Dec).
+        Before, the old asset was deleted first, so an upload that failed (GitHub 500, 10 Dec) left no good copy."""
         rel = self.release(tag)
+        for old in [n for n in self.assets(tag, raw=True) if n.startswith(TMP) and n.endswith("." + name)]:
+            self.delete(tag, old)                    # a temporary copy left by an upload that died
         for attempt in range(3):
-            self.delete(tag, name)                   # GitHub refuses a second asset with the same name
-            r = self.s.post(f"{UPLOADS}/repos/{self.repo}/releases/{rel['id']}/assets", params={"name": name},
+            tmp = f"{TMP}{int(time.time() * 1000)}{attempt or ''}.{name}"
+            r = self.s.post(f"{UPLOADS}/repos/{self.repo}/releases/{rel['id']}/assets", params={"name": tmp},
                             headers=dict(self.h, **{"Content-Type": content_type}), data=data, timeout=900)
-            if r.status_code == 422 and "already_exists" in r.text and attempt < 2:
-                continue                             # another writer slipped in between delete and upload
-            break
+            if not (r.status_code == 422 and "already_exists" in r.text and attempt < 2):
+                break                                # (422: another writer took this temporary name)
         if r.status_code not in (200, 201):
+            self.delete(tag, tmp)                    # a half upload never stays behind (it reads as missing anyway)
             raise StoreError(f"upload {name}: {r.status_code} {r.text[:200]}")
-        return r.json()
+        new = r.json()
+        for attempt in range(3):
+            self.delete(tag, name)                   # GitHub refuses two assets with the same name
+            u = self.s.patch(f"{API}/repos/{self.repo}/releases/assets/{new['id']}", headers=self.h, timeout=30,
+                             json={"name": name})
+            if u.status_code == 200:
+                return u.json()
+            if not (u.status_code == 422 and attempt < 2):    # another writer put the name back in between
+                break
+        raise StoreError(f"upload {name}: renaming the new copy failed ({u.status_code} {u.text[:200]}); "
+                         f"it is kept as {tmp}")

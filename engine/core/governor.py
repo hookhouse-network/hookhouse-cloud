@@ -29,7 +29,9 @@ DAY_S = 86400.0
 # 30 Nov: Facebook refused Unsolved After Dark's Reels 12 times in 70 minutes ("(#200) Subject does not have permission
 # to post videos on this target"), because each refusal counted as a transient error and was retried.
 META = {"facebook", "instagram", "threads"}
-META_REFUSED = re.compile(r"\(#200\)|does not have permission|temporarily (restricted|blocked)|restricted from", re.I)
+META_REFUSED = re.compile(r"\(#200\)|does not have permission|temporarily (restricted|blocked)|restricted from"
+                          r"|till you log in to www\.threads\.com|follow the instructions given|checkpoint_required",
+                          re.I)   # 11 Dec: an account checkpoint waits a day too (it was retried 103 times)
 LIMITS = {"instagram": 25, "facebook": 25, "threads": 50, "dailymotion": 40, "telegram": 60}
 MIN_GAP_S = {"instagram": 40 * 60, "facebook": 30 * 60, "threads": 20 * 60, "dailymotion": 10 * 60,
              "telegram": 5 * 60, "youtube": 0}

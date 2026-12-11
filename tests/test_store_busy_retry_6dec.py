@@ -46,7 +46,8 @@ def test_a_lasting_outage_still_raises():
 
 
 def test_a_refusal_is_not_asked_again(no_wait):
-    st = _store([Resp(200, {"id": 1}), Resp(200, [{"name": "state.bin", "id": 9}]), Resp(404)])
-    with pytest.raises(store.StoreError, match="download state.bin: 404"):
+    # 11 Dec: a 404 now lists the assets again (an asset being replaced); see test_state_missing_11dec.py
+    st = _store([Resp(200, {"id": 1}), Resp(200, [{"name": "state.bin", "id": 9}]), Resp(403)])
+    with pytest.raises(store.StoreError, match="download state.bin: 403"):
         st.get("state", "state.bin")
     assert no_wait == [] and len(st.s.urls) == 3

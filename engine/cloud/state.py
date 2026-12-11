@@ -16,6 +16,7 @@ from ..config import ROOT
 TAG = "state"
 NAME = "state.bin"
 BACKUP = "state.prev.bin"
+DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")    # weekday snapshots state.<day>.bin
 PATHS = ["data/system.db", "data/analytics.db", "data/memory.db", "data/ledger.db", "data/publish_log.jsonl", "data/snack_history.json",
          "data/snack_league.json", "data/state", "data/weeks", "data/pitches", "data/campaigns", "data/campaign_proof",
          "data/permissions", "data/secrets", "data/telegram", "data/templates", "data/reviews",
@@ -83,10 +84,41 @@ def _snapshot_stale(root: Path, day: str) -> bool:
         return True
 
 
-def pull(store, root: Path = ROOT) -> int:
-    """Download and unpack the memory bundle. 0 = first run (nothing stored yet)."""
+MISSING_WAIT_S = (30, 60)       # a save may be uploading the new bundle right now
+
+
+def pull(store, root: Path = ROOT, log=print) -> int:
+    """Download and unpack the memory bundle. 0 = first run (no bundle, no backup, no snapshot stored yet).
+    11 Dec: a save deletes the old bundle before it uploads the new one, so a save that dies in between left no
+    state.bin, and the next run took the empty checkout for a first run (and its save would have replaced the whole
+    memory). A missing bundle is now looked for again (an upload in progress), then restored from the previous save
+    (BACKUP), then from the newest weekday snapshot, said in the log."""
     blob = store.get(TAG, NAME)
-    return unpack(blob, root) if blob else 0
+    for wait in MISSING_WAIT_S:
+        if blob:
+            break
+        names = set(store.assets(TAG))
+        if not names & ({BACKUP} | {f"state.{d}.bin" for d in DAYS}):
+            return 0                                # nothing was ever saved: a real first run
+        log(f"state: {NAME} is missing; looking again in {wait}s (a save may be uploading it)")
+        time.sleep(wait)
+        blob = store.get(TAG, NAME)
+    if blob:
+        return unpack(blob, root)
+    assets = store.assets(TAG)
+    snaps = sorted((a for n, a in assets.items() if n in {f"state.{d}.bin" for d in DAYS}),
+                   key=lambda a: str(a.get("updated_at") or a.get("created_at") or ""), reverse=True)
+    for name in [BACKUP] + [a["name"] for a in snaps]:
+        blob = store.get(TAG, name)
+        if blob:
+            log(f"state: {NAME} is missing (a save stopped half-way); restored from {name}")
+            try:
+                from ..core import ledger
+                ledger.event("state.restored", data={"from": name})
+            except Exception as _swallowed:  # noqa: BLE001 - the restore itself matters, not its record
+                noted("cloud/state.py:restored", _swallowed)
+            return unpack(blob, root)
+    raise RuntimeError(f"{NAME} is missing and no backup could be read: not starting from an empty memory")
 
 
 def push(store, root: Path = ROOT) -> int:
