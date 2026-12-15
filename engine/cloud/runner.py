@@ -1087,6 +1087,11 @@ def helper(once: bool = False, every_s: int = 300, log=_log, videos_only: bool =
         except Exception as e:  # noqa: BLE001 - marketing never stops video making
             log(f"pins: {e}")
         _daily_mail_watch(log)                             # 28 Nov: warning mails to Telegram (also videos-only)
+        try:
+            from . import pc_outbox
+            pc_outbox.clock_check(log)                     # 15 Dec: the PC clock was 6 h 41 min slow for days
+        except Exception as e:  # noqa: BLE001 - a clock check never stops video making
+            log(f"clock: {e}")
         if not videos_only:
             try:
                 _books_job(log)                            # KDP needs the signed-in PC browser too

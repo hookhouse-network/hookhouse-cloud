@@ -183,9 +183,57 @@ def battery_warn(status: tuple[bool, int] | None = None, send=None, log=print) -
     return True
 
 
+# 15 Dec: the PC clock was 6 h 41 min slow (Windows: "Last Successful Sync Time: unspecified", source Local CMOS
+# Clock; a company-domain laptop syncs only on the office network). Its logs, waits and daily resets ran 6 h late,
+# and nothing noticed. The helper now compares its clock with GitHub's once an hour.
+CLOCK_MAX_SKEW_S = 600
+CLOCK_EVERY_S = 3600
+_clock_alert: dict[str, str] = {}
+_clock_at = [0.0]
+
+
+def clock_skew_s(head=None) -> float | None:
+    """This PC's clock minus GitHub's, in seconds (None when it can't be told)."""
+    from email.utils import parsedate_to_datetime
+    try:
+        if head is None:
+            import requests
+            head = lambda: requests.head("https://api.github.com", timeout=10).headers.get("Date")   # noqa: E731
+        return time.time() - parsedate_to_datetime(head()).timestamp()
+    except Exception as e:  # noqa: BLE001 - offline: unknown, never an alarm
+        from ..core.quiet import noted
+        noted("pc_outbox.clock_skew_s", e)
+        return None
+
+
+def clock_check(log=print, skew=None) -> float | None:
+    """Once an hour: a clock more than 10 min off becomes an alert on the heartbeat (the owner is told)."""
+    if skew is None:
+        if _clock_at[0] and time.monotonic() - _clock_at[0] < CLOCK_EVERY_S:
+            return None
+        _clock_at[0] = time.monotonic()
+        skew = clock_skew_s()
+    if skew is None:
+        return None
+    if abs(skew) < CLOCK_MAX_SKEW_S:
+        if _clock_alert:
+            log("clock: back in time with GitHub")
+        _clock_alert.clear()
+        return skew
+    off = abs(skew)
+    span = f"{int(off // 3600)} h {int(off % 3600 // 60)} min" if off >= 3600 else f"{int(off // 60)} min"
+    _clock_alert["clock"] = (f"The HookHouse PC's clock is {span} {'slow' if skew < 0 else 'fast'}, so its waits and "
+                             "daily resets run at the wrong times. On the PC: Settings > Time & language > Date & "
+                             "time > turn on 'Set time automatically' and press 'Sync now' (a company laptop may need "
+                             "its IT team).")
+    log(f"clock: this PC is {span} {'slow' if skew < 0 else 'fast'} (GitHub's time); owner alert raised")
+    return skew
+
+
 def alerts() -> dict[str, str]:
     """Plain-words alerts for the PC heartbeat (the cloud watchdog sends them to the owner)."""
     out = dict(_disk_alert)
+    out.update(_clock_alert)
     for rec in pending():
         if int(rec.get("attempts") or 0) >= REPORT_AFTER:
             out[f"upload:{rec['id']}"] = (

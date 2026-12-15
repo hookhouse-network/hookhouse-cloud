@@ -1096,8 +1096,64 @@ def _post_due(log, allow=None) -> None:
     publish_queue.drain(log, allow=allow)
 
 
+# 15 Dec: 17 finished Shorts (13-15 Dec, made on the PC) sat on slots 6 days out (21-22 Dec) while 3-11 videos a day
+# went out: the plan holds ~37 ideas a day and the PC makes 12-20, so every slot up to the end of the plan was held by
+# an idea that would mostly never be made, and next_free_slot (which keeps 2 h from every item, ideas included) could
+# only park a finished video after the plan. A finished Short parked more than PARKED_H out now swaps slots with the
+# soonest idea of its channel that nobody is making (the idea moves to the later slot); it is then asked/approved and
+# posted within hours.
+PARKED_H = 30
+PULL_MIN_H = 1.0                  # an idea's slot this close is left alone (no time to ask, approve and upload)
+
+
+def _pc_claimed() -> set | None:
+    """Ideas the PC is making right now (its claim files); None when they can't be read (then nothing is swapped)."""
+    try:
+        from .cloud.runner import claims
+        from .cloud.store import Store
+        return set(claims(Store()))
+    except Exception as e:  # noqa: BLE001 - unknown claims: leave every idea where it is
+        from .core.quiet import noted
+        noted("autopilot._pc_claimed", e)
+        return None
+
+
+def _pull_forward(log, claimed: set | None = None) -> int:
+    """Finished Shorts parked far out take the soonest slot of an unmade idea of their channel. Returns the swaps."""
+    now = _now()
+    every = items(2, 14)
+    parked = [(st, it) for st, it in every
+              if it["status"] == "made" and it.get("kind") == "short" and not it.get("youtube_id")
+              and it.get("made_as") != "clip" and _when(it) > now + timedelta(hours=PARKED_H)]
+    if not parked:
+        return 0
+    claimed = _pc_claimed() if claimed is None else claimed
+    if claimed is None:
+        return 0
+    used, n = set(), 0
+    for st, it in sorted(parked, key=lambda p: _when(p[1])):
+        ideas = [(s2, x) for s2, x in every
+                 if x["channel"] == it["channel"] and x.get("kind") == "short" and x["status"] == "planned"
+                 and x["id"] not in claimed and x["id"] not in used and not x.get("owner_pick")
+                 and now + timedelta(hours=PULL_MIN_H) <= _when(x) < _when(it)]
+        if not ideas:
+            continue
+        s2, idea = min(ideas, key=lambda p: _when(p[1]))
+        mine, theirs = it["publish_at"], idea["publish_at"]
+        update_item(s2, idea["id"], publish_at=mine)
+        update_item(st, it["id"], publish_at=theirs)
+        used.add(idea["id"])
+        n += 1
+        log(f"Pulled finished {it['id']} forward to {theirs} (was parked at {mine}); the idea {idea['id']} moves there")
+    return n
+
+
 def _missed(log) -> None:
     from .telegram_bot import notify
+    try:
+        _pull_forward(log)
+    except Exception as e:  # noqa: BLE001 - the rest of the missed-slot step still runs
+        log(f"pull forward: {type(e).__name__}: {str(e)[:160]}")
     now, s = _now(), _load()
     for start, it in items(2, 9):                  # approved Shorts parked a week out by the old slot search (16 Nov)
         if it["status"] != "approved" or it.get("kind") == "long" or _when(it) < now + timedelta(hours=48):
