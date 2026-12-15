@@ -303,6 +303,29 @@ def _registry() -> dict:
         return {}
 
 
+LESSON_WORKERS = 4
+
+
+def _all_lessons(brain, data: dict, chans: dict, since: float, log=print) -> dict:
+    """Every channel/platform's AI lessons, LESSON_WORKERS at a time. 15 Dec: asked one after another, the 16 reports
+    took 10-11 minutes and the evening tick (22:30 posts + this review) hit its 22-minute deadline 3 times."""
+    if brain is None:
+        return {}
+    jobs = [(key, videos) for key, videos in sorted(data.items()) if videos]
+
+    def one(job):
+        (platform, cid), videos = job
+        ch = chans.get(cid, {"id": cid, "name": cid})
+        try:
+            return (platform, cid), ai_lessons(brain, ch, videos, _comments(cid, since), _retention(cid, since))
+        except Exception as e:  # noqa: BLE001 - the review is saved without lessons
+            log(f"review {cid}: lessons: {e}")
+            return (platform, cid), None
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=LESSON_WORKERS) as pool:
+        return {k: v for k, v in pool.map(one, jobs) if v}
+
+
 def run(brain=None, memory=None, log=print, now: float | None = None, send=None, ai: bool = True) -> dict:
     from . import heal
     from .config import channels
@@ -312,6 +335,7 @@ def run(brain=None, memory=None, log=print, now: float | None = None, send=None,
     data = collect(now)
     chans = {c["id"]: c for c in channels()}
     summary, reports = [], {}
+    lessons = _all_lessons(brain if ai else None, data, chans, since, log)
     for (platform, cid), videos in sorted(data.items()):
         ch = chans.get(cid, {"id": cid, "name": cid})
         rep = judge(videos)
@@ -320,11 +344,8 @@ def run(brain=None, memory=None, log=print, now: float | None = None, send=None,
                    stats={"videos": len(videos), "views": sum(v.get("views") or 0 for v in videos),
                           "median_views": rep["median_views"],
                           "subs_gained": sum(v.get("subs_gained") or 0 for v in videos)})
-        if ai and brain is not None and videos:
-            try:
-                rep["lessons"] = ai_lessons(brain, ch, videos, rep["said"], rep["retention"])
-            except Exception as e:  # noqa: BLE001 - the review is saved without lessons
-                log(f"review {cid}: lessons: {e}")
+        if (platform, cid) in lessons:
+            rep["lessons"] = lessons[(platform, cid)]
         folder = REVIEWS / platform / cid
         folder.mkdir(parents=True, exist_ok=True)
         (folder / f"{day}.json").write_text(json.dumps(rep, indent=1, ensure_ascii=False, default=str), encoding="utf-8")

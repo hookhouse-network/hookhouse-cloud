@@ -1,7 +1,7 @@
 """Colour sort: an oddly-satisfying Brain Snack format (owner 21 Nov, S3: "we need more self satisfactory content";
 plan P3r step 3, the first picture-free Short made end to end with HyperFrames).
 
-A grid of shuffled colour tiles sorts itself into a rainbow, one swap at a time: slow at first, faster and faster,
+A grid of shuffled colour tiles sorts into a rainbow, one swap at a time: fast from the first swap (15 Dec),
 then the last three swaps slow down again ("wait for the last tile"). Every swap is a pluck that climbs with the
 progress; the finished rainbow gets a chord and a ripple; then the tiles fly back to the start, so the video loops.
 
@@ -18,8 +18,18 @@ from . import audio as au
 W, H = 1080, 1920
 LAYOUTS = [(6, 9), (7, 11), (8, 13)]
 TOP, BOTTOM, SIDE, GAP = 420, 150, 70, 12
-INTRO_S, WAVE_S, BACK_S = 0.55, 1.4, 0.7
-FAST, SLOW = 0.40, 0.085                        # first and fastest swap length (s)
+# 15 Dec: colour sort kept 20 % of viewers past the start (multiply / spiral 42-43 %; 30 days, YouTube). It opened
+# on a still grid for 0.55 s and its first swaps were its slowest (0.40 s); viewers decide in the first 1-3 s. Now the
+# tiles move at 0.15 s and fast from the first swap; only the last three swaps slow down (the suspense).
+INTRO_S, WAVE_S, BACK_S = 0.15, 1.4, 0.7
+FAST, SLOW = 0.16, 0.085                        # first and fastest swap length (s)
+# The words on screen: a question the last three swaps answer (an open loop), not "Watch it sort itself" (passive;
+# a viewer: "the only way it would be sorting itself is if you created the algorithm"). No emoji (drawn by Chrome).
+HOOKS = ("Which colour lands LAST?", "Guess the LAST tile to land", "Can you call the last colour?")
+
+
+def hook_for(spec: dict) -> str:
+    return str(spec.get("hook") or HOOKS[int(spec.get("seed") or 0) % len(HOOKS)])
 SUSPENSE = (0.38, 0.55, 0.8)                    # the last three swaps
 
 
@@ -110,7 +120,7 @@ def _mid(a: int, b: int, cols: int, rows: int) -> tuple[float, float]:
     return round((xa + xb) / 2, 1), round((ya + yb) / 2 - 18, 1)     # a small hop over the grid
 
 
-def html(p: dict, hook: str = "Watch it sort itself") -> str:
+def html(p: dict, hook: str = HOOKS[0]) -> str:
     total, s = p["total"], p["size"]
     css, tiles = [], []
     for k, keys in tracks(p).items():
@@ -179,7 +189,7 @@ def render(spec: dict, work: Path, log=print, hf=None) -> dict:
     if hf is None:
         from ..media import hyperframes as hf
     p = plan(spec)
-    project = hf.write_project(work / "hf", html(p, spec.get("hook") or "Watch it sort itself"))
+    project = hf.write_project(work / "hf", html(p, hook_for(spec)))
     hf.render(project, work / "anim.mp4", log=log)
     log(f"  colour sort: {p['n']} tiles, {len(p['moves'])} swaps, sorted at {p['t_done']}s of {p['total']}s")
     return {"total": p["total"], "t_done": p["t_done"], "swaps": len(p["moves"]), "tiles": p["n"],

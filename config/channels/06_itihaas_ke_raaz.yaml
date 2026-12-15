@@ -35,7 +35,7 @@ catchphrase: "Har kahani mein chhupa hai ek raaz."   # signature sign-off, end o
 # Research targets (owner, 11 Nov: 'follow your research'). Source: hindi_mythology_history.md format 1: 45-58 s, 2.3-2.7 words/s, 2.0-3.5 s shots
 spec: {short_words: "110-135 words (about 45-55 seconds)", short_wpm: 150, long_wpm: 150, shot_s: 2.6, hook_shot_s: 1.5, long_words: "1400-2000 words (9-13 minutes)", long_shot_s: 4.0}
 caption: {hook_accent: true}   # mythology spec: huge Devanagari hook words with a saffron keyword
-writer_rules: "Mythology spec: beats 2-3 name the source text (Valmiki Ramayana, Vyasa's Mahabharata or the named Purana); a re-hook line at about 20-24 seconds ('लेकिन असली राज़ अभी बाकी है…'); never put invented words in a deity's mouth; shlokas only with the exact text, chapter and verse; respectful tone."
+writer_rules: "Mythology spec: name the source text (Valmiki Ramayana, Vyasa's Mahabharata or the named Purana) by beat 4, inside a line that also moves the story ('Valmiki writes that Ravana laughed at that moment'); a re-hook line at about 20-24 seconds ('लेकिन असली राज़ अभी बाकी है…'); never put invented words in a deity's mouth; shlokas only with the exact text, chapter and verse; respectful tone."
 # Channel page texts (YouTube About + keywords are written by the API after connecting; Instagram/Facebook bios
 # are shown with Copy buttons in the setup assistant). Copy sheet for people: docs/account_names_and_details.md
 about: "Har kahani mein chhupa hai ek raaz. Mahabharat, Ramayan, Puranon aur Bharat ke itihaas ki woh kahaniyan jo aapne pehle nahi suni. Har din nayi kahani, Hindi mein."

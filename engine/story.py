@@ -43,6 +43,11 @@ WRITER_SYSTEM = ("You are the head writer of a top faceless YouTube channel. You
                  "tapestry, testament, pivotal, crucial, realm, 'buckle up', 'little did they know', 'imagine a "
                  "world', 'not just X but Y', 'let that sink in', 'stay tuned', 'unveiling', 'the untold story'.")
 
+# 15 Dec: beats 2-3 were "the backstory: who, where, when (by 4-8 seconds)". The 14 Dec review's retention curves put
+# the biggest drop at 0:04-0:08 in 25 of 48 Shorts, nearly every story channel (Picture Abhi 33 % at 0:05, Money 20 % at
+# 0:06, Itihaas 15 % at 0:06, Deep Blue 12 % at 0:06-0:07), right where a line like "This film is backed by ..." or
+# "The story starts at the 2019 World Cup" stopped the story. Now beat 2 raises the stakes inside beat 1's moment and
+# background only rides inside lines that move the story.
 WRITER_PROMPT = """Channel: "{channel}" ({niche}). Audience: {audience}. Narration language: {language_name}.
 Topic: {topic}
 Format: {fmt}
@@ -60,8 +65,12 @@ STEP 3 - BEATS (the structure top story Shorts use in 2026).
   no "what if I told you", no "imagine", and never open with a date, a year or a full name (viewers swipe before the
   point arrives). hook_text shows the same promise on screen from the first frame.
   (22 Nov: the viral judge's #1 fix on 17 of 17 held videos was a punchier hook in the first 1-2 seconds.)
-- Beats 2-3 = the backstory in plain words: who, where, when (by 4-8 seconds). Every line starts its own way, never
-  with "You see", "It started" or "It all started".
+- Beat 2 = stay in beat 1's moment and make it bigger: the most surprising concrete detail, what was at risk or
+  what it cost (a number, a name the viewer knows), or a second question the first one opened. It never steps back to
+  explain. Beat 3 = the first answer or the next jolt.
+- Background (who, where, when) is never a line of its own before beat 5: it rides inside lines that also move the
+  story ("Eight months earlier, the same man had been fired for ..."). Every line starts its own way, never with
+  "You see", "It started", "It all started" or "The story starts".
 - Middle = escalation; every 6-10 seconds a new question, number or reveal. Around 40-60% a "But..." twist.
 - End = the payoff, ideally ironic or surprising. NO call to action, no "follow for more", no "subscribe".
   The last line should flow back into the first line so the Short loops: it finishes beat 1's thought in new words,
@@ -2746,7 +2755,8 @@ def render(channel: dict, script: dict, out_dir: Path, fmt: str = "short", log=p
         whip_is = set([k for k in twists if k != flash_i][:2])
     else:                                          # long videos: a whip into each chapter (section change)
         whip_is = {k for k, b in enumerate(beats) if k > 0 and b.get("chapter")}
-    rewind_i = 1 if (fmt == "short" and channel["id"] in ("clutch_tales", "cricket_ke_kisse") and len(beats) > 3) else -1
+    # 15 Dec: the sports rewind moved to beat 3 (beat 2 raises the stakes first; the 0:05-0:08 drop)
+    rewind_i = 2 if (fmt == "short" and channel["id"] in ("clutch_tales", "cricket_ke_kisse") and len(beats) > 4) else -1
     big_trans = "leak" if channel["id"] == "itihaas_ke_raaz" else "flash"
     swells, drops, ai_spans, quiet, cut_n = [], [], [], [], 0
     hook_in_card = False
@@ -3680,5 +3690,14 @@ def make(brain, channel: dict, topic: str | None = None, fmt: str = "short", scr
     out_dir = ROOT / "output" / channel["id"] / f"{stamp}_{_slug(script.get('title') or topic or 'video')}"
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "script.json").write_text(json.dumps(script, indent=2, ensure_ascii=False), encoding="utf-8")
+    if channel.get("language", "en") == "en":          # 15 Dec: names the English voice would say wrong
+        try:
+            from .media import names
+            if brain is None:
+                from .brain import Brain
+                brain = Brain()
+            names.learn(brain, " ".join(b.get("narration", "") for b in script.get("beats") or []), log)
+        except Exception as e:  # noqa: BLE001 - the voice reads them its own way (said, never silent)
+            log(f"  names: not checked ({type(e).__name__}: {str(e)[:100]})")
     meta = render(channel, script, out_dir, fmt, log, bank=bank)
     return out_dir, meta

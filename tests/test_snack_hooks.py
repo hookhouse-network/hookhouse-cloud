@@ -100,7 +100,7 @@ def test_the_judge_reads_what_is_on_screen_at_0_00():
     assert maker.screen_hook({"format": "versus", "pair": "Lava|Ice"}) == "WHO WINS? Lava or Ice? Comment now"
     assert maker.screen_hook({"format": "ladder", "quiz": {"hook": "Can you climb all 7?"}}) == "Can you climb all 7?"
     assert maker.screen_hook({"format": "readfast"}) == "READ IT IF YOU CAN"
-    assert maker.screen_hook({"format": "colorsort"}) == "Watch it sort itself"
+    assert maker.screen_hook({"format": "colorsort", "seed": 3}) == "Which colour lands LAST?"   # 15 Dec
     assert multiply.hook_lines({"shape": "bolt"}) == ("1 BOUNCE = 2 BALLS", "Can it fill the lightning bolt?")
     assert multiply.hook_lines({"shape": "letter", "letter": "B"})[1] == "Can it fill the letter B?"
     shown = maker.describe({"format": "multiply", "shape": "heart"}, {"total": 18, "t_fill": 12.4, "balls": 2048})

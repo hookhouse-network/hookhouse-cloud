@@ -105,9 +105,11 @@ def test_storage_and_runs_live_in_different_repos(monkeypatch):
 
 def test_planned_topic_gets_a_topic_format_after_a_physics_video():
     from engine.snack import maker
-    after_physics = {maker.choose_format([], made=["readfast", "spiral"], topic="The Day of Two Noons")
+    after_physics = {maker.choose_format([], made=["multiply", "colorsort", "spiral"], topic="The Day of Two Noons")
                      for _ in range(50)}
-    assert after_physics <= maker.TOPIC_FORMATS - {"readfast"}          # ladder (readfast was 2 ago)
+    assert after_physics <= maker.TOPIC_FORMATS                         # three physics videos in a row: the topic
+    soon = {maker.choose_format([], made=["readfast", "spiral"], topic="The Day of Two Noons") for _ in range(80)}
+    assert soon - maker.TOPIC_FORMATS                                    # 15 Dec: a topic video 2 ago: not forced
     after_topic = {maker.choose_format([], made=["spiral", "ladder"], topic="x") for _ in range(80)}
     assert after_topic & {"multiply", "versus", "readfast"}             # physics games still come (best views)
 

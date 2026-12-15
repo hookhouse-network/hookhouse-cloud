@@ -34,7 +34,7 @@ catchphrase: "Cricket ki yahi toh baat hai."   # signature sign-off, end of long
 # Research targets (owner, 11 Nov: 'follow your research'). Source: sports_cricket_stories.md format 3: 45-75 s, 150-165 wpm, 2-3 s visuals
 spec: {short_words: "130-155 words (about 50-60 seconds)", short_wpm: 158, long_wpm: 148, shot_s: 2.4, hook_shot_s: 1.4, long_words: "1800-2400 words (12-16 minutes)", long_shot_s: 4.5}
 caption: {script: roman, accent: "#FFD400"}   # sports spec: Roman-Hinglish captions, highlight #FFD400
-writer_rules: "Cricket spec: hook_text is the equation in Roman Hinglish or English (e.g. 'NEED 22 OFF 1 BALL'); beat 2 starts the rewind ('Lekin kahani shuru hoti hai...'); a re-hook at about 25 seconds ('Aur phir hua woh, jo kisi ne socha nahi tha.'); thumbnail text stays Devanagari with the number."
+writer_rules: "Cricket spec: hook_text is the equation in Roman Hinglish or English (e.g. 'NEED 22 OFF 1 BALL'); beat 2 stays in that moment and raises the stakes (balls left, the crowd, what a loss would cost); beat 3 rewinds in one line that carries the stakes ('Sirf 10 over pehle, score tha 45 par 5.'), never a bare 'kahani shuru hoti hai'; a re-hook at about 25 seconds ('Aur phir hua woh, jo kisi ne socha nahi tha.'); thumbnail text stays Devanagari with the number."
 # Channel page texts (YouTube About + keywords are written by the API after connecting; Instagram/Facebook bios
 # are shown with Copy buttons in the setup assistant). Copy sheet for people: docs/account_names_and_details.md
 about: "Cricket ki woh kahaniyan jo rongte khade kar dein. Last-ball thrillers, legendary comebacks aur cricket itihaas ke ansune kisse, Hindi mein. Fan-made kahaniyan, kisi board ya team se juda nahi."

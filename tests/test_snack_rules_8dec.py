@@ -39,20 +39,31 @@ def test_write_quiz_drops_giveaways_before_the_checker():
 
 
 def test_spiral_clock_counts_down_and_freezes_at_the_end_of_a_try():
+    cap = spiral.CAP_S
+
     class A:
-        duration = 12.0
-    assert spiral.time_left(0.0, False, A()) == 12
-    assert spiral.time_left(0.5, False, A()) == 12          # rounded up while running
-    assert spiral.time_left(11.2, False, A()) == 1
-    assert spiral.time_left(13.0, True, A()) == 0           # time ran out: the clock shows 0 with TIME'S UP
+        duration = cap
+    assert spiral.time_left(0.0, False, A()) == cap
+    assert spiral.time_left(0.5, False, A()) == cap         # rounded up while running
+    assert spiral.time_left(cap - 0.8, False, A()) == 1
+    assert spiral.time_left(cap + 1, True, A()) == 0        # time ran out: the clock shows 0 with TIME'S UP
 
     class Stuck:
-        duration = 7.4
-    assert spiral.time_left(8.0, True, Stuck()) == 5        # stopped early: frozen where it stopped
+        duration = 4.4
+    assert spiral.time_left(5.0, True, Stuck()) == cap - 4  # stopped early: frozen where it stopped
 
 
 def test_spiral_description_states_the_clock_the_screen_shows():
     assert maker.CAP_S_TEXT == f"{spiral.CAP_S:.0f}-second"
     text = maker.describe({"format": "spiral", "rule": "speed", "melody": "fur_elise"},
                           {"total": 40, "attempts": 4, "win_at": 35})
-    assert "12-second clock" in text and re.search(r"fails when the clock hits 0", text)
+    assert f"{spiral.CAP_S:.0f}-second clock" in text and re.search(r"fails when the clock hits 0", text)
+
+
+def test_spirals_fit_the_best_length_and_always_end_on_a_real_win():
+    """15 Dec: 4-6 tries of 12 s made 50-75 s spirals (held: 'Short is 52 s (best 8-45 s)'); one plan in 36 had no win."""
+    segs = spiral.build_spiral()
+    for seed, rule, n in ((12, "size", 3), (5, "speed", 4), (7, "boost", 4)):
+        at = spiral.plan_attempts(segs, rule, n, seed)
+        total = sum(a.duration for a in at) + (n - 1) * 1.0 + 1.85
+        assert at[-1].outcome == 1 and all(a.outcome != 1 for a in at[:-1]) and 8 <= total <= 45

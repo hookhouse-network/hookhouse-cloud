@@ -178,7 +178,14 @@ def _dictionary() -> dict:
 
 
 def _apply_dictionary(text: str, lang: str) -> str:
-    entries = _dictionary().get("hi" if lang == "hi" else "en", {})
+    entries = dict(_dictionary().get("hi" if lang == "hi" else "en", {}))
+    if lang != "hi":                                   # 15 Dec: names the writer respelled (media/names.py); a
+        try:                                           # hand-made entry above always wins
+            from .names import respellings
+            entries = {**respellings(), **entries}
+        except Exception as e:  # noqa: BLE001 - an unreadable file: the hand-made entries only
+            from ..core.quiet import noted
+            noted("say.respellings", e)
     for word, say in sorted(entries.items(), key=lambda kv: -len(kv[0])):
         if lang != "hi" and say.startswith("/") and say.endswith("/"):        # phonemes: Kokoro's [word](/ipa/)
             repl = lambda m, s=say: f"[{m.group(0)}]({s})"

@@ -19,7 +19,9 @@ THICK = 24.0
 SUB = 240                     # physics steps per second
 # 8 Dec: a viewer wrote "Rules unclear. Failure condition not specified." A try ends when its time runs out
 # (CAP_S) or the ball stops; the screen now shows the seconds left and why a try failed.
-CAP_S = 12.0
+# 15 Dec: 4-6 tries of up to 12 s made 50-75 s Shorts; spiral kept viewers at the start (47 % stayed) but they watched
+# 34 % of it, and several were held for "Short is 52 s (best 8-45 s)". 9 s tries and 3-4 of them: about 30-40 s.
+CAP_S = 9.0
 
 
 def build_spiral(n_target: int = 260, r0: float = 70.0, pitch: float = 58.0, r_max: float = 470.0) -> np.ndarray:
@@ -150,8 +152,8 @@ def plan_attempts(segs: np.ndarray, rule: str, n: int, seed: int, tries: int = 6
     for k, v in enumerate(values):
         last = k == n - 1
         best = None
-        for s in range(tries):
-            a = run_attempt(segs, rule, v, seed * 1000 + k * 100 + s)
+        for s in range(tries * 5 if last else tries):   # 15 Dec: 1 in 36 plans found no win in 60 seeds, and the
+            a = run_attempt(segs, rule, v, seed * 1000 + k * 100 + s)   # banner said "MADE IT" anyway
             good = (a.outcome == 1 and 5.0 <= a.duration <= 12.0) if last else (a.outcome != 1 and a.duration >= 6.0)
             if good:
                 best = a

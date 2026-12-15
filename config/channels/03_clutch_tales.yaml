@@ -30,7 +30,7 @@ catchphrase: "That's why we watch."   # signature sign-off, end of long videos o
 # Research targets (owner, 11 Nov: 'follow your research'). Source: sports_cricket_stories.md format 1: 40-55 s, 160-175 wpm, 2-3 s shots
 spec: {short_words: "115-150 words (about 42-55 seconds)", short_wpm: 168, long_wpm: 158, shot_s: 2.3, hook_shot_s: 1.3, long_words: "2300-3000 words (14-18 minutes)", long_shot_s: 4.5}
 caption: {accent: "#FFC21A"}   # sports spec format 1: one accent word in #FFC21A
-writer_rules: "Sports spec: beat 1 = the decisive instant with the stakes and an exact number; beat 2 rewinds ('But to understand that, go back to [year]...'); about 18 seconds in, a re-hook line ('And then it got worse.'); the last line flows back into the opening moment."
+writer_rules: "Sports spec: beat 1 = the decisive instant with the stakes and an exact number; beat 2 stays in that instant and raises the stakes (the clock, the score, what a miss would cost); beat 3 rewinds in one line that carries the stakes ('Ten minutes earlier, they were down 24.'), never a bare 'go back to [year]'; about 18 seconds in, a re-hook line ('And then it got worse.'); the last line flows back into the opening moment."
 # Channel page texts (YouTube About + keywords are written by the API after connecting; Instagram/Facebook bios
 # are shown with Copy buttons in the setup assistant). Copy sheet for people: docs/account_names_and_details.md
 about: "The greatest moments in sports, told like movies. Comebacks, buzzer-beaters and underdog stories from the NBA, NFL, soccer and more, retold with original visuals. Fan-made stories, not affiliated with any league."

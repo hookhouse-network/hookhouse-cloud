@@ -22,6 +22,9 @@ hyperframes_formats: true
 # Instagram views, 0.09x the channel's median, 0 likes, and a viewer called the fight unfair; the review: stop them.
 # History fast-facts got 2,050-2,790 views. Remove a format from this list to bring it back.
 snack_retired_formats: [versus]
+# 15 Dec: a planned topic gets a quiz/fact video at most one in N Brain Snack videos (was every other one); the
+# topic formats got ~1/10 of the physics formats' views over 30 days (median 90-106 vs 914-1,098)
+snack_topic_every: 4
 # Legends told as legends (engine/legends.py, 24 Nov): one checker call per script finds legends stated as history
 # (only what the sources themselves call a legend) and marks each episode once ("legend says", "कहते हैं"), or frames
 # a whole folk tale once. Human-story channels always; other channels when listed here (or channels: all). The 24 Nov

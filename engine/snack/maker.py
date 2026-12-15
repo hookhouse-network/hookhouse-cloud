@@ -100,6 +100,15 @@ def made_formats(channel_id: str = "brain_snack") -> list[str]:
 TOPIC_FORMATS = {"readfast", "ladder"}          # the formats that are ABOUT a subject (fact / quiz)
 
 
+def topic_every() -> int:
+    """A planned topic gets a topic format (fact / quiz) when none of the last topic_every()-1 videos had one."""
+    try:
+        from ..config import settings
+        return max(2, min(4, int(settings().get("snack_topic_every") or 4)))   # history keeps the last 3 formats
+    except Exception:  # noqa: BLE001 - unreadable settings: the measured default
+        return 4
+
+
 def choose_format(history: list[dict], wanted: str | None = None, made: list[str] | None = None,
                   topic: str | None = None) -> str:
     if wanted:
@@ -114,7 +123,10 @@ def choose_format(history: list[dict], wanted: str | None = None, made: list[str
     # best performers (spiral 1,088 + 1,065 views, versus 802; next best channel 172), so they alternate: after a
     # physics video, a planned topic gets a format that uses it (fact / quiz). A physics video leaves its topic in
     # the pool (make() doesn't record it as used).
-    if topic and TOPIC_FORMATS & set(options) and (not recent or recent[-1] not in TOPIC_FORMATS):
+    # 15 Dec: over 30 days the topic formats got a tenth of the physics formats' views on YouTube (median: quiz 106,
+    # fact 90; multiply 1,098, colorsort 952, spiral 914) and made 14 of the 31 videos since 8 Dec. A planned topic
+    # still gets its video, but at most one in TOPIC_EVERY (settings snack_topic_every), not every other one.
+    if topic and TOPIC_FORMATS & set(options) and not any(f in TOPIC_FORMATS for f in recent[-(topic_every() - 1):]):
         options = [f for f in options if f in TOPIC_FORMATS]
         if len(options) > 1 and "ladder" in options:     # 22 Nov: a quiz only when a quiz category carries the idea
             from .ladder import category_for
@@ -142,7 +154,7 @@ def new_spec(fmt: str, history: list[dict], seed: int) -> dict:
                 "melody": rng.choice(list(au.MELODIES)), "instrument": rng.choice(list(au.INSTRUMENTS) + ["pluck"]),
                 "transpose": rng.choice([0, 2, 5, -3])}
         if fmt == "spiral":
-            spec.update(rule=rng.choice(["speed", "size", "boost"]), attempts=rng.choice([4, 5, 5, 6]),
+            spec.update(rule=rng.choice(["speed", "size", "boost"]), attempts=rng.choice([3, 4, 4]),   # 15 Dec: was 4-6
                         hue_shift=round(rng.random(), 3))
         elif fmt == "multiply":
             from .multiply import SHAPES
@@ -258,7 +270,7 @@ def titles_for(spec: dict) -> list[str]:
         a, b = spec["pair"].split("|")
         return [f"{a} vs {b}: who wins? 🔴🔵", f"{a} gets stronger every hit… 😳", f"{b} vs {a}, rematch time 🏆"]
     if fmt == "colorsort":
-        return ["Wait for the last tile 😳", "Watch it sort itself into a rainbow 🌈", "The last swap is so satisfying 😌"]
+        return ["Wait for the last tile 😳", "Guess the last colour to land 🌈", "The last swap is so satisfying 😌"]
     return TITLES.get(fmt, {}).get(spec.get("rule"), ["Satisfying physics 🧠"])
 
 
@@ -280,7 +292,7 @@ MADE_WITH = {   # the description's "how it was made" line (true per format)
     "colorsort": "Drawn and animated from scratch in code, no AI. Every note is played by a swap.",
 }
 CTA_DEFAULT = ("Which rule should we try next? 👇",)
-CAP_S_TEXT = "12-second"          # spiral.CAP_S: the per-try clock the viewer sees
+CAP_S_TEXT = "9-second"           # spiral.CAP_S: the per-try clock the viewer sees
 
 
 def cta_for(fmt: str) -> tuple[str, ...]:
@@ -345,9 +357,10 @@ def describe(spec: dict, info: dict) -> str:
                 f"one word at a time, faster and faster ({info.get('words', 'many')} words), daring you to keep "
                 f"reading; a glowing ball bounces on every word." + (f" The fact: {fact}" if fact else ""))
     if fmt == "colorsort":
-        return (f"0:00 A shuffled grid of {info.get('tiles')} colour tiles sorts itself into a rainbow, one swap at a "
-                f"time ({info.get('swaps')} swaps), each swap a pluck that climbs higher; the last three swaps slow "
-                f"down (\"wait for the last tile\"); at {_mmss(info.get('t_done'))} the rainbow is complete with a "
+        from .colorsort import hook_for
+        return (f"0:00 Big words on screen: \"{hook_for(spec)}\" over a shuffled grid of {info.get('tiles')} colour "
+                f"tiles that is already swapping fast into a rainbow ({info.get('swaps')} swaps), each swap a pluck "
+                f"that climbs higher; the last three swaps slow down and show the last colour to land; at {_mmss(info.get('t_done'))} the rainbow is complete with a "
                 f"chord and a ripple, then the tiles fly back so the Short loops. {total:.0f} s.")
     return f"{fmt}: {total:.0f} s satisfying animation drawn in code."
 
@@ -372,7 +385,8 @@ def screen_hook(spec: dict) -> str:
         from .readfast import hook_of
         return hook_of(spec.get("fact") or {}) or "READ IT IF YOU CAN"
     if fmt == "colorsort":
-        return str(spec.get("hook") or "Watch it sort itself")
+        from .colorsort import hook_for
+        return hook_for(spec)
     return ""
 
 

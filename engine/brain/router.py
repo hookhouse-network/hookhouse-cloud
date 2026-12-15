@@ -4,12 +4,17 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..config import data_path, settings
 from .providers import Provider, ProviderError, build
+
+# 15 Dec: the evening review asks for its channel lessons from several threads at once; the usage and cooldown
+# files are read-modify-written, so writes take turns.
+_FILES = threading.Lock()
 
 
 class BrainError(Exception):
@@ -90,8 +95,9 @@ class Cooldowns:
         return self.state.get(name, 0) > (now or time.time())
 
     def rest(self, name: str, minutes: float) -> None:
-        self.state[name] = time.time() + minutes * 60
-        self.path.write_text(json.dumps(self.state, indent=2), encoding="utf-8")
+        with _FILES:
+            self.state[name] = time.time() + minutes * 60
+            self.path.write_text(json.dumps(self.state, indent=2), encoding="utf-8")
 
 
 class Usage:
@@ -104,6 +110,10 @@ class Usage:
         self.path, self.keep_days = path, keep_days
 
     def add(self, task: str, provider: str, chars_in: int = 0, chars_out: int = 0, error: str = "") -> None:
+        with _FILES:
+            self._add(task, provider, chars_in, chars_out, error)
+
+    def _add(self, task: str, provider: str, chars_in: int = 0, chars_out: int = 0, error: str = "") -> None:
         try:
             d = json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else {}
         except (OSError, ValueError):
