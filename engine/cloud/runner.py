@@ -417,10 +417,17 @@ def catch_up_platforms(store, log=_log, max_per_run: int = 4) -> int:
     publish log shows they never reached (an account connected later). Each video x platform is tried ONCE (state
     catch_up), so a platform that isn't connected can't make it repeat or double post."""
     from .. import autopilot
-    from ..publish import upload_item
+    from ..core.governor import Governor
+    from ..links import hold_note
+    from ..publish import LOG, upload_item
     from ..platforms import parked
     s = autopilot._load()
     tried = s.get("catch_up", {})
+    # 16 Dec: this path called upload_item directly, past the posting governor and the account holds: Brain Snack's
+    # backlog went to Instagram in bursts (two Reels 5 min apart) and its Threads checkpoint was retried up to 12 times
+    # a day (only successes counted against max_per_run). Meta then took the account down. Now every platform asks
+    # the hold list and the governor first (a wait leaves the pair untried for a later run), and every try counts.
+    gov = Governor(LOG)
     cutoff, n = time.time() - CATCH_UP_DAYS * 86400, 0
     for start, it in autopilot.items(CATCH_UP_DAYS + 1, 0):
         if n >= max_per_run:
@@ -428,7 +435,8 @@ def catch_up_platforms(store, log=_log, max_per_run: int = 4) -> int:
         if it.get("status") != "posted" or (it.get("posted_at") or 0) < cutoff:
             continue
         missing = [p for p in CATCH_UP_PLATFORMS
-                   if not parked(p) and p not in posted_platforms(it["id"]) and f"{it['id']}|{p}" not in tried]
+                   if not parked(p) and p not in posted_platforms(it["id"]) and f"{it['id']}|{p}" not in tried
+                   and not hold_note(it["channel"], p) and gov.check(p, it["channel"])[0]]
         if not missing:
             continue
         for p in missing:                                  # record first: never twice, even if the upload crashes
@@ -441,10 +449,16 @@ def catch_up_platforms(store, log=_log, max_per_run: int = 4) -> int:
         if not folder:
             continue
         acts = upload_item(dict(it, out_dir=str(folder)), dry_run=False, platforms=tuple(missing), publish_at=None)
+        n += 1                                             # every try counts, refused or not
         got = [a.platform for a in acts if a.done and a.item_id and not a.what.startswith("SKIPPED")]
+        for a in acts:
+            if a.done and a.item_id and a.platform in missing and "Story" not in a.what \
+                    and not a.what.startswith("SKIPPED"):
+                gov.record(a.platform, it["channel"])      # the next video of this run sees the spacing
+            elif not a.done:
+                gov.refusal(a.platform, it["channel"], str((a.result or {}).get("error") or ""))
         if got:
-            n += 1
-            log(f"catch-up {it['id']}: now also on {', '.join(got)}")
+            log(f"catch-up {it['id']}: now also on {', '.join(sorted(set(got)))}")
     return n
 
 

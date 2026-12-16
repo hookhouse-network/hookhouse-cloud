@@ -83,8 +83,9 @@ def footer(channel_id: str, language: str = "en", kids: bool = False) -> str:
     if sibs:
         lines.append(("▶ " + (LABEL_HI["more"] if language == "hi" else "More stories you'll like") + ": " +
                       " · ".join(sibs)))
-    if me.get("instagram") and _ig_connected(channel_id):   # 17 Nov: only accounts we really own (a planned handle
-        lines.append(f"📸 Instagram: @{me['instagram']}")   # may belong to a stranger until we create it)
+    if me.get("instagram") and _ig_connected(channel_id) and not me.get("instagram_hold"):
+        lines.append(f"📸 Instagram: @{me['instagram']}")   # 17 Nov: only accounts we really own (a planned handle may
+        # belong to a stranger until we create it); 16 Dec: never one on hold (Meta took it down: a dead link)
     try:                                          # owner, 14 Nov: link our store products to increase selling
         from .store_publish import shop_link
         free = shop_link(channel_id, free=True)       # owner, 16 Nov (articles): free sample first, it converts

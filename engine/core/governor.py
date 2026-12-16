@@ -8,8 +8,8 @@ Budgets (official numbers, with a safety margin; checked 20 Nov 2026):
 - YouTube: videos.insert has its own bucket of 100 calls a day per Google project, reset at midnight Pacific
   (developers.google.com/youtube/v3/determine_quota_cost). Splitting uploads over several projects to get more is
   forbidden by the YouTube developer policies, so the only way up is Google's quota-extension audit.
-- Instagram: content_publishing_limit is 100 API posts per account per rolling 24 h (some Meta pages still say 50):
-  we keep 25.
+- Instagram: content_publishing_limit is 100 API posts per account per rolling 24 h (some Meta pages still say 50),
+  but the real limit is Meta's automation detection: we keep 4 Reels a day, 3 h apart (16 Dec, see META_TWIN).
 - Facebook Reels: 30 per Page per 24 h: we keep 25 (the old guard in publish.upload_item).
 - Threads: 250 posts per profile per 24 h: we keep 50.
 - Dailymotion / Telegram: generous; a small cap only against runaway loops.
@@ -30,10 +30,17 @@ DAY_S = 86400.0
 # to post videos on this target"), because each refusal counted as a transient error and was retried.
 META = {"facebook", "instagram", "threads"}
 META_REFUSED = re.compile(r"\(#200\)|does not have permission|temporarily (restricted|blocked)|restricted from"
-                          r"|cannot access the app till you log in|follow the instructions given|checkpoint_required",
+                          r"|cannot access the app till you log in|follow the instructions given|checkpoint_required"
+                          r"|cannot be loaded due to missing permissions",
                           re.I)   # 11 Dec: an account checkpoint waits a day too (it was retried 103 times)
-LIMITS = {"instagram": 25, "facebook": 25, "threads": 50, "dailymotion": 40, "telegram": 60}
-MIN_GAP_S = {"instagram": 40 * 60, "facebook": 30 * 60, "threads": 20 * 60, "dailymotion": 10 * 60,
+# 16 Dec: Meta took @brainsnackdose down. Its Threads (the same Instagram identity) had been at a checkpoint since 9 Dec
+# while the account kept posting 4-7 Reels + Stories a day, then 6 Reels in 14 h (two 5 min apart) when a backlog
+# cleared. Threads runs on the Instagram account, so a refusal on either holds both. Meta publishes no per-day number;
+# what it flags is automated-looking behaviour (bursts, posting on through a warning), so an account posts at most
+# a few Reels a day, hours apart (was 25 a day, 40 min apart).
+META_TWIN = {"instagram": "threads", "threads": "instagram"}
+LIMITS = {"instagram": 4, "facebook": 25, "threads": 50, "dailymotion": 40, "telegram": 60}
+MIN_GAP_S = {"instagram": 3 * 3600, "facebook": 30 * 60, "threads": 20 * 60, "dailymotion": 10 * 60,
              "telegram": 5 * 60, "youtube": 0}
 # 5 Dec: YouTube also limits uploads per CHANNEL over a rolling 24 h, apart from the project's insert quota. Brain Snack
 # (not phone-verified) was refused after 11 uploads in 24 h (30 Nov) and after 10 (5 Dec 10:07); the retry after Google's
@@ -122,7 +129,8 @@ class Governor:
             if len(times) >= cap:
                 return False, times[-cap] + DAY_S + 60, f"YouTube's upload limit for this channel ({cap} in 24 h) reached"
             return True, 0.0, ""
-        last_no = self.refused.get((platform, channel), 0.0)
+        last_no = max(self.refused.get((platform, channel), 0.0),
+                      self.refused.get((META_TWIN.get(platform, ""), channel), 0.0))
         if last_no and last_no > self.now - DAY_S:
             return False, last_no + DAY_S, f"{platform} refused this account's post (permission/restriction): one try a day"
         times = sorted(t for t in self.posts.get((platform, channel), []) if t > self.now - DAY_S)
