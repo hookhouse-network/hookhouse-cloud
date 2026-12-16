@@ -53,6 +53,18 @@ def test_parked_finished_shorts_take_the_soonest_free_idea_slots(plan):
     assert autopilot._pull_forward(logs.append, claimed={"claimed"}) == 0          # nothing parked any more
 
 
+def test_videos_held_by_the_gates_stay_parked(plan):
+    """16 Dec: a held video can't post; pulling it forward only pushed a makeable idea a week out."""
+    autopilot.STATE.write_text(json.dumps({"gate_held": {"made1": {"problems": ["quality: score 78/100"], "at": 1}}}))
+    before = _slots()
+    logs = []
+    assert autopilot._pull_forward(logs.append, claimed={"claimed"}) == 1
+    after = _slots()
+    assert after["made1"] == before["made1"]
+    assert after["made2"] == before["idea1"] and after["idea1"] == before["made2"]   # the ready one goes first
+    assert not any("made1" in m for m in logs)
+
+
 def test_unknown_claims_move_nothing(plan, monkeypatch):
     monkeypatch.setattr(autopilot, "_pc_claimed", lambda: None)
     before = _slots()

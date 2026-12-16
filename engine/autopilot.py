@@ -1122,9 +1122,13 @@ def _pull_forward(log, claimed: set | None = None) -> int:
     """Finished Shorts parked far out take the soonest slot of an unmade idea of their channel. Returns the swaps."""
     now = _now()
     every = items(2, 14)
+    # 16 Dec: a video the gates hold can't be asked or posted, so moving it up only swapped a makeable idea a week out
+    # and left the near slot empty (two held Clutch Tales Shorts went back and forth every few ticks).
+    held = set(_load().get("gate_held") or {})
     parked = [(st, it) for st, it in every
               if it["status"] == "made" and it.get("kind") == "short" and not it.get("youtube_id")
-              and it.get("made_as") != "clip" and _when(it) > now + timedelta(hours=PARKED_H)]
+              and it.get("made_as") != "clip" and it["id"] not in held
+              and _when(it) > now + timedelta(hours=PARKED_H)]
     if not parked:
         return 0
     claimed = _pc_claimed() if claimed is None else claimed
