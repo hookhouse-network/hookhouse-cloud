@@ -443,7 +443,11 @@ def fixable_by_remake(problems: list[str]) -> bool:
 # 21 Nov: fact-check failures and franchise topics sat in gate_held forever (the owner never saw them, nothing was
 # remade). A remake fixes both: the writer gets the exact contradicted claim; weekly.make_item replaces a franchise
 # topic before making (and fails early if no clean topic comes).
-REMAKE_FIXES = (QUALITY, "potential", "fact-check failed", "names a protected franchise")
+# 15 Dec: an approved Ending Decoded Short (Rocky, 1976) was blocked at upload every ~20 min for days on "text touches
+# a never-topic: gambling": that check reads only the title, description and captions, which a remake rewrites with
+# the note, but it was not counted as fixable, so the video stayed approved and was retried forever. A topic that is
+# itself flagged ("touches a never-topic") is still not remade. The check itself is unchanged.
+REMAKE_FIXES = (QUALITY, "potential", "fact-check failed", "names a protected franchise", "text touches a never-topic")
 
 
 def summary(problems: list[str]) -> str:
