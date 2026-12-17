@@ -232,9 +232,19 @@ def digest_text(rows: list[dict]) -> str:
     if not rows:
         return "📋 No new campaigns fit us today. I'll check again tomorrow."
     ok = sum(1 for c in rows if c.get("fit") == "OK")
-    head = (f"💰 Campaigns for {time.strftime('%d %b')}: {ok} good ✅, {len(rows) - ok} maybe ⚠️\n"
-            "1) Tap the numbers you want (☑️ = picked)\n2) Press ✅ Confirm\n"
-            "3) I send a 🔗 Join button for each: open it and press Join Campaign\n\n")
+    try:
+        from .config import settings
+        auto = bool((settings().get("campaigns") or {}).get("auto_join"))
+    except Exception:  # noqa: BLE001 - the list still goes out with the manual steps
+        auto = False
+    if auto:                                        # 17 Dec (owner: "do not depend on me"): engine/campaign_auto.py
+        head = (f"💰 Campaigns for {time.strftime('%d %b')}: {ok} good ✅, {len(rows) - ok} maybe ⚠️\n"
+                "I join the best brand-footage ones myself and clip them; nothing for you to do. If you also want "
+                "one of these, tap its number (☑️) and press ✅ Confirm.\n\n")
+    else:
+        head = (f"💰 Campaigns for {time.strftime('%d %b')}: {ok} good ✅, {len(rows) - ok} maybe ⚠️\n"
+                "1) Tap the numbers you want (☑️ = picked)\n2) Press ✅ Confirm\n"
+                "3) I send a 🔗 Join button for each: open it and press Join Campaign\n\n")
     return head + "\n\n".join(_line(i + 1, c) for i, c in enumerate(rows))
 
 

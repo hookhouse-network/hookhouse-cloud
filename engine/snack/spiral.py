@@ -114,13 +114,16 @@ class Attempt:
         return len(self.traj) / SUB
 
 
+# 17 Dec: viewers asked for the rules ("Rules unclear. Failure condition not specified."): the opening card now says
+# the goal and how a try fails (the CAP_S clock), not only what changes per try. Line 2 fits the card (747 of ~760 px).
+_GOAL = f"{CAP_S:.0f} s to reach the center. Which try?"
 RULES = {
     "speed": {"label": "start speed", "unit": "px/s", "values": (300, 900),
-              "hook": "Each try, the ball starts FASTER.\nWhich try reaches the center?"},
+              "hook": f"Each try, the ball starts FASTER.\n{_GOAL}"},
     "size": {"label": "ball size", "unit": "px", "values": (26, 10),
-             "hook": "Each try, the ball gets SMALLER.\nWhich try reaches the center?"},
+             "hook": f"Each try, the ball gets SMALLER.\n{_GOAL}"},
     "boost": {"label": "boost per break", "unit": "%", "values": (1.0, 4.0),
-              "hook": "Every break makes it faster,\nand the boost grows each try."},
+              "hook": f"Each try, the speed boost GROWS.\n{_GOAL}"},
 }
 
 

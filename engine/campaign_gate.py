@@ -18,7 +18,8 @@ import json
 import re
 import time
 
-TOKEN = re.compile(r"(?<![\w@#])[@#][A-Za-z0-9_.]*[A-Za-z0-9_]")
+# 17 Dec: @handles may carry hyphens (YouTube's @Plotsy-TV); hashtags never do
+TOKEN = re.compile(r"(?<![\w@#])(?:@[A-Za-z0-9_.\-]*[A-Za-z0-9_]|#[A-Za-z0-9_.]*[A-Za-z0-9_])")
 OUR = {"youtube": "youtube", "instagram": "instagram", "reels": "instagram", "shorts": "youtube", "ig": "instagram",
        "yt": "youtube"}
 OTHER = ("tiktok", "x ", "twitter", "snapchat", "facebook", "threads")

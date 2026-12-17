@@ -102,8 +102,24 @@ def read_page(url: str, wait_s: float = 30) -> dict:
             pass
 
 
+def doc_hrefs(html: str) -> list[str]:
+    """Hyperlinks inside a Google Doc's HTML export (Google wraps them as google.com/url?q=<link>)."""
+    from urllib.parse import parse_qs, unquote, urlparse
+    out = []
+    for href in re.findall(r'href="([^"]+)"', html):
+        href = href.replace("&amp;", "&")
+        if "google.com/url" in href:
+            q = parse_qs(urlparse(href).query).get("q")
+            href = unquote(q[0]) if q else href
+        if href.startswith("http") and href not in out:
+            out.append(href)
+    return out
+
+
 def doc_links(links: list[str]) -> tuple[list[str], str]:
-    """Briefs are often a shared Google Doc holding the footage link: read its plain-text export (public docs only)."""
+    """Briefs are often a shared Google Doc holding the footage link: read its plain-text export (public docs only)
+    plus the links behind its words. 17 Dec: Bill Pay's brief says "Approved assets folder: HERE", with the Dropbox
+    folder only behind the word HERE, which the text export drops."""
     import requests
     found, text = [], ""
     for doc_id in list(dict.fromkeys(m.group(1) for u in links for m in [DOC.search(u)] if m))[:3]:
@@ -114,6 +130,12 @@ def doc_links(links: list[str]) -> tuple[list[str], str]:
         if r.ok and "text/plain" in r.headers.get("content-type", ""):
             text += r.text[:6000] + "\n"
             found += re.findall(r"https?://[^\s)\]>\"']+", r.text)
+        try:
+            h = HTTP.get(f"https://docs.google.com/document/d/{doc_id}/export?format=html", timeout=30)
+            if h.ok and "text/html" in h.headers.get("content-type", ""):
+                found += [u for u in doc_hrefs(h.text) if u not in found]
+        except requests.RequestException:
+            pass
     return found, text
 
 
@@ -173,6 +195,11 @@ def pc_job(store, log=print, reader=read_page) -> int:
     seen, n = _seen(), 0
     picked = {c["id"]: c for c in db.list_campaigns(db.connect(), "picked")}
     joined = {c["id"] for c in db.list_campaigns(db.connect(), "joined")}
+    for c in db.list_campaigns(db.connect(), "joined_no_footage"):
+        # 17 Dec: the join step looks only at the campaign page; a system join in the last 3 days gets the full read
+        # (its Google Doc brief, Dropbox folders) before it is given up
+        if c.get("joined_by") and time.time() - float(c.get("joined_at") or 0) < 3 * 86400:
+            picked.setdefault(c["id"], c)
     for c in watched():
         if c["id"] not in joined:
             picked.setdefault(c["id"], c)
@@ -200,23 +227,35 @@ def pc_job(store, log=print, reader=read_page) -> int:
 FRAMEIO = re.compile(r"(//f\.io/|frame\.io/)", re.I)
 
 
+def asset_name(campaign_id: str, file_name: str) -> str:
+    """Cloud-storage name of a footage file. 17 Dec: no spaces or odd characters (GitHub renames them, and the clip
+    list is split on spaces); Dropbox camera files are named like 'Siri next free night - Robert - IMG_4322.MOV'."""
+    return f"src-{campaign_id[:30]}-" + re.sub(r"[^\w.\-]", "_", file_name)
+
+
 def _frameio_to_assets(store, campaign_id: str, links: list[str], log=print, per_share: int = 3) -> list[str]:
-    """Frame.io shares need a browser: the PC saves a few vertical videos and puts them in cloud storage
-    ("asset:<name>" sources the cloud clip maker can read). Other links pass through unchanged."""
-    from . import frameio
+    """Frame.io shares need a browser, Dropbox folders come as one big ZIP: the PC (or the cloud run) saves a few
+    videos and puts them in cloud storage ("asset:<name>" sources the cloud clip maker can read). Other links pass
+    through unchanged."""
+    from . import frameio, zipstream
     from .cloud import media
     out = []
     for u in links:
-        if not FRAMEIO.search(u):
-            out.append(u)
-            continue
+        folder = ROOT / "data" / "pc" / "footage" / campaign_id
         try:
-            files = frameio.download(u, ROOT / "data" / "pc" / "footage" / campaign_id, limit=per_share, log=log)
+            if FRAMEIO.search(u):
+                files = frameio.download(u, folder, limit=per_share, log=log)
+            elif zipstream.DROPBOX_FOLDER.search(u):        # 17 Dec: Bill Pay's footage, a 2.48 GB folder
+                files = zipstream.dropbox_folder(u, folder, limit=per_share)
+                log(f"  dropbox folder: {len(files)} video(s) taken out of the folder download")
+            else:
+                out.append(u)
+                continue
         except Exception as e:  # noqa: BLE001
-            log(f"  frame.io {u}: {e}")
+            log(f"  footage {u[:60]}: {type(e).__name__}: {e}")
             continue
         for f in files:
-            name = f"src-{campaign_id[:30]}-{f.name}"
+            name = asset_name(campaign_id, f.name)
             store.put(media.TAG, name, f.read_bytes(), "video/mp4")
             out.append(f"asset:{name}")
     return out
@@ -250,7 +289,8 @@ def recover_sources(store, log=print) -> int:
     17 Nov was forgotten right after it was added. Safe to run every tick: only missing lines are added."""
     from . import db
     from .cloud import media
-    names = [x for x in store.assets(media.TAG) if x.startswith("src-") and x.endswith(".mp4")]
+    names = [x for x in store.assets(media.TAG) if x.startswith("src-")
+             and x.lower().endswith((".mp4", ".mov", ".m4v", ".webm", ".mkv"))]   # 17 Dec: camera .MOV files too
     if not names:
         return 0
     conn = db.connect()
@@ -281,7 +321,7 @@ def merge(store, log=print, send=None) -> int:
             if info.get("rules_only"):                 # brand rules for an already-joined campaign: no message
                 rules = info.get("rules") or {}
                 c["required_tags"] = list(dict.fromkeys((c.get("required_tags") or []) + rules.get("required_tags", [])))
-                for k in ("disclosure_text", "needs_logo", "logo_urls"):
+                for k in ("disclosure_text", "needs_logo", "logo_urls", "required_text"):
                     if rules.get(k):
                         c[k] = rules[k]
                 db.save_campaign(conn, c)
@@ -300,13 +340,17 @@ def merge(store, log=print, send=None) -> int:
             rules = info.get("rules") or {}
             if rules:                                  # brand rules the clips must follow (tags, Ad label, logo)
                 c["required_tags"] = list(dict.fromkeys((c.get("required_tags") or []) + rules.get("required_tags", [])))
-                for k in ("disclosure_text", "needs_logo", "logo_urls"):
+                for k in ("disclosure_text", "needs_logo", "logo_urls", "required_text"):
                     if rules.get(k):
                         c[k] = rules[k]
             c["episode_pages"] = info.get("episodes") or []
             db.save_campaign(conn, c)
             added = add_sources(c["id"], info.get("files") or [])
-            if not added and c["episode_pages"]:
+            system = str(c.get("joined_by") or "").startswith("system")
+            if not added and system:
+                # 17 Dec (owner: "do not depend on me"): an automatic join with no files is simply not clipped
+                log(f"campaign {c.get('name', '')[:40]}: joined automatically, no downloadable footage: skipped")
+            elif not added and c["episode_pages"]:
                 send(f"⚠️ {c.get('name', '')[:60]}: joined ✅. Its footage is a YouTube episode, which I never download "
                      "(YouTube's rules). Ask the campaign in its Discord/chat for the source file (Google Drive), then "
                      "send it here with /source <link>.")
@@ -319,6 +363,37 @@ def merge(store, log=print, send=None) -> int:
             n += 1
         finally:
             store.delete(media.TAG, name)
+    try:
+        refresh_rules(conn, log)
+    except Exception as e:  # noqa: BLE001 - the merge itself is done
+        log(f"campaign rules: not read again ({type(e).__name__}: {e})")
+    return n
+
+
+def refresh_rules(conn, log=print) -> int:
+    """Joined campaigns keep the page/brief text they were joined with; their brand rules are read again with the
+    current reader every tick, so a fix to the reader reaches campaigns joined before it. 17 Dec: Plotsy was joined
+    with '@Plotsy-TV' cut at its hyphen to '@Plotsy' and without its required caption lines."""
+    from . import db
+    from .campaign_rules import parse
+    n = 0
+    for c in db.list_campaigns(conn, "joined"):
+        text = f"{c.get('materials') or ''}\n{c.get('brief') or ''}"
+        if not text.strip():
+            continue
+        fresh = parse(text, c.get("logo_urls") or [])
+        new = fresh.get("required_tags") or []
+        before = list(c.get("required_tags") or [])
+        kept = [t for t in before if not any(f.lower().startswith(str(t).lower() + "-") for f in new)]  # cut handle
+        tags = list(dict.fromkeys(kept + new))
+        changed = tags != before
+        if fresh.get("required_text") and fresh["required_text"] != c.get("required_text"):
+            c["required_text"], changed = fresh["required_text"], True
+        if changed:
+            c["required_tags"] = tags
+            db.save_campaign(conn, c)
+            n += 1
+            log(f"campaign {c.get('name', '')[:40]}: brand rules read again ({', '.join(new)[:80]})")
     return n
 
 

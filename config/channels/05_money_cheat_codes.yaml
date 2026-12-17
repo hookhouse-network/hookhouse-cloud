@@ -44,7 +44,11 @@ catchphrase: "Now you know the cheat code."   # signature sign-off, end of long 
 # Research targets (owner, 11 Nov: 'follow your research'). Source: money_tech_explainers.md: 42-58 s, 170-200 wpm, visual change ~2.0 s, long shots <= 5.5 s
 spec: {short_words: "135-165 words (about 45-55 seconds)", short_wpm: 185, long_wpm: 180, shot_s: 2.0, hook_shot_s: 1.3, long_words: "2400-3300 words (12-18 minutes)", long_shot_s: 3.5}
 caption: {karaoke: false}   # money spec B/playbook: no karaoke; white keyword captions, none over number cards
-writer_rules: "Money spec: one idea per Short; numbers and proof carry the meaning; the narrator is never an adviser; the final clause completes the first line so the Short loops."
+# 17 Dec: 6.7 % of feed viewers stayed (Broadcom 346 views 0 %, Amazon returns 250 views 3.2 %); the opening frame was
+# a generic AI server room with the hook twice (headline + caption) and the first number card came at 3 s. Research:
+# a low "viewed vs swiped" share means the first frame does not say the topic; show the result/number at once. The
+# opening card carries the hook (story.py hook_in_card). Measure in the 22 Dec review against the 6.7 % baseline.
+writer_rules: "Money spec: one idea per Short; numbers and proof carry the meaning; the narrator is never an adviser; the final clause completes the first line so the Short loops. Beat 1 opens on the number: its visual is \"text\", and hook_text is the story's most surprising number with what it is about in at most 6 words (like \"$33 to process your $50 return\"), so the first frame says the topic at a glance."
 # Channel page texts (YouTube About + keywords are written by the API after connecting; Instagram/Facebook bios
 # are shown with Copy buttons in the setup assistant). Copy sheet for people: docs/account_names_and_details.md
 about: "Money tricks school never taught you. How money, tech and AI companies really work, explained simply. Education only, not financial, investment or tax advice."

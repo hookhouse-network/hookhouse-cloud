@@ -95,7 +95,9 @@ def test_the_quiz_is_about_the_ideas_category(monkeypatch, tmp_path):
 
 
 def test_the_judge_reads_what_is_on_screen_at_0_00():
-    assert maker.screen_hook({"format": "spiral", "rule": "speed"}).endswith("Which try reaches the center?")
+    # 17 Dec: the card names the goal and the fail rule (comment: "Rules unclear. Failure condition not specified.")
+    assert maker.screen_hook({"format": "spiral", "rule": "speed"}) == \
+        "Each try, the ball starts FASTER. 9 s to reach the center. Which try?"
     assert maker.screen_hook({"format": "multiply", "shape": "heart"}) == "1 BOUNCE = 2 BALLS Can it fill the heart?"
     assert maker.screen_hook({"format": "versus", "pair": "Lava|Ice"}) == "WHO WINS? Lava or Ice? Comment now"
     assert maker.screen_hook({"format": "ladder", "quiz": {"hook": "Can you climb all 7?"}}) == "Can you climb all 7?"
@@ -120,6 +122,18 @@ class Brain:
         return {"titles": self.titles}, None
 
 
+def test_titles_promise_only_what_the_video_shows(monkeypatch):
+    """17 Dec comments: "Do you mean watch you sort them", "was that supposed to be hard to follow?"."""
+    monkeypatch.setattr(uniq, "used_titles", lambda cid: set())
+    shown = maker.describe({"format": "spiral", "rule": "speed"}, {"attempts": 5, "win_at": 31, "total": 38})
+    brain = Brain(["Try to guess the 50th tile swap 🧐", "1 Ball vs. 67 Neon Obstacles: The Impossible Maze",
+                   "Can a glowing orb beat the neon maze? 🎯", "Which of the 5 tries makes it? 😳",
+                   "It starts faster every single try 🧠"])
+    assert maker.ai_titles(brain, {"format": "spiral", "rule": "speed"}, shown, "brain_snack") == \
+        ["Which of the 5 tries makes it? 😳", "It starts faster every single try 🧠"]
+    assert "never a maze, level, game" in brain.prompts[0]
+
+
 def test_physics_titles_are_written_for_the_video_and_never_near_repeats(monkeypatch):
     past = {uniq._norm("1 bounce = 2 balls inside a blob (wait for the reveal) 🧠")}
     monkeypatch.setattr(uniq, "used_titles", lambda cid: set(past))
@@ -127,7 +141,7 @@ def test_physics_titles_are_written_for_the_video_and_never_near_repeats(monkeyp
     brain = Brain(["Can one ball fill a whole heart? 💗", "Super Mario fills the heart 🍄", "x",
                    "Guess the second it hits 100% 👇", "Can one ball fill a whole heart? 💗"])
     spec = {"format": "multiply", "shape": "heart"}
-    got = maker.ai_titles(brain, spec, "0:00 Big words ...", "brain_snack")
+    got = maker.ai_titles(brain, spec, "0:00 Big words ... a meter counts up to 100% ...", "brain_snack")
     assert got == ["Can one ball fill a whole heart? 💗", "Guess the second it hits 100% 👇"]   # franchise/short/dupe out
     assert "1 bounce 2 balls inside a blob wait for the reveal" in brain.prompts[0]           # told what is taken
     order = maker.order_titles("brain_snack", got + maker.titles_for(spec))

@@ -392,9 +392,11 @@ def screen_hook(spec: dict) -> str:
 
 TITLE_PROMPT = """Write 6 YouTube Shorts titles for this animation on the channel "Brain Snack" (teens and adults,
 United States). What the viewer sees and hears: {shown}
-Rules: at most 8 words plus one emoji at the end; say what really happens (no lies, no "you won't believe"); make the
-viewer curious about the ending or dare them to guess; plain everyday words (never "mesmerizing", "ultimate", "epic");
-build every title differently.
+Rules: at most 8 words plus one emoji at the end; say what really happens (no lies, no "you won't believe"); name only
+things the viewer sees above, with only the numbers given above (never a maze, level, game, obstacle course or count
+that isn't there); make the viewer curious about the ending; a guessing title asks about something the video itself
+reveals at the end (which try makes it, which colour lands last, when it fills up), never something it doesn't show;
+plain everyday words (never "mesmerizing", "ultimate", "epic", "impossible"); build every title differently.
 These earlier titles are taken, so write nothing close to them: {past}
 Return JSON only: {{"titles": ["...", "..."]}}"""
 
@@ -422,9 +424,24 @@ def ai_titles(brain, spec: dict, shown: str, channel_id: str, log=print) -> list
     out = []
     for t in (data or {}).get("titles") or []:
         t = " ".join(str(t).split())
-        if 8 <= len(t) <= 80 and t not in out and not hits(t) and not (tells and tells(t)):
+        if 8 <= len(t) <= 80 and t not in out and not hits(t) and not (tells and tells(t)) and true_to(t, shown):
             out.append(t)
     return out[:6]
+
+
+INVENTED = ("maze", "level", "obstacle", "impossible", "game", "challenge")
+
+
+def true_to(title: str, shown: str) -> bool:
+    """17 Dec: written titles promised things the video never had ('Try to guess the 50th tile swap', '1 Ball vs. 67
+    Neon Obstacles: The Impossible Maze'), and viewers asked what they were meant to do ("Do you mean watch you sort
+    them", "was that supposed to be hard to follow?"). A title's numbers must be ones the video shows, and it names no
+    maze / level / game the video doesn't have."""
+    import re
+    low_t, low_s = title.lower(), shown.lower()
+    if set(re.findall(r"\d+", title)) - set(re.findall(r"\d+", shown)):
+        return False
+    return not any(re.search(rf"\b{w}", low_t) and w not in low_s for w in INVENTED)
 
 
 def order_titles(channel_id: str, options: list[str]) -> list[str]:

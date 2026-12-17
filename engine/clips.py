@@ -90,11 +90,13 @@ def local_footage(name: str) -> Path | None:
     """'src-<campaign id[:30]>-<file>' -> the PC's own download of that file (data/pc/footage/<campaign>/<file>)."""
     if not name.startswith("src-") or not FOOTAGE_DIR.is_dir():
         return None
+    def safe(n: str) -> str:                             # 17 Dec: same as cr_footage.asset_name (no spaces)
+        return re.sub(r"[^\w.\-]", "_", n)
     for f in FOOTAGE_DIR.rglob("*"):
-        if f.is_file() and name == f"src-{f.parent.name[:30]}-{f.name}":
+        if f.is_file() and name in (f"src-{f.parent.name[:30]}-{f.name}", f"src-{f.parent.name[:30]}-{safe(f.name)}"):
             return f
     for f in FOOTAGE_DIR.rglob("*"):                     # the folder name differs (older downloads)
-        if f.is_file() and name.endswith("-" + f.name):
+        if f.is_file() and (name.endswith("-" + f.name) or name.endswith("-" + safe(f.name))):
             return f
     return None
 

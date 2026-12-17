@@ -19,8 +19,28 @@ LOGO = re.compile(r"(show|include)[^.\n]{0,30}\blogo\b|\blogo or watermark\b", r
 LOGO_URL = re.compile(r"https://[^\s\"']*crusercontent\.com/[^\s\"']*/references/assets/[^\s\"']+\.(png|webp|jpe?g)", re.I)
 
 
+HANDLE = re.compile(r"@[\w.\-]*\w")                    # 17 Dec: YouTube handles carry hyphens (@Plotsy-TV)
+MUST_SAY = re.compile(r"caption\s+must\s+(say|read|contain|include|state)\b", re.I)
+QUOTED = re.compile(r"[“\"]([^”\"]{3,140})[”\"]")
+DATED = re.compile(r"\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}\b|\b\d{1,2}/\d{1,2}\b", re.I)
+
+
+def _must_say(line: str) -> list[str]:
+    """'Caption must say "A", "B"' -> [A, B]; 'one of "Premieres Dec 15" or "Now streaming"' -> the undated one
+    (a launch date goes stale; 17 Dec Plotsy)."""
+    if not MUST_SAY.search(line):
+        return []
+    opts = [q.strip() for q in QUOTED.findall(line)]
+    if not opts:
+        return []
+    if re.search(r"\bone of\b", line, re.I):
+        return [next((o for o in opts if not DATED.search(o)), opts[0])]
+    return opts
+
+
 def parse(text: str, links: list[str] | None = None) -> dict:
     tags: list[str] = []
+    say: list[str] = []
     for line in re.split(r"[\n|]+", text or ""):
         low = line.lower()
         if not re.search(r"caption|must|include|mention|tag", low):
@@ -32,9 +52,16 @@ def parse(text: str, links: list[str] | None = None) -> dict:
             tags.append("#Ad")                         # "one of #Ad, #Advertisement or #Sponsored": the short one
         else:
             tags += re.findall(r"#\w+", line)
-        tags += re.findall(r"@[\w.]+", line)
+        for seg in re.split(r"[,;]", line):            # 17 Dec Bill Pay: "@tryramp on instagram and yt shorts,
+            sl = seg.lower()                           # @ramp on tiktok": each handle goes with its own platforms
+            sp = [p for p in ("tiktok", "instagram", "youtube", "x ") if p in sl]
+            if not sp or any(p in sp for p in OUR_PLATFORMS) or re.search(r"\byt\b|shorts|reels", sl):
+                tags += HANDLE.findall(seg)
+        say += _must_say(line)
     tags = list(dict.fromkeys(t.rstrip(".") for t in tags))
     out = {"required_tags": tags}
+    if say:
+        out["required_text"] = list(dict.fromkeys(say))
     if any(AD.fullmatch(t) for t in tags) or re.search(r"ad disclosure|paid partnership", text or "", re.I):
         out["disclosure_text"] = "Ad"
         if "#Ad" not in tags and not any(AD.fullmatch(t) for t in tags):

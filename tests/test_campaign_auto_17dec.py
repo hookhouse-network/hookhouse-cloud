@@ -65,6 +65,16 @@ def test_switched_off_it_joins_nothing(tmp_path, monkeypatch):
     assert ca.run(log=lambda m: None, conn=conn, now=NOW, request=lambda *a: 1 / 0) == []
 
 
+def test_the_daily_list_no_longer_asks_the_owner_to_join(monkeypatch):
+    from engine import telegram_bot as tb
+    rows = [{"fit": "OK", "name": "A", "url": "https://contentrewards.com/c/campaigns/a"}]
+    monkeypatch.setattr(tb, "_line", lambda i, c: f"{i}. {c['name']}")
+    monkeypatch.setattr("engine.config.settings", lambda: {"campaigns": RULES})
+    assert "nothing for you to do" in tb.digest_text(rows)
+    monkeypatch.setattr("engine.config.settings", lambda: {"campaigns": dict(RULES, auto_join=False)})
+    assert "press Join Campaign" in tb.digest_text(rows)
+
+
 def test_active_means_footage_left_or_just_joined(tmp_path):
     conn = _db(tmp_path, [camp("old", status="joined", joined_at=NOW - 25 * 86400),        # all files cut
                           camp("busy", status="joined", joined_at=NOW - 25 * 86400),       # files left
@@ -90,8 +100,16 @@ def test_a_brand_footage_join_goes_on_to_the_footage_fetch(tmp_path, monkeypatch
     assert c["id"] in {x["id"] for x in db.list_campaigns(conn, "picked")}
 
     async def nothing(url):
-        return "Campaign b1 | joined: True | no source links visible\n   files: []"
+        return "Campaign b2 | joined: True | no source links visible\n   files: []"
     db.save_campaign(conn, camp("b2"))
-    monkeypatch.setattr("engine.telegram_bot.notify", lambda t: True)
-    assert "no downloadable footage" in cj.join("b2", consent_by=ca.BY, conn=conn, runner=nothing)
-    assert db.get_campaign(conn, "b2")["status"] == "joined_no_footage"    # never clipped
+    told = []
+    monkeypatch.setattr("engine.telegram_bot.notify", lambda t: told.append(t) or True)
+    # Bill Pay (17 Dec): nothing on the page, the Dropbox folder sits behind a word in the Google Doc brief
+    assert "read from the brief" in cj.join("b2", consent_by=ca.BY, conn=conn, runner=nothing)
+    assert db.get_campaign(conn, "b2")["status"] == "picked" and not told
+
+    async def streams(url):
+        return "Campaign b3 | joined: True | stream/channel links only (not downloadable for us)\n   files: []"
+    db.save_campaign(conn, camp("b3"))
+    assert "no downloadable footage" in cj.join("b3", consent_by=ca.BY, conn=conn, runner=streams)
+    assert db.get_campaign(conn, "b3")["status"] == "joined_no_footage"    # never clipped
