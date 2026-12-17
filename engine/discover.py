@@ -293,7 +293,8 @@ def _report(rows: list[dict], hours: int) -> Path:
     rows = sorted(rows, key=lambda c: (order.get(c.get("fit"), 3), -(c.get("score") or 0)))
     lines = [f"# New campaigns we can fulfil ({day})", "",
              f"Searched campaigns new in the last {hours} h that pay on YouTube or Instagram. Data: ClippingAlpha "
-             "(clippingalpha.com). Nothing is joined automatically: join on the board after reading the brief.", "",
+             "(clippingalpha.com). Brand-footage campaigns on Content Rewards (Hot Take HQ) are joined automatically, "
+             "a few at a time (engine/campaign_auto.py); the rest are listed only.", "",
              "| Fit | Score | Campaign | $/1K (net) | Budget left | Min views | Cap/clip | Account | Why |",
              "|---|---|---|---|---|---|---|---|---|"]
     for c in rows:

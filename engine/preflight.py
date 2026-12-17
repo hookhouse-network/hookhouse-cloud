@@ -97,8 +97,11 @@ def due_targets(now=None) -> dict[str, set[str]]:
             plats = connected_platforms(it["channel"])
         except Exception:  # noqa: BLE001
             plats = ["youtube"]
+        from .links import hold_note
         for p in plats:
-            if p != "youtube" and rule_blocked(it["channel"], p):
+            # 17 Dec: Brain Snack's Instagram (taken down by Meta, on hold in links.yaml) was still tested before
+            # every post and raised a HIGH item; a held account gets no post, so it gets no test either
+            if p != "youtube" and (rule_blocked(it["channel"], p) or hold_note(it["channel"], p)):
                 try:                                  # the rules never let this channel post there: no test, and an
                     from . import heal                # old login alarm for it closes (it protected no post)
                     heal.resolve(f"preflight:{p.capitalize()} {it['channel']}:")

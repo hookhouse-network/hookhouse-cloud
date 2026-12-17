@@ -816,8 +816,10 @@ def tick(log=_log, light: bool = False) -> None:
              ("media", lambda: ensure_media(store, log)),
              ("inbox", lambda: process_inbox(kv, log)),
              ("buttons", lambda: _dash_buttons(kv, log)),         # dashboard taps (Worker /cmd)
+             # 17 Dec (owner: "pick the campaign ... do not depend on me"): today's joins, queued for the browser step
+             ("campaign_auto", lambda: __import__("engine.campaign_auto", fromlist=["run"]).run(log=log)),
              # 18 Nov: logged-in jobs in the cloud (owner's session, encrypted): joined campaigns -> footage
-             ("browser", lambda: __import__("engine.cloud.browser_session", fromlist=["x"]).cloud_jobs(store, log)),
+             ("browser",lambda: __import__("engine.cloud.browser_session", fromlist=["x"]).cloud_jobs(store, log)),
              ("campaigns", lambda: _campaign_footage(store, log)),   # after the inbox: a fresh Confirm is "picked"
              ("missed", lambda: autopilot._missed(log)),
              ("preflight", lambda: __import__("engine.preflight", fromlist=["run"]).run(log=log)),   # logins

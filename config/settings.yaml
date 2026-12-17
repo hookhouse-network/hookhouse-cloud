@@ -90,6 +90,14 @@ posting_slots:
   IN: ["12:30", "19:00", "21:00"]
 
 campaigns:
+  # Owner 17 Dec: "need automated system to pick the campaign and clipped by yourself and autopost do not depend on me
+  # for anything" -> engine/campaign_auto.py picks and joins campaigns itself (Content Rewards, brand footage only;
+  # nothing is clipped unless real footage files show up after joining). false = back to the owner's Confirm tap.
+  auto_join: true
+  auto_max_active: 3              # campaigns being clipped at the same time
+  auto_new_per_day: 2             # new joins a day at most
+  auto_min_net_cpm_usd: 1.0       # net pay per 1,000 views
+  auto_min_budget_pct: 40         # budget left when joining
   auto_stop_budget_pct: 30        # stop making clips when less than this % budget is left
   budget_reminder_days: 2         # ask you to update budgets every N days
   min_cpm_usd: 0.5                # ignore campaigns paying less than this per 1,000 views

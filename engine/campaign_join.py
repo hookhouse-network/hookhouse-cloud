@@ -51,7 +51,11 @@ def join(cid: str, consent_by: str = "owner", conn=None, runner=None, log=print)
     if not c:
         return f"No campaign {cid!r} in the database."
     fv, fwhy = footage_check(c)
-    if fv != "ok":
+    from .campaign_auto import brand_footage
+    after = fv != "ok" and brand_footage(c) and "contentrewards.com" in str(c.get("url") or "")
+    if fv != "ok" and not after:
+        # 17 Dec: a Content Rewards brand-footage campaign shows its files only once joined (113 of 113 fitting
+        # campaigns read "no footage" before joining). It may be joined; nothing is clipped unless files show up.
         return f"🛑 Not joined: footage {fv}: {fwhy}."
     if not c.get("url"):
         return "🛑 Not joined: the campaign has no page link."
@@ -75,7 +79,11 @@ def join(cid: str, consent_by: str = "owner", conn=None, runner=None, log=print)
         return f"⚠️ The page did not confirm the join: {report[:200]}"
     status = "joined" if clippable or c.get("kick") else "joined_no_footage"
     _update_picked(cid, status, report.splitlines()[0])
-    c.update(status=status, joined_at=time.time(), joined_by=consent_by)   # the DB is in the cloud memory bundle
+    # 17 Dec: a joined campaign with files stays "picked" in the DB until the footage job has read its reference
+    # materials (cr_footage.pc_job checks picked campaigns; merge then marks it joined and adds the files to the clip
+    # list). Marked "joined" here, its footage was never fetched, so nothing joined this way was ever clipped.
+    db_status = "picked" if clippable and not c.get("kick") else status
+    c.update(status=db_status, joined_at=time.time(), joined_by=consent_by)   # the DB is in the cloud memory bundle
     db.save_campaign(conn or db.connect(), c)
     ledger.event("campaign.joined", data={"campaign": cid, "status": status})
     if status == "joined_no_footage":

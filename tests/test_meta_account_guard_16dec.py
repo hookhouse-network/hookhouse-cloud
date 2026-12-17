@@ -107,6 +107,27 @@ def test_refused_tries_count_against_the_run_cap(tmp_path, monkeypatch):
     assert len(calls) == 2
 
 
+def test_the_preflight_cut_message_is_the_owners_step_too():
+    cut = "Unsupported get request. Object with ID '17841455530037758' does not exist, cannot be load"
+    assert heal.classify(cut)[0] == "owner"
+
+
+def test_the_preflight_never_tests_a_held_account(monkeypatch):
+    from datetime import datetime
+    from engine import autopilot, config, platforms, preflight
+    now = datetime(2026, 12, 17, 8, 0)
+    monkeypatch.setattr(autopilot, "items", lambda *a: [("w", {"id": "i", "channel": "c", "status": "approved"})])
+    monkeypatch.setattr(autopilot, "_now", lambda: now)
+    monkeypatch.setattr(autopilot, "_when", lambda x: now)
+    monkeypatch.setattr(config, "channel", lambda cid: {"id": cid})
+    monkeypatch.setattr(platforms, "by_mode", lambda ch, mode: ["youtube", "instagram", "facebook"])
+    monkeypatch.setattr(preflight, "rule_blocked", lambda *a, **k: False)
+    monkeypatch.setattr(heal, "resolve", lambda *a, **k: 0)
+    monkeypatch.setattr(links, "data", lambda: {"c": {"instagram_hold": "gone"}})
+    t = preflight.due_targets()
+    assert "instagram" not in t and t["facebook"] == {"c"} and t["youtube"] == {"c"}
+
+
 def test_a_held_instagram_is_not_advertised_under_youtube_videos(monkeypatch):
     monkeypatch.setattr(links, "_ig_connected", lambda cid: True)
     monkeypatch.setattr(links, "data", lambda: {"c": {"live": True, "instagram": "handle"}})

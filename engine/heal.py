@@ -36,7 +36,7 @@ KEEP_DAYS = 30                 # fixed entries are forgotten after this
 KNOWN = [
     # 16 Dec: Meta took @brainsnackdose down; every post and stats call then said this and was filed as a code fault
     # or a "network blip" (first, so the blip rule's digit patterns can't match the account id)
-    (r"Object with ID '\d+' does not exist, cannot be loaded due to missing permissions", "owner",
+    (r"Object with ID '\d+' does not exist, cannot be load", "owner",    # (the preflight cuts it after "load")
      "Meta can no longer reach this Instagram account: it was disabled or deactivated, or it is no longer linked to "
      "the channel's Facebook Page. Open the Instagram app signed in as this channel. If Meta disabled it, tap "
      "'Disagree with decision' and follow the steps; if it opens normally, link it to the Page again in Meta "
