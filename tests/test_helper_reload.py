@@ -120,3 +120,12 @@ def test_the_helper_idles_while_paused(monkeypatch, tmp_path):
     with pytest.raises(KeyboardInterrupt):
         runner.helper(videos_only=True, log=lines.append)
     assert sum("paused from the Control Center" in ln for ln in lines) == 1        # said once, not every minute
+
+
+def test_a_heavy_maker_restarts_between_videos(monkeypatch):
+    said = []
+    monkeypatch.setattr(runner, "_one_helper", lambda: True)
+    monkeypatch.setattr(runner, "_memory_mb", lambda: runner.RECYCLE_MB + 1)
+    monkeypatch.setattr("engine.cloud.sched.start_pc_heartbeat", lambda log: None)
+    runner.helper(log=said.append, videos_only=True)
+    assert "starts it fresh" in said[-1]

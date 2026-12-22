@@ -20,7 +20,7 @@ import requests
 
 from ..config import ROOT
 from . import ffmpeg
-from .visuals import UA, _get, _strip_html, license_ok, session
+from .visuals import UA, _get, _strip_html, commons, license_ok, session
 
 CACHE = ROOT / "data" / "cache" / "footage"
 
@@ -81,7 +81,7 @@ def wikimedia_video(query: str, limit: int = 8) -> list[Footage]:
               "gsrsearch": f"{query} filetype:video", "gsrlimit": limit, "prop": "imageinfo",
               "iiprop": "url|size|mime|extmetadata"}
     try:
-        data = _get("https://commons.wikimedia.org/w/api.php", params=params, timeout=30).json()
+        data = commons(params)
     except (requests.RequestException, ValueError):
         return []
     out = []
@@ -157,23 +157,26 @@ def pexels_video(query: str, orientation: str = "portrait", limit: int = 5) -> l
     return out
 
 
-def pixabay_video(query: str, limit: int = 5) -> list[Footage]:
+def pixabay_video(query: str, limit: int = 40) -> list[Footage]:
     key = os.environ.get("PIXABAY_API_KEY")
     if not key:
         return []
     try:
-        data = session().get("https://pixabay.com/api/videos/", params={"key": key, "q": query, "per_page": limit},
+        data = session().get("https://pixabay.com/api/videos/", params={"key": key, "q": query[:100], "per_page": max(3, limit), "video_type": "film",
+                                     "safesearch": "true"},
                             timeout=30).json()
     except (requests.RequestException, ValueError):
         return []
     out = []
     for h in data.get("hits", []):
         v = h.get("videos", {})
-        f = v.get("large") if v.get("large", {}).get("url") else v.get("medium", {})
-        if not f.get("url"):
+        sizes = sorted((x for x in v.values() if x.get("url")), key=lambda x: min(x.get("width") or 0, x.get("height") or 0))
+        f = next((x for x in sizes if min(x.get("width") or 0, x.get("height") or 0) >= 1080), sizes[-1] if sizes else {})
+        if not f.get("url") or h.get("isAiGenerated") or h.get("isLowQuality"):
             continue
         out.append(Footage(f["url"], "pixabay", h.get("tags", query), f"Video by {h.get('user', 'Unknown')} on Pixabay",
-                           "Pixabay Content License", h.get("tags", query), float(h.get("duration") or 0)))
+                           "Pixabay Content License", h.get("tags", query), float(h.get("duration") or 0),
+                           {"thumb": f.get("thumbnail", "")}))
     return out
 
 
@@ -193,6 +196,22 @@ def _probe_duration(url: str) -> float:
         return float(out.stdout.strip() or 0)
     except (subprocess.SubprocessError, ValueError):
         return 0.0
+
+
+def preview(f: Footage) -> Path | None:
+    url = f.meta.get("thumb")
+    if not url:
+        return None
+    dest = CACHE / f"{hashlib.md5(url.encode()).hexdigest()}.jpg"
+    if not dest.exists():
+        try:
+            r = _get(url, timeout=20)
+            r.raise_for_status()
+        except requests.RequestException:
+            return None
+        CACHE.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(r.content)
+    return dest
 
 
 def fetch_segment(f: Footage, seconds: float, at: float | None = None) -> Path | None:

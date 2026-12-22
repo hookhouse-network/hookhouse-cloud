@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CACHE = ROOT / "data" / "cache" / "scenes"
 QUOTA = ROOT / "data" / "state" / "image_quota.json"
 ACTIONS = ("push_in", "pan_left", "pan_right", "drift_up")
-TYPES = ("scene", "real", "number")
+TYPES = ("scene", "real", "number", "clip")
 NO_TEXT = "no text, no letters, no words, no captions, no signs, no logos, no watermark"
 EYES_MODEL = "gemini-3.5-flash-lite"
 # 24 Nov: gemini-3.5-flash-lite's free daily quota ran out at ~05:30 IST, and from then until the 13:30 reset every
@@ -115,6 +115,16 @@ PHOTO_RULE = ('Every shot is a real photo from a free library (Pixabay, Wikimedi
               'moves or symbols of an idea: nothing only a film crew or an artist could make. Real signs, screens and '
               'logos are fine. A question or a feeling shows the story\'s main subject. Vary the subjects. One entry '
               'per beat, same order, i = beat number.')
+CLIP_RULE = ('\nOne more type, "clip": a moving shot from a free stock-video library. Prefer it over "scene" for every beat '
+             'such a library surely has on film: common animals, sea, waves, storms, sky, forest, city streets, traffic, '
+             'crowds, hands at work, money, screens, machines, ships, rockets, buildings, ordinary people in ordinary '
+             'places. At least half of the beats are clips: when a beat is about an idea, a rule, a number or a feeling, '
+             'choose the ordinary filmed thing nearest to it (pay: hands counting cash; waiting: a clock, an empty '
+             'street at night; a company: people working in an office; danger at sea: storm waves). For a "clip" add '
+             '"query": the 2-3 plain words you would type into the library, the subject first ("storm waves", "hands '
+             'counting money"). One thing only: no overlays, gauges, icons, screens with set content or two objects '
+             'that rarely meet. Never a "clip" for a named person, a specific historical moment, a rare or extinct '
+             'species or an exact object the library cannot have: those stay "scene" or "real".')
 PHOTO_SHOTS = "_photo_shots"          # the script's shot plan was made for real photos (kept with its checkpoint)
 # the version of that photo plan: 2 = PHOTO_PLAN with its own search words. A kept script with an older photo plan
 # (True: the morning's rule inside the drawing prompt) is planned again in the outage (story.make, runner).
@@ -303,6 +313,8 @@ def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chun
             beats=lines, max_numbers=max(1, round(len(part) * (0.12 if fmt == "short" else 0.06))))
         if photos:
             prompt += PHOTO_RULE
+        elif clips_on(channel):
+            prompt += CLIP_RULE
         # 30 Nov: a Deep Blue long got 64 of 123 shots planned (a batch came back short) and one failed batch used to
         # abort every batch after it; unplanned beats fall back to the photo search, which for Itihaas' 'ancient' era
         # (Indian, non-stock, painting sources only) rarely fits. A short batch is asked once more (the better answer
@@ -340,6 +352,12 @@ def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chun
             if who and who in (bible.get("cast") or {}) and who not in b["cast"]:
                 b["cast"].append(who)
             b["shot"] = s.get("type") if s.get("type") in TYPES else "scene"
+            if b["shot"] == "clip":
+                words = re.sub(r"\s+", " ", str(s.get("query") or "")).strip()
+                if words and clips_on(channel):
+                    b["query"], b["see"] = words[:60], f"{words[:60]}, filmed for real"
+                else:
+                    b["shot"] = "scene"
             if photos:                            # a library photo (a number card would be one more word card, and
                 b["shot"] = "real"                # the no-writing reframe is for drawings: real signs are fine)
                 words = re.sub(r"\s+", " ", str(s.get("query") or "")).strip()
@@ -368,10 +386,17 @@ def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chun
                 b["visual"] = "scene"
             elif b["shot"] == "number" and (b.get("big_text") or re.search(r"\d", b.get("narration", ""))):
                 b["visual"] = "text"
+            elif b["shot"] == "clip":
+                b["visual"] = "footage"
             elif b["shot"] == "real":
-                b["visual"] = "photo"
+                b["visual"] = "footage" if photos and clips_on(channel) else "photo"
     log(f"  storyboard: {done}/{len(beats)} shots planned in {time.time() - t0:.0f}s")
     return done >= len(beats) * 0.7
+
+
+def clips_on(channel: dict) -> bool:
+    from .story import NO_FACES
+    return channel.get("id") not in NO_FACES and (channel.get("style") or {}).get("visual_era") != "ancient"
 
 
 def prompt_for(beat: dict, bible: dict, style: dict, people: bool = True) -> str:

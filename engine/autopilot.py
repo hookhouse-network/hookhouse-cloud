@@ -1081,7 +1081,7 @@ def _post_due(log, allow=None) -> None:
         w = _when(it)
         if w > now + timedelta(minutes=2):
             continue
-        if now - w > timedelta(hours=LATE_POST_MAX_H):
+        if now - w > timedelta(hours=LATE_POST_MAX_H) and not it.get("youtube_id"):
             new = next_free_slot(start, it)
             update_item(start, it["id"], publish_at=new)
             notify(f"⏭ {it['channel_name']}: the PC was off at posting time, moved to {datetime.fromisoformat(new):%a %H:%M}.")
@@ -1172,7 +1172,12 @@ def _missed(log) -> None:
             if datetime.fromisoformat(new) < _when(it):
                 if it.get("youtube_id"):                  # already scheduled on YouTube: move it there too
                     from .publish import youtube_reschedule
-                    if not youtube_reschedule(it["channel"], it["youtube_id"], new):
+                    moved = youtube_reschedule(it["channel"], it["youtube_id"], new)
+                    if moved is None:
+                        update_item(start, it["id"], publish_at=now.isoformat(timespec="seconds"))
+                        log(f"{it['id']} is already public on YouTube; its other platforms are due now")
+                        continue
+                    if not moved:
                         log(f"Couldn't move {it['id']} on YouTube; it stays at {it['publish_at']}")
                         continue
                 update_item(start, it["id"], publish_at=new)

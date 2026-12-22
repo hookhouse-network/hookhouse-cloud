@@ -178,3 +178,29 @@ def test_a_job_handed_back_is_held_three_hours(monkeypatch):
     assert sched.next_job(hb, {"a": ("s", {"id": "a"})}, log=lambda m: None) is None
     fail = next(p for p in sent if p["op"] == "s_fail")
     assert fail["retry_at"] >= time.time() + 3 * 3600 - 60
+
+
+def test_the_cloud_makes_campaign_clips_itself_while_the_pc_is_online(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from engine import autopilot, weekly
+    from engine.cloud import runner, sched
+    clip = {"id": "c", "kind": "clip", "channel": "hot_take_hq", "status": "planned"}
+    done, updates = [], []
+    monkeypatch.setattr(runner, "Store", lambda: None)
+    for name in ("merge_helper", "_inbox_between", "snapshot"):
+        monkeypatch.setattr(runner, name, lambda *a, **k: None)
+    monkeypatch.setattr(runner, "_kv", lambda: None)
+    monkeypatch.setattr(runner.state, "pull", lambda s: None)
+    monkeypatch.setattr(runner.state, "push", lambda s: None)
+    monkeypatch.setattr(runner, "claims", lambda s: {})
+    monkeypatch.setattr(runner, "_gh_worker", lambda log: SimpleNamespace(stop=lambda: None))
+    monkeypatch.setattr(sched, "next_job", lambda *a, **k: None)
+    monkeypatch.setattr(runner, "_due_to_make", lambda *a, **k: [] if done else [
+        ("s", {"id": "a", "kind": "short", "channel": "x", "status": "planned"}), ("s", clip)])
+    monkeypatch.setattr(runner, "make_one", lambda s, it, log: done.append(it["id"]) or dict(it, out_dir=str(tmp_path)))
+    monkeypatch.setattr(runner.media, "upload", lambda *a: None)
+    monkeypatch.setattr(weekly, "made_topic", lambda it: {})
+    monkeypatch.setattr(autopilot, "update_item", lambda s, i, **k: updates.append((i, k.get("status"))))
+    monkeypatch.setattr(autopilot, "_ask_due", lambda log: None)
+    assert runner.render(log=lambda *_: None) == 1
+    assert done == ["c"] and updates[-1] == ("c", "made")

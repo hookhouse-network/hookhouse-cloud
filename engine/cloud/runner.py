@@ -13,6 +13,7 @@ from engine.core.quiet import noted
 import json
 import os
 import re
+import sys
 import time
 import traceback
 from datetime import timedelta
@@ -576,12 +577,13 @@ def _due_to_make(kinds: set | None, skip: set, connected_only: bool = False,
     # 20 Nov (owner: "clipping is our main agenda", "make the first GTA clips now"): a connected channel's campaign
     # clip slot goes first; campaigns pay only while they run and their footage goes stale in days
     clip_first = {d[1]["id"] for d in due if live(d[1]) and _clip_slot(d[1])}
-    due.sort(key=lambda x: (x[1]["status"] != "redo", x[1]["id"] not in clip_first, not live(x[1]),
-                            recent.get(x[1]["channel"], 0), x[1]["publish_at"]))
-    clips = [d for d in due if d[1]["id"] in clip_first]
+    quick = {d[1]["id"] for d in due if outage_ok and live(d[1]) and _quick_make(d[1])}
+    due.sort(key=lambda x: (x[1]["status"] != "redo", x[1]["id"] not in clip_first, x[1]["id"] not in quick,
+                            not live(x[1]), recent.get(x[1]["channel"], 0), x[1]["publish_at"]))
+    clips = [d for d in due if d[1]["id"] in clip_first or d[1]["id"] in quick]
     seen, fair = set(), []                                 # one per channel first, then the rest
     for d in due:
-        if d[1]["id"] not in clip_first and d[1]["channel"] not in seen:
+        if d not in clips and d[1]["channel"] not in seen:
             seen.add(d[1]["channel"])
             fair.append(d)
     due = clips + fair + [d for d in due if d not in fair and d not in clips]
@@ -613,6 +615,16 @@ def _clip_slot(it: dict) -> bool:
         return weekly.clip_slot(channel(it["channel"]), it)
     except Exception as e:  # noqa: BLE001 - a broken clip check never stops the queue
         _log(f"clip slot check {it.get('id')}: {type(e).__name__}: {e}")
+        return False
+
+
+def _quick_make(it: dict) -> bool:
+    from .. import weekly
+    from ..config import channel
+    try:
+        return it.get("kind") == "short" and channel(it["channel"]).get("type") in weekly.TOP_UP_TYPES
+    except Exception as e:  # noqa: BLE001
+        _log(f"quick make check {it.get('id')}: {type(e).__name__}: {e}")
         return False
 
 
@@ -901,7 +913,8 @@ def render(budget_min: float = 40, log=_log) -> int:
         if not due:
             break
         job = None
-        if gh is not None:
+        clip = next((d for d in due if d[1].get("kind") == "clip"), None)
+        if gh is not None and not clip:
             from . import sched as _sched
             pick = _sched.next_job(gh, {x["id"]: (s, x) for s, x in due}, log)
             if pick is None:
@@ -910,7 +923,7 @@ def render(budget_min: float = 40, log=_log) -> int:
             if pick != "fallback":
                 start, it, job = pick
         if job is None:
-            start, it = due[0]
+            start, it = clip or due[0]
         autopilot.update_item(start, it["id"], status="making", making_by="cloud")
         state.push(store)                                  # the PC sees it's taken
         try:
@@ -1059,6 +1072,26 @@ def _code_version(root: Path | None = None) -> str:
     return ""
 
 
+RECYCLE_MB = 3500
+
+
+def _memory_mb() -> int:
+    if not sys.platform.startswith("win"):
+        return 0
+    import ctypes
+    from ctypes import wintypes
+
+    class MEM(ctypes.Structure):
+        _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD)] + [(n, ctypes.c_size_t) for n in (
+            "PeakWorkingSetSize", "WorkingSetSize", "QuotaPeakPagedPoolUsage", "QuotaPagedPoolUsage",
+            "QuotaPeakNonPagedPoolUsage", "QuotaNonPagedPoolUsage", "PagefileUsage", "PeakPagefileUsage", "PrivateUsage")]
+    m = MEM(cb=ctypes.sizeof(MEM))
+    k = ctypes.windll.kernel32
+    k.GetCurrentProcess.restype = wintypes.HANDLE
+    k.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
+    return int(m.PrivateUsage // 2**20) if k.K32GetProcessMemoryInfo(k.GetCurrentProcess(), ctypes.byref(m), m.cb) else 0
+
+
 def _new_code(started: str, root: Path | None = None) -> bool:
     """True when the code on disk moved to another commit since the helper started (checked between videos only)."""
     now = _code_version(root)
@@ -1080,7 +1113,11 @@ def helper(once: bool = False, every_s: int = 300, log=_log, videos_only: bool =
         from .sched import start_pc_heartbeat
         hb = start_pc_heartbeat(log)
     said_paused = False
+    from ..autopilot import keep_awake
+    from ..media.local_sd import plugged_in
     while True:
+        if plugged_in():
+            keep_awake()
         if not once and PAUSE_FILE.exists():          # 27 Nov (P2b): the Control Center's Pause (between videos only)
             if not said_paused:
                 log("helper: paused from the Control Center; no new videos until Resume")
@@ -1090,8 +1127,10 @@ def helper(once: bool = False, every_s: int = 300, log=_log, videos_only: bool =
         if said_paused:
             log("helper: resumed")
             said_paused = False
-        if not once and _new_code(started):           # between videos only: never cuts a video short
-            log("helper: new code on this PC; stopping so the wrapper starts it again with the new code")
+        heavy = 0 if once else _memory_mb()
+        if heavy > RECYCLE_MB or (not once and _new_code(started)):   # between videos only: never cuts a video short
+            log(f"helper: holding {heavy} MB; stopping so the wrapper starts it fresh" if heavy > RECYCLE_MB else
+                "helper: new code on this PC; stopping so the wrapper starts it again with the new code")
             if hb:
                 hb.stop()
             return                                    # scripts/pc_maker.cmd restarts it after a minute
@@ -1102,6 +1141,13 @@ def helper(once: bool = False, every_s: int = 300, log=_log, videos_only: bool =
                 _daily_pins(log)                           # Pinterest needs the signed-in PC browser
         except Exception as e:  # noqa: BLE001 - marketing never stops video making
             log(f"pins: {e}")
+        try:
+            from .. import cleanup
+            from . import pc_outbox
+            if not once and cleanup.due_on_pc() and not pc_outbox.pending():
+                cleanup.run_pc(log)
+        except Exception as e:  # noqa: BLE001
+            log(f"clean-up: {e}")
         _daily_mail_watch(log)                             # 28 Nov: warning mails to Telegram (also videos-only)
         try:
             from . import pc_outbox

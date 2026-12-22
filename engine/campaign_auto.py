@@ -88,9 +88,13 @@ def manual_steps(c: dict) -> str:
     return m.group(0) if m else ""
 
 
+def owner_tick(c: dict) -> bool:
+    return str(c.get("status")) == "picked" and not c.get("joined_by")
+
+
 def eligible(c: dict, rules: dict, now: float) -> tuple[bool, str]:
     """(may the system join it, why not)."""
-    if str(c.get("status")) != "eligible" or str(c.get("fit") or "OK") != "OK":
+    if (str(c.get("status")) != "eligible" and not owner_tick(c)) or str(c.get("fit") or "OK") != "OK":
         return False, "not a fitting campaign"
     if not any(h in str(c.get("url") or "") for h in JOIN_HOSTS):
         return False, "no automated join on this marketplace"
@@ -143,7 +147,7 @@ def active(conn, now: float, left: dict | None = None) -> list[dict]:
             started = _ts(c.get("joined_at")) or _ts(c.get("auto_requested_at"))
             if left.get(c["id"]) or (started and now - started < FRESH_DAYS * 86400):
                 out.append(c)
-    for c in db.list_campaigns(conn, "eligible"):  # requested, the browser has not joined it yet
+    for c in db.list_campaigns(conn, "eligible") + [c for c in db.list_campaigns(conn, "picked") if owner_tick(c)]:
         if c.get("auto_requested_at") and now - _ts(c["auto_requested_at"]) < 2 * 86400:
             out.append(c)
     return out
@@ -163,8 +167,9 @@ def run(log=print, conn=None, now: float | None = None, request=None) -> list[st
                int(rules.get("auto_new_per_day", 2)) - len(recent))
     if room <= 0:
         return []
-    picks = [c for c in db.list_campaigns(conn, "eligible") if eligible(c, rules, now)[0]]
-    picks.sort(key=lambda c: (_num(c.get("net_cpm_usd") or c.get("cpm_usd")) * _num(c.get("score"), 5.0),
+    ticks = [c for c in db.list_campaigns(conn, "picked") if owner_tick(c)]
+    picks = [c for c in db.list_campaigns(conn, "eligible") + ticks if eligible(c, rules, now)[0]]
+    picks.sort(key=lambda c: (owner_tick(c), _num(c.get("net_cpm_usd") or c.get("cpm_usd")) * _num(c.get("score"), 5.0),
                               _num(c.get("budget_left_pct"))), reverse=True)
     if request is None:
         from .campaign_join import request

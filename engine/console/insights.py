@@ -186,7 +186,17 @@ def who_does_what() -> list[dict]:
     except Exception as e:  # noqa: BLE001
         from ..core.quiet import noted
         noted("console:who_platforms", e)
+    try:
+        from ..config import settings
+        auto_join = bool((settings().get("campaigns") or {}).get("auto_join"))
+    except Exception as e:  # noqa: BLE001
+        from ..core.quiet import noted
+        noted("console:who_join", e)
+        auto_join = False
     rows += [
+        {"task": "Joining a campaign", "who": "System",
+         "how": "it picks brand-footage campaigns, joins up to 2 a day and fetches their files; your ticks go first"}
+        if auto_join else
         {"task": "Joining a campaign", "who": "You, then System",
          "how": "you tap ✅ Confirm in Telegram; the system checks the footage and joins"},
         {"task": "Submitting campaign clips", "who": "System", "how": "within 30 minutes of posting, then frozen"},

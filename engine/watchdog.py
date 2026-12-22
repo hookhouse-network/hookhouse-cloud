@@ -97,6 +97,12 @@ def problems(store=None, now: float | None = None) -> dict[str, str]:
 
 def _campaigns_waiting(now: float) -> dict[str, str]:
     from . import db
+    from .config import settings
+    try:
+        if (settings().get("campaigns") or {}).get("auto_join"):
+            return {}
+    except Exception as _swallowed:  # noqa: BLE001
+        noted("watchdog.py:101", _swallowed)
     try:
         picked = db.list_campaigns(db.connect(), "picked")
     except Exception as _swallowed:  # noqa: BLE001

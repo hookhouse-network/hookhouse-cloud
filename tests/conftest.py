@@ -113,6 +113,8 @@ def _no_real_picture_quota(monkeypatch, tmp_path):
     # 4 Dec: nor the PC maker's real Pause switch: with data/pc/paused.txt present (the Control Center's Pause) every
     # helper-loop test idled for ever (test_helper_stops_between_videos_for_new_code hung a full run for an hour)
     monkeypatch.setattr(rn, "PAUSE_FILE", tmp_path / "paused_test.txt")
+    import engine.cleanup as cu
+    monkeypatch.setattr(cu, "run_pc", lambda log=print: {})
     import engine.weekly as wk                          # 22 Nov: never the PC's real script checkpoints
     monkeypatch.setattr(wk, "CHECKPOINTS", tmp_path / "checkpoints_test")
     monkeypatch.setattr(wk, "ITEM_SHOTS", tmp_path / "item_shots_test")   # ... nor its picture bank (P3b)

@@ -59,6 +59,19 @@ def test_run_queues_the_best_paying_within_the_limits(tmp_path, monkeypatch):
     assert ca.run(log=lambda m: None, conn=conn, now=later, request=lambda cid, by: asked.append(cid)) == ["low"]
 
 
+def test_the_owners_own_ticks_are_joined_first_when_they_pass_the_same_rules(tmp_path, monkeypatch):
+    monkeypatch.setattr("engine.config.settings", lambda: {"campaigns": RULES})
+    monkeypatch.setattr(ca, "_footage_left", lambda: {})
+    conn = _db(tmp_path, [camp("top", net_cpm_usd=5.0),
+                          camp("tick", status="picked", net_cpm_usd=1.5),
+                          camp("music", status="picked", name="Vi City Music Video Clipping"),
+                          camp("joined", status="picked", joined_by="owner", joined_at=NOW - 3600)])
+    asked = []
+    assert ca.run(log=lambda m: None, conn=conn, now=NOW, request=lambda cid, by: asked.append(cid)) == ["tick", "top"]
+    assert not ca.eligible(db.get_campaign(conn, "music"), RULES, NOW)[0]
+    assert {c["id"] for c in ca.active(conn, NOW + 60, left={})} == {"tick", "top", "joined"}
+
+
 def test_switched_off_it_joins_nothing(tmp_path, monkeypatch):
     monkeypatch.setattr("engine.config.settings", lambda: {"campaigns": dict(RULES, auto_join=False)})
     conn = _db(tmp_path, [camp("a")])

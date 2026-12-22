@@ -34,7 +34,7 @@ def test_outage_shots_are_planned_as_real_photos():
     storyboard.plan(brain, script, get_channel("money_cheat_codes"), "short", log=lambda *a: None, photos=True)
     assert storyboard.PHOTO_RULE in brain.prompts[0] and len(brain.prompts) == 1      # no 'writing' reframe call
     assert [b["shot"] for b in script["beats"]] == ["real", "real"]
-    assert [b["visual"] for b in script["beats"]] == ["photo", "photo"]
+    assert [b["visual"] for b in script["beats"]] == ["footage", "footage"]
     assert script[storyboard.PHOTO_SHOTS] == storyboard.PHOTO_PLAN_V
 
 

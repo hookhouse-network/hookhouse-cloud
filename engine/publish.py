@@ -262,9 +262,10 @@ def youtube_delete(channel_id: str, video_id: str, session=HTTP) -> bool:
     return ok
 
 
-def youtube_reschedule(channel_id: str, video_id: str, publish_at: str, session=HTTP) -> bool:
+def youtube_reschedule(channel_id: str, video_id: str, publish_at: str, session=HTTP) -> bool | None:
     """Moves a scheduled (private) upload to a new publish time. videos.update replaces the whole status part, so
-    the current status is read first and only publishAt changes (made-for-kids, AI label etc. stay as they are)."""
+    the current status is read first and only publishAt changes (made-for-kids, AI label etc. stay as they are).
+    None = the video is already public."""
     try:
         token = yt_access_token(channel_id, session)
         if not token:
@@ -274,8 +275,10 @@ def youtube_reschedule(channel_id: str, video_id: str, publish_at: str, session=
         add_quota(1)
         r.raise_for_status()
         items = r.json().get("items") or []
-        if not items or items[0]["status"].get("privacyStatus") != "private":
-            return False                                   # already public (or gone): nothing to move
+        if not items:
+            return False
+        if items[0]["status"].get("privacyStatus") != "private":
+            return None
         status = {k: v for k, v in items[0]["status"].items()
                   if k in ("privacyStatus", "embeddable", "license", "publicStatsViewable", "selfDeclaredMadeForKids",
                            "containsSyntheticMedia")}

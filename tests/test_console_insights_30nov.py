@@ -73,6 +73,10 @@ def test_who_does_what(monkeypatch):
     assert rows["Posting"]["how"] == "YouTube" and rows["Posting our best videos"]["who"] == "You"
     assert "Dailymotion" in rows["Parked platforms"]["how"] and rows["Terms, payments, KYC"]["who"] == "You"
     assert rows["Approving finished videos"]["who"] in ("System", "You")
+    monkeypatch.setattr("engine.config.settings", lambda: {"campaigns": {"auto_join": True}})
+    assert {r["task"]: r for r in insights.who_does_what()}["Joining a campaign"]["who"] == "System"
+    monkeypatch.setattr("engine.config.settings", lambda: {"campaigns": {"auto_join": False}})
+    assert {r["task"]: r for r in insights.who_does_what()}["Joining a campaign"]["who"] == "You, then System"
 
 
 def test_the_screens_render(tmp_path, monkeypatch):

@@ -183,3 +183,31 @@ def test_source_refuses_platform_links(monkeypatch):
     monkeypatch.setattr(tb, "send", lambda t, **k: out.append(t))
     tb.source_start("https://www.twitch.tv/videos/123")
     assert "can't take" in out[0]
+
+
+def _late(env, hours):
+    autopilot.update_item("2099-01-05", "a", status="approved", youtube_id="yt1",
+                          publish_at=(env["now"] + timedelta(hours=hours)).isoformat())
+
+
+def test_a_late_video_already_on_youtube_keeps_its_slot_and_goes_to_the_queue(env, monkeypatch):
+    from engine import publish_queue
+    _late(env, -5)
+    before, queued = _it()["publish_at"], []
+    monkeypatch.setattr(autopilot, "next_free_slot", lambda *a, **k: pytest.fail("moved to a later slot"))
+    monkeypatch.setattr(publish_queue, "enqueue", lambda start, it, *a, **k: queued.append(it["id"]) or 1)
+    autopilot._post_due(lambda m: None)
+    assert _it()["publish_at"] == before and queued == ["a"]
+
+
+def test_a_parked_video_already_public_on_youtube_is_due_now(env, monkeypatch):
+    _late(env, 100)
+    early = env["now"] - timedelta(days=1)
+    plan = env["tmp"] / "weeks" / "2099-01-05" / "plan.json"
+    new_id = f"{early:%m%d_%H%M}_unsolved_after_dark_short"
+    plan.write_text(plan.read_text().replace('"id": "a"', f'"id": "{new_id}"'))
+    monkeypatch.setattr(autopilot, "next_free_slot", lambda *a, **k: env["now"].isoformat())
+    monkeypatch.setattr(publish, "youtube_reschedule", lambda *a, **k: None)
+    autopilot._missed(lambda m: None)
+    it = json.loads(plan.read_text())["items"][0]
+    assert it["status"] == "approved" and autopilot._when(it) <= autopilot._now()

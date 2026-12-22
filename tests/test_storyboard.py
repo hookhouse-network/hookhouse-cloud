@@ -244,3 +244,99 @@ def test_a_short_batch_is_asked_again_and_a_failed_one_never_stops_the_others():
     assert B.calls == 4 and [b.get("see") for b in s["beats"]][3:] == ["shot 4", "shot 5", "shot 6"]
     assert all("see" not in b for b in s["beats"][:3]) and not ok                # 3 of 6 planned: under 70 %
     assert any("asking again" in m for m in logs)
+
+
+CLIPS = {"bible": {}, "shots": [{"i": 1, "type": "clip", "see": "storm waves hit a ship", "query": "storm waves ship"},
+                                {"i": 2, "type": "clip", "see": "a dark wave rises"},
+                                {"i": 3, "type": "scene", "see": "the captain at the wheel"}]}
+
+
+def test_a_clip_shot_searches_for_moving_footage():
+    s = _script()
+    assert sb.plan(FakeBrain(CLIPS), s, CH, log=lambda *a: None)
+    b0, b1, b2 = s["beats"]
+    assert b0["visual"] == "footage" and b0["query"] == "storm waves ship"
+    assert b1["visual"] == "scene" and b2["visual"] == "scene"
+
+
+@pytest.mark.parametrize("ch", [dict(CH, id="clutch_tales"), dict(CH, style={"visual_era": "ancient"})])
+def test_sports_and_mythology_never_take_stock_clips(ch):
+    s = _script()
+    sb.plan(FakeBrain(CLIPS), s, ch, log=lambda *a: None)
+    assert all(b["visual"] != "footage" for b in s["beats"])
+
+
+def test_footage_beats_try_several_clips_before_a_still(monkeypatch, tmp_path):
+    from engine import story
+    from engine.media import footage
+    clips = [footage.Footage(f"u{k}", "pixabay", "storm waves", "c", "l", "storm waves ship") for k in range(3)]
+    monkeypatch.setattr(story, "_SEARCH_CACHE", {})
+    monkeypatch.setattr(footage, "search", lambda q, o: clips)
+    monkeypatch.setattr(story, "_match", lambda items, texts, scene: (0, 0.9))
+    monkeypatch.setattr(footage, "fetch_segment", lambda f, s: tmp_path / f"{f.url}.mp4")
+    monkeypatch.setattr(sb, "photo_verdict", lambda got, *a, **k: {
+        "ok": got["path"].name == "u2.mp4", "score": 9 if got["path"].name == "u2.mp4" else 1})
+    beat = {"visual": "footage", "query": "storm waves ship", "narration": "The storm hit.", "see": "waves", "_prompt": "p"}
+    got = story.find_beat_visual(beat, 2.0, [], tmp_path, 1, "en", "", set(), (1080, 1920), log=lambda *a: None,
+                                 channel=CH)
+    assert got["kind"] == "video" and got["path"].name == "u2.mp4"
+
+
+def test_ai_made_stock_is_never_offered_as_real(monkeypatch):
+    from types import SimpleNamespace
+    from engine.media import footage, visuals
+    monkeypatch.setenv("PIXABAY_API_KEY", "k")
+    v = {"large": {"url": "https://x/a.mp4"}}
+    img = {"largeImageURL": "https://x/a.jpg", "tags": "reef"}
+    hits = {"videos": [{"id": 1, "videos": v, "tags": "reef", "isAiGenerated": True},
+                       {"id": 2, "videos": v, "tags": "reef", "isLowQuality": True}, {"id": 3, "videos": v, "tags": "reef"}],
+            "": [dict(img, id=1, isAiGenerated=True), dict(img, id=2)]}
+    ses = SimpleNamespace(get=lambda url, **k: SimpleNamespace(
+        json=lambda: {"hits": hits["videos" if "videos" in url else ""]}))
+    monkeypatch.setattr(footage, "session", lambda: ses)
+    monkeypatch.setattr(visuals, "session", lambda: ses)
+    assert len(footage.pixabay_video("reef")) == 1 and len(visuals.pixabay("reef", download=False)) == 1
+
+
+def test_a_busy_library_is_asked_again_and_an_empty_answer_expires(monkeypatch):
+    from types import SimpleNamespace
+    from engine import story
+    from engine.media import visuals
+    answers = [{"error": {"code": "cirrussearch-too-busy-error"}}, {"query": {"pages": {}}}]
+    monkeypatch.setattr(visuals, "_get", lambda *a, **k: SimpleNamespace(json=lambda: answers.pop(0)))
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    assert "query" in visuals.commons({})
+    monkeypatch.setattr(story, "_SEARCH_CACHE", {})
+    calls = []
+    find = lambda: calls.append(1) or ([] if len(calls) == 1 else ["clip"])
+    assert story._cached("k", "q", find) == [] and story._cached("k", "q", find) == [] and len(calls) == 1
+    monkeypatch.setattr(story, "EMPTY_SEARCH_S", -1)
+    assert story._cached("k", "q", find) == ["clip"]
+
+
+def test_a_clip_is_checked_by_its_preview_and_only_the_fitting_one_is_downloaded(monkeypatch, tmp_path):
+    from engine import story
+    from engine.media import footage
+    clips = [footage.Footage(f"u{k}", "pixabay", "storm waves", "c", "l", "storm waves ship") for k in range(3)]
+    monkeypatch.setattr(story, "_SEARCH_CACHE", {})
+    monkeypatch.setattr(footage, "search", lambda q, o: clips)
+    monkeypatch.setattr(story, "_match", lambda items, texts, scene: (0, 0.9))
+    monkeypatch.setattr(footage, "preview", lambda f: tmp_path / f"{f.url}.jpg")
+    monkeypatch.setattr(sb, "eyes", lambda p, *a, **k: {"ok": p.name == "u1.jpg", "score": 9 if p.name == "u1.jpg" else 1})
+    fetched = []
+    monkeypatch.setattr(footage, "fetch_segment", lambda f, s: fetched.append(f.url) or tmp_path / "x.mp4")
+    beat = {"visual": "footage", "query": "storm waves ship", "narration": "The storm hit.", "see": "waves", "_prompt": "p"}
+    got = story.find_beat_visual(beat, 2.0, [], tmp_path, 1, "en", "", set(), (1080, 1920), log=lambda *a: None,
+                                 channel=CH)
+    assert got["kind"] == "video" and fetched == ["u1"]
+
+
+def test_the_smallest_full_hd_file_is_downloaded(monkeypatch):
+    from types import SimpleNamespace
+    from engine.media import footage
+    monkeypatch.setenv("PIXABAY_API_KEY", "k")
+    v = {"large": {"url": "4k", "width": 3840, "height": 2160}, "small": {"url": "hd", "width": 1920, "height": 1080},
+         "tiny": {"url": "sd", "width": 1280, "height": 720}}
+    monkeypatch.setattr(footage, "session", lambda: SimpleNamespace(get=lambda *a, **k: SimpleNamespace(
+        json=lambda: {"hits": [{"id": 1, "videos": v}, {"id": 2, "videos": {"tiny": v["tiny"]}}]})))
+    assert [f.url for f in footage.pixabay_video("sea")] == ["hd", "sd"]

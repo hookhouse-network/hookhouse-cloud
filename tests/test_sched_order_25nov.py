@@ -82,3 +82,15 @@ def test_recent_counts_are_cached(monkeypatch):
     monkeypatch.setattr(sched, "_RECENT", {"at": 0.0, "counts": {}})
     monkeypatch.setattr(autopilot, "items", lambda *a: calls.append(1) or [("s", {"channel": "x", "status": "posted"})])
     assert sched.recent_counts() == {"x": 1} and sched.recent_counts() == {"x": 1} and len(calls) == 1
+
+
+def test_a_quick_high_view_video_goes_before_a_long_drawing_job(monkeypatch):
+    from engine.cloud import runner
+    monkeypatch.setattr(autopilot, "_when", lambda it: NOW + timedelta(hours=it["h"]))
+    monkeypatch.setattr(sched, "order_hints", lambda it: {
+        "redo": False, "clip": False, "live": True, "quick": "snack" in it["id"], "recent": 9 if "snack" in it["id"] else 0})
+    now = NOW.timestamp()
+    jobs = [sched.job_for("s", it, now) for it in (_it("1125_1200_cricket_ke_kisse_short", 2), _it("1125_1800_brain_snack_short", 8))]
+    assert sched.queue_pick(jobs, now) == "1125_1800_brain_snack_short"
+    assert runner._quick_make({"kind": "short", "channel": "brain_snack"})
+    assert not runner._quick_make({"kind": "short", "channel": "cricket_ke_kisse"})

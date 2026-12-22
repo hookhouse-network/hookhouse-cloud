@@ -122,6 +122,16 @@ def _download(url: str, dest: Path, max_mb: int = 25) -> Path:
     return dest
 
 
+def commons(params: dict) -> dict:
+    import time
+    for wait in (0, 3):
+        time.sleep(wait)
+        data = _get("https://commons.wikimedia.org/w/api.php", params=params, timeout=30).json()
+        if "error" not in data:
+            return data
+    raise RateLimited(f"Wikimedia Commons search: {data['error'].get('code')}")
+
+
 def license_ok(short_name: str) -> bool:
     s = (short_name or "").strip()
     return bool(SAFE_LICENSE.search(s)) and not UNSAFE.search(s)
@@ -137,7 +147,7 @@ def wikimedia(query: str, limit: int = 8, min_width: int = 900, download: bool =
         "iiprop": "url|size|mime|extmetadata", "iiurlwidth": width,
     }
     try:
-        data = _get("https://commons.wikimedia.org/w/api.php", params=params, timeout=30).json()
+        data = commons(params)
     except (requests.RequestException, ValueError):
         return []
     results = []
@@ -217,7 +227,8 @@ def pixabay(query: str, limit: int = 8, download: bool = True, orientation: str 
     for h in (data.get("hits") or [])[:limit]:
         url = h.get("largeImageURL") or h.get("webformatURL")
         tags = str(h.get("tags") or "").lower()
-        if not url or re.search(r"\bai\b|ai[- ]generated|ai art|midjourney|stable diffusion|wombo", tags):
+        if not url or h.get("isAiGenerated") \
+                or re.search(r"\bai\b|ai[- ]generated|ai art|midjourney|stable diffusion|wombo", tags):
             continue                                   # real photos only (Pixabay also hosts AI art: slop look)
         dest = CACHE / f"pb_{h['id']}.jpg"
         if download:

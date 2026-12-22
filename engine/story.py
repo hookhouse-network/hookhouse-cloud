@@ -1545,7 +1545,8 @@ def _match(items: list, texts: list[str], scene_text: str) -> tuple[int, float]:
     return i, float(scores[i])
 
 
-_SEARCH_CACHE: dict[tuple, list] = {}
+_SEARCH_CACHE: dict[tuple, tuple[float, list]] = {}
+EMPTY_SEARCH_S = 600
 
 
 def _image_size(path) -> tuple[int, int]:
@@ -1560,12 +1561,15 @@ def _image_size(path) -> tuple[int, int]:
 def _cached(kind: str, query: str, fn):
     """Beats often repeat a search; ask each site only once per query."""
     key = (kind, query.lower().strip())
-    if key not in _SEARCH_CACHE:
+    at, got = _SEARCH_CACHE.get(key, (0.0, []))
+    if not got and time.time() - at > EMPTY_SEARCH_S:
         try:
-            _SEARCH_CACHE[key] = fn()
-        except Exception:
-            _SEARCH_CACHE[key] = []
-    return _SEARCH_CACHE[key]
+            got = fn()
+        except Exception as e:  # noqa: BLE001
+            print(f"  library search failed ({kind}, '{query[:40]}'): {type(e).__name__}: {str(e)[:80]}", flush=True)
+            got = []
+        _SEARCH_CACHE[key] = (time.time(), got)
+    return got
 
 
 GENERIC_SEARCH = re.compile(r"\b(portrait|poster|still|photo|photograph|picture|image|antique|vintage|old|close[- ]?up|"
@@ -2034,12 +2038,21 @@ def find_beat_visual(beat: dict, seconds: float, palette: list[str], work: Path,
             return None
         f = items[idx]
         used.add(f.url)                       # mark even on failure so a broken file isn't retried
+        verdict = None
+        if beat.get("_prompt") and (thumb := footage.preview(f)):
+            from . import storyboard
+            verdict = storyboard.eyes(thumb, beat.get("narration", ""), beat.get("see", ""), beat.get("_era", ""), real=True)
+            if verdict.get("skipped") or not (verdict["ok"] or verdict["score"] < 0):
+                log(f"  beat {i + 1}: {f.source} clip doesn't show this moment (eyes {verdict['score']}/10"
+                    + (f": {str(verdict.get('wrong'))[:50]}" if verdict.get("wrong") else "") + "); next clip")
+                return None
         seg = footage.fetch_segment(f, seconds + 0.6)
         if not seg:
             return None
         old = f.source == "internet_archive"
         return {"kind": "video", "path": seg, "frame": "card" if old else "full", "credit": f.credit,
-                "source": f.source, "match": round(score, 3), "auto_label": "ARCHIVE FOOTAGE" if old else ""}
+                "source": f.source, "match": round(score, 3), "auto_label": "ARCHIVE FOOTAGE" if old else "",
+                **({"eyes": verdict} if verdict else {})}
 
     def try_photo():
         cands = _photo_candidates(query)
@@ -2077,7 +2090,8 @@ def find_beat_visual(beat: dict, seconds: float, palette: list[str], work: Path,
 
     if kind == "text":
         return {"kind": "text", "path": None, "frame": "full", "credit": "", "source": "text"}
-    order = {"ai": [try_ai, try_paintings, try_footage, try_photo], "footage": [try_footage, try_ai, try_photo],
+    order = {"ai": [try_ai, try_paintings, try_footage, try_photo],
+             "footage": [try_footage] * FOOTAGE_TRIES + [try_ai, try_photo],
              "photo": [try_photo, try_paintings, try_ai, try_footage]}.get(kind, [try_photo, try_ai, try_footage]) + [try_pool]
     if era == "ancient" and paintings:            # characters: a classical painting beats any photo
         order = [try_paintings] + [f for f in order if f is not try_paintings]
@@ -2095,7 +2109,7 @@ def find_beat_visual(beat: dict, seconds: float, palette: list[str], work: Path,
         if got and beat.get("_prompt") and not got.get("graphic") and got.get("source") != "chart":
             from . import storyboard
             real = not str(got.get("source") or "").startswith("ai_")
-            v = storyboard.photo_verdict(got, beat, beat.get("_era", ""), real=real)
+            v = got.get("eyes") or storyboard.photo_verdict(got, beat, beat.get("_era", ""), real=real)
             if real and v.get("skipped"):
                 # 6 Dec: 23 eyes checks got no answer (503 on all three models) and their pictures went in unchecked,
                 # ~10 of them library photos. Of the library photos checked that day ~5 % fitted (14 of ~314), so an
@@ -2128,6 +2142,7 @@ def find_beat_visual(beat: dict, seconds: float, palette: list[str], work: Path,
     return {"kind": "reuse", "path": None, "frame": "full", "credit": "", "source": "reuse"}
 
 
+FOOTAGE_TRIES = 3
 SPARE_MIN = 5                                      # eyes score (0-10) an AI picture needs to be kept as the last resort
 # 29 Nov (plan 5.10 layer 1, "need fewer generated pictures"): a Short drew 13-14 AI pictures and the free picture
 # quotas ran out by afternoon (10 slots unmade on 27 Nov). After AI_BUDGET drawn scenes, a scene beat searches the

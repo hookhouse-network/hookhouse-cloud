@@ -109,6 +109,8 @@ def job_for(start: str, it: dict, now: float) -> dict:
         cls, deadline = 1, when - 30 * 86400
     elif h["clip"] and h["live"]:
         cls, deadline, key = 1, when - 15 * 86400, key + ":clip"
+    elif h.get("quick") and h["live"]:
+        cls, deadline = 1, when - 7 * 86400
     elif not h["live"]:
         cls = max(cls, 2)
     else:
@@ -138,6 +140,7 @@ def order_hints(it: dict) -> dict:
     clip = bool(it.get("channel")) and runner._clip_slot(it)
     n = recent_counts().get(it.get("channel"), 0)          # per allocated daily slot, as the PC counts (4 Dec)
     return {"redo": it.get("status") == "redo", "clip": clip, "live": live,
+            "quick": bool(it.get("channel")) and runner._quick_make(it),
             "recent": n / runner._share(it["channel"]) if n and it.get("channel") else n}
 
 
@@ -172,8 +175,9 @@ def sync_due(client: SchedClient, due: list[tuple[str, dict]], now: float | None
     for start, it in due:
         j = job_for(start, it, now)
         want[j["key"]] = j
-    added = sum(1 for j in want.values() if client.enqueue(**j))
-    stale = [j["key"] for j in client.list("queued") if j.get("kind") == "make" and j["key"] not in want]
+    queued = {j["key"]: j for j in client.list("queued") if j.get("kind") == "make"}
+    added = sum(1 for k, j in want.items() if (k not in queued or queued[k].get("cls") != j["cls"]) and client.enqueue(**j))
+    stale = [k for k in queued if k not in want]
     cancelled = sum(1 for k in stale if client.cancel(k))
     log(f"queue: {len(want)} due, {added} new job(s), {cancelled} cancelled")
     return {"due": len(want), "added": added, "cancelled": cancelled}

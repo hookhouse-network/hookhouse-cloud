@@ -395,7 +395,7 @@ def previews() -> dict:
 
 def _preview_sig(it: dict) -> str:
     f = Path(it["out_dir"]) / it["file"]
-    return f"{f.name}|{int(f.stat().st_mtime)}|{f.stat().st_size}"
+    return f"{it.get('made_at') or ''}|{f.name}|{f.stat().st_size}"
 
 
 def make_preview(it: dict) -> Path:

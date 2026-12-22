@@ -67,3 +67,15 @@ def test_lessons_explain_empty_channel(monkeypatch):
     monkeypatch.setattr(st, "ROOT", __import__("pathlib").Path("/nonexistent"))
     out = st.lessons_html("zz", {"items": []})
     assert "No video has gone public" in out
+
+
+def test_a_preview_is_not_rebuilt_when_only_the_file_date_changed(tmp_path):
+    import os
+    from engine import pc_fallback
+    f = tmp_path / "v.mp4"
+    f.write_bytes(b"abc")
+    it = {"out_dir": str(tmp_path), "file": "v.mp4", "made_at": 1.0}
+    sig = pc_fallback._preview_sig(it)
+    os.utime(f, (1, 1))
+    assert pc_fallback._preview_sig(it) == sig
+    assert pc_fallback._preview_sig({**it, "made_at": 2.0}) != sig
