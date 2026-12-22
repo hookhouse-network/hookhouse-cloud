@@ -115,6 +115,10 @@ PHOTO_RULE = ('Every shot is a real photo from a free library (Pixabay, Wikimedi
               'moves or symbols of an idea: nothing only a film crew or an artist could make. Real signs, screens and '
               'logos are fine. A question or a feeling shows the story\'s main subject. Vary the subjects. One entry '
               'per beat, same order, i = beat number.')
+LONG_OPENER_WORDS = 9
+OPENER_RULE = ('\nThe opening line is long, so shot 1 also has "see2" (same rules as "see"): the picture shown during the '
+               'second half of that line: one close, telling detail of the same moment (hands, feet, gear, an object, a '
+               'mark on the ground), never a face, with a clearly different subject and framing from "see".')
 CLIP_RULE = ('\nOne more type, "clip": a moving shot from a free stock-video library. Prefer it over "scene" for every beat '
              'such a library surely has on film: common animals, sea, waves, storms, sky, forest, city streets, traffic, '
              'crowds, hands at work, money, screens, machines, ships, rockets, buildings, ordinary people in ordinary '
@@ -315,6 +319,10 @@ def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chun
             prompt += PHOTO_RULE
         elif clips_on(channel):
             prompt += CLIP_RULE
+        opener2 = fmt == "short" and not photos and start == 0 \
+            and len(str(part[0].get("narration", "")).split()) > LONG_OPENER_WORDS
+        if opener2:
+            prompt += OPENER_RULE
         # 30 Nov: a Deep Blue long got 64 of 123 shots planned (a batch came back short) and one failed batch used to
         # abort every batch after it; unplanned beats fall back to the photo search, which for Itihaas' 'ancient' era
         # (Indian, non-stock, painting sources only) rarely fits. A short batch is asked once more (the better answer
@@ -347,6 +355,8 @@ def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chun
             if not s or not str(s.get("see", "")).strip():
                 continue
             b["see"] = str(s["see"]).strip()
+            if opener2 and k == 0 and str(s.get("see2") or "").strip():
+                b["see2"] = str(s["see2"]).strip()
             b["cast"] = [c for c in (s.get("cast") or []) if isinstance(c, str)]
             who = _speaker(b)                     # a speaking person is in their own shot, in their fixed look
             if who and who in (bible.get("cast") or {}) and who not in b["cast"]:
@@ -376,6 +386,8 @@ def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chun
     for b in beats:
         if b.get("see"):
             b["_prompt"] = prompt_for(b, bible, style, people=not sports)
+            if b.get("see2"):
+                b["_prompt2"] = prompt_for(dict(b, see=b["see2"]), bible, style, people=not sports)
             b["_era"] = bible.get("era", "")
             if isinstance(b.get("chart"), dict) and b["chart"].get("type"):
                 # 23 Nov: the writer's animated chart (map, depth dive, size scale, compare, timeline) was overwritten

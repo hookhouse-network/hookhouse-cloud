@@ -340,3 +340,17 @@ def test_the_smallest_full_hd_file_is_downloaded(monkeypatch):
     monkeypatch.setattr(footage, "session", lambda: SimpleNamespace(get=lambda *a, **k: SimpleNamespace(
         json=lambda: {"hits": [{"id": 1, "videos": v}, {"id": 2, "videos": {"tiny": v["tiny"]}}]})))
     assert [f.url for f in footage.pixabay_video("sea")] == ["hd", "sd"]
+
+
+def test_a_long_opening_line_gets_a_second_picture():
+    line = "The crew fought the storm for eleven hours before the radio went quiet."
+    script = {"title": "Storm", "beats": [{"narration": line}, {"narration": line}]}
+    brain = FakeBrain({"bible": {}, "shots": [{"i": 1, "type": "scene", "see": "A ship in huge waves.", "see2": "A wet hand on a radio dial."},
+                       {"i": 2, "type": "scene", "see": "A dark cabin.", "see2": "A boot."}]})
+    sb.plan(brain, script, CH, "short", log=lambda *a: None)
+    first, later = script["beats"]
+    assert first["_prompt2"].startswith("A wet hand on a radio dial.") and "see2" not in later
+    short = {"title": "Storm", "beats": [{"narration": "The radio went quiet."}]}
+    sb.plan(FakeBrain({"bible": {}, "shots": [{"i": 1, "type": "scene", "see": "A radio.", "see2": "A hand."}]}), short, CH, "short",
+            log=lambda *a: None)
+    assert "see2" not in short["beats"][0]

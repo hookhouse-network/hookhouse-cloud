@@ -1547,6 +1547,7 @@ def _match(items: list, texts: list[str], scene_text: str) -> tuple[int, float]:
 
 _SEARCH_CACHE: dict[tuple, tuple[float, list]] = {}
 EMPTY_SEARCH_S = 600
+OPENER_CUT_S = 3.2
 
 
 def _image_size(path) -> tuple[int, int]:
@@ -2933,6 +2934,19 @@ def render(channel: dict, script: dict, out_dir: Path, fmt: str = "short", log=p
         if (vis.get("source") in ("ai", "cloudflare", "pollinations", "flux")
                 or "AI-generated" in str(vis.get("credit", ""))) and not vis.get("graphic"):
             ai_spans.append((st, end))
+        second = None
+        if v3 and i == 0 and fmt == "short" and b.get("_prompt2") and end - st > OPENER_CUT_S \
+                and vis["kind"] in ("image", "video") and not vis.get("graphic") and vis.get("source") != "chart":
+            second = find_beat_visual(dict(b, see=b["see2"], _prompt=b["_prompt2"], visual="scene", shot="scene"),
+                                      (end - st) / 2, look.palette, work, len(beats), lang,
+                                      style.get("ai_style") or style.get("mood", ""), used, size, log,
+                                      era=style.get("visual_era", ""), channel=channel, said=b["narration"], bank=bank)
+            if second["kind"] != "image" or not second.get("path") or _too_plain(second["path"]) \
+                    or (channel["id"] in NO_FACES and _big_face(second["path"])):
+                second = None
+            log(f"  beat 1: second opening picture {'ready' if second else 'not found; one picture holds'}")
+            if second and second.get("credit"):
+                credits.append(second["credit"])
         if v3 and vis["kind"] == "image" and not vis.get("graphic"):
             key = str(vis.get("path"))
             n_sub = max(1, min(n_sub, 2 - shot_uses.get(key, 0)))
@@ -2945,7 +2959,7 @@ def render(channel: dict, script: dict, out_dir: Path, fmt: str = "short", log=p
         # crop (1.15-1.28x) and the next picture started wide again: on screen that is zoom in, zoom out. Now one
         # picture = one shot with one slow, steady move; only a different design (alt card) may cut in between.
         if not (vis.get("graphic") and vis.get("alt_path")):
-            n_sub = 1
+            n_sub = 2 if second else 1
         # human editors vary the rhythm: sub-shot boundaries move up to +-18% (never a metronome)
         cuts_at = [st + (end - st) * jj / n_sub for jj in range(n_sub + 1)]
         for jj in range(1, n_sub):
@@ -2961,13 +2975,15 @@ def render(channel: dict, script: dict, out_dir: Path, fmt: str = "short", log=p
             alt_shot = j % 2 == 1 and bool(vis.get("alt_path"))
             if alt_shot:                                                  # 2nd design of the same card
                 kind_j, path_j = "image", vis["alt_path"]
+            if j == 1 and second:
+                kind_j, path_j = "image", second["path"]
             zoom_j = 1.0                                      # never a closer re-crop of the same picture
             shots.append(compose.Shot(
                 s0, s1, kind_j, path_j, (b.get("action") if (j == 0 and b.get("action")) else moves[(i + j) % len(moves)]),
-                vis.get("frame", "full"),
+                _v3_frame(second) if j == 1 and second else vis.get("frame", "full"),
                 trans if j == 0 else "cut", [],      # no mid-shot snap zooms (owner 13 Nov: zoom in/out looked awful)
                 focus=(0.5, 0.45),
-                crop_zoom=vis.get("crop_zoom", 1.0) * zoom_j,
+                crop_zoom=1.0 if j == 1 and second else vis.get("crop_zoom", 1.0) * zoom_j,
                 offset=(s0 - st) if (is_clip and kind_j == "video") else 0.0))
             if (j > 0 or i > 0) and (j > 0 or trans == "cut"):
                 cut_n += 1
@@ -3688,7 +3704,7 @@ def make(brain, channel: dict, topic: str | None = None, fmt: str = "short", scr
     if photos and script.get(storyboard.PHOTO_SHOTS) != storyboard.PHOTO_PLAN_V \
             and any(b.get("see") for b in script.get("beats") or []):
         for b in script["beats"]:                  # 6 Dec: a kept shot plan made for drawings (or by an older photo
-            for k in ("see", "_prompt", "shot", "cast", "action", "_era"):     # plan) is planned again as photos
+            for k in ("see", "see2", "_prompt", "_prompt2", "shot", "cast", "action", "_era"):     # plan) is planned again as photos
                 b.pop(k, None)
         log("  storyboard: the kept shots were planned for drawings or by an older photo plan; planning real photos")
     if storyboard.enabled(channel) and not all(b.get("see") for b in script.get("beats") or []):
