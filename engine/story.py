@@ -22,7 +22,7 @@ from .policy import never_rules_text, topic_flags
 from .config import ROOT
 from . import human_story
 from .humanize import humanize_script, script_tells
-from .media import compose, ffmpeg, footage, sfx, stickers, visuals
+from .media import anime_motion, compose, ffmpeg, footage, sfx, stickers, visuals
 from .media.captions import BigText, HookStyle, Label, build_ass
 from .media.fonts import FONTS_DIR, caption_font, ensure_fonts, title_font
 from .media.transcribe import align_script, transcribe
@@ -2984,6 +2984,9 @@ def render(channel: dict, script: dict, out_dir: Path, fmt: str = "short", log=p
                 trans if j == 0 else "cut", [],      # no mid-shot snap zooms (owner 13 Nov: zoom in/out looked awful)
                 focus=(0.5, 0.45),
                 crop_zoom=1.0 if j == 1 and second else vis.get("crop_zoom", 1.0) * zoom_j,
+                fx=anime_motion.pick(f"{b.get('see', '')} {b.get('narration', '')}")
+                if style.get("anime_motion") and "ai_scene" in str((second if j == 1 and second else vis).get("source", ""))
+                else "",
                 offset=(s0 - st) if (is_clip and kind_j == "video") else 0.0))
             if (j > 0 or i > 0) and (j > 0 or trans == "cut"):
                 cut_n += 1

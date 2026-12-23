@@ -525,8 +525,7 @@ def brief_block(campaign: dict, source: str) -> str:
             f"\nBRIEF:\n{brief[:12000]}\nEND OF BRIEF")
 
 
-WHOLE_PROMPT = """This is ONE short highlight clip ({dur:.0f} s; the last {keep:.0f} s are posted) cut from {what}. It is posted whole as a vertical Short. Write its packaging.
-- Title: a curiosity gap about the concrete moment: what he TRIES, EXPECTS or RISKS, so a stranger needs to see how
+STREAM_PACK = """- Title: a curiosity gap about the concrete moment: what he TRIES, EXPECTS or RISKS, so a stranger needs to see how
   it turns out (e.g. "Dasgas Dom thought this landing would work...", "Dasgas Dom tries to outrun 5 cop cars..."),
   under 60 chars, no "BREAKING"/"LIVE", no clickbait the clip does not deliver. Name the streamer only if the
   transcript or the campaign rules do.
@@ -534,7 +533,18 @@ WHOLE_PROMPT = """This is ONE short highlight clip ({dur:.0f} s; the last {keep:
 - No spoilers of the game's story, and never give away how THIS clip ends: the title and hooks tease the stakes
   ("Can he land this plane?", "He thought this was a good idea"), never the outcome ("he crashes", "mission failed").
   The frames below tell you what really happens so the tease is true; do not describe the ending.
-{campaign_rules}
+"""
+FILM_PACK = """- Hooks: 3 on-screen hooks, 5-10 words, each built on a different line: the brief's suggested hooks and on-screen
+  ideas first, then a line said in the clip. Each states one concrete, true, surprising thing (a name, a number, a date,
+  a quoted line) that a stranger understands with no context. When the brief suggests a surprising fact, hook 1 states
+  that fact in your own words. Never "Can ...?", "Will ...?",
+  "Who will ...?" or "What happens when ...?", and no empty words (magic, epic, untold, miracle, journey).
+- Title: the strongest hook as a headline under 60 chars, with the name of the person, show or film. No "BREAKING".
+- The line must fit this footage and stay true to it.
+"""
+
+WHOLE_PROMPT = """This is ONE short highlight clip ({dur:.0f} s; the last {keep:.0f} s are posted) cut from {what}. It is posted whole as a vertical Short. Write its packaging.
+""" + STREAM_PACK + """{campaign_rules}
 Return ONLY JSON: {{"hook_options": ["..."], "title": "...", "caption": "hook line + 1 line",
  "emphasis": ["3-6 words said in the clip"], "emoji": "one emoji",
  "scores": {{"hook": 0, "emotion": 0, "curiosity": 0, "complete": 0, "ending": 0, "audience_fit": 0, "brand_safe": 0}},
@@ -646,7 +656,8 @@ def whole_clip_moment(brain, words: list[Word], dur: float, campaign: dict | Non
         rules += ("\n- The title is shown as the headline for the whole clip: follow the brief's pattern, filled with "
                   f"what really happens: {campaign['hook_ideas']}. Like the campaign's best clip: "
                   "\"GTA 6 gas was too expensive for Dasgas Dom... so he robbed the store\".")
-    data, result = brain.ask_json("editor", WHOLE_PROMPT.format(
+    prompt = WHOLE_PROMPT.replace(STREAM_PACK, FILM_PACK) if official else WHOLE_PROMPT
+    data, result = brain.ask_json("editor", prompt.format(
         dur=dur, keep=min(dur, max_len), campaign_rules=rules, what="official footage" if official else STREAM,
         # 26 Nov: titles came out generic ("Streamer reacts to risky landing") from the transcript alone; the frames
         # say what happens (a plane wreck, the mission-failed screen), so the headline can name it
@@ -917,7 +928,7 @@ def make_clips(brain, source: str, channel: dict, campaign: dict | None = None, 
         from . import campaign_safety as cs
         verdict = cs.check_campaign(campaign)
         if verdict["verdict"] == "BLOCK":
-            raise RuntimeError("Campaign blocked by the safety check: " + "; ".join(verdict["block"]))
+            raise UnusableFootage("Campaign blocked by the safety check: " + "; ".join(verdict["block"]))
         if verdict.get("payer_id"):
             from . import db
             ok, why = cs.can_submit(cs.connect(db.connect()), verdict["payer_id"])
@@ -1041,7 +1052,9 @@ def make_clips(brain, source: str, channel: dict, campaign: dict | None = None, 
                 noted("clips.py:928", _swallowed)
                 pass
             campaign_gate.stamp(meta, campaign_gate.check(meta, campaign, conn=db.connect(), brain=brain,
-                                                          transcript=spoken, cache=meta["gate_cache"]))
+                                                          transcript=(f"[File: {Path(source.split('asset:')[-1]).stem}. "
+                                                                      f"{meta.get('shown', '')}] {spoken}" if official
+                                                                      else spoken), cache=meta["gate_cache"]))
             log("  gate: " + campaign_gate.summary(meta["gate"]["problems"]))
         try:
             from .reels import clip_reel

@@ -39,6 +39,7 @@ class Shot:
     sticker_at: float = 0.0
     focus: tuple[float, float] = (0.5, 0.45)            # where to aim in the picture (0-1)
     crop_zoom: float = 1.0              # >1 = start closer (used for a 2nd shot of the same image)
+    fx: str = ""
     offset: float = 0.0                 # video: seconds into the clip where this shot starts (continues a split clip)
 
 
@@ -189,7 +190,11 @@ class ShotRenderer:
                 depth = depth_map(raw, cache)
                 move = {"push_in": "push", "pull_out": "pull", "pan_left": "pan_left", "pan_right": "pan_right",
                         "drift_up": "rise"}.get(shot.move, "orbit")
-                self.px = Parallax(img, (self.W, self.H), move, depth=depth)
+                self.motion = None
+                if shot.fx:
+                    from .anime_motion import AnimeMotion
+                    self.motion = AnimeMotion(shot.fx, (self.W, self.H), seed)
+                self.px = Parallax(img, (self.W, self.H), move, depth=depth, motion=self.motion)
             elif shot.frame == "graphic":            # designed full-frame card: no oversize crop
                 self.src = _cover(img, self.W, self.H)
             else:
@@ -346,7 +351,9 @@ class ShotRenderer:
         if s.frame == "graphic":
             return self._gentle(self.src, t)
         if s.frame == "parallax":
-            out = self.px.frame((t - s.start) / max(s.end - s.start, 0.01))
+            out = self.px.frame((t - s.start) / max(s.end - s.start, 0.01), t - s.start)
+            if self.motion:
+                out = self.motion.draw(out, self.px.near, t - s.start)
             z = self._punch(t)
             if z > 1.001:                            # snap punch-in on key words, no shake
                 M = cv2.getRotationMatrix2D((self.W / 2, self.H * 0.45), 0, z)

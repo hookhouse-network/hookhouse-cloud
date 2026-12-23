@@ -50,7 +50,7 @@ def rules(campaign: dict) -> dict:
     elsewhere: set[str] = set()
     soft: list[str] = []
     starts = ""
-    ad = bool(campaign.get("disclosure_text"))
+    ad = True
     raw = [str(r) for r in (campaign.get("required_tags") or [])] + [str(r) for r in (campaign.get("caption_rules") or [])]
     for r in raw:
         r = r.strip()

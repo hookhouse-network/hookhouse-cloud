@@ -17,6 +17,7 @@ style:
   # Owner 24 Nov: anime style A from the look test (data/tmp/loop/anime_ab, checker 9/10)
   # 5 Dec: the framing part said 'players seen from behind': the PC's model framed women athletes on their
   # backside (storyboard.MODEST_SUFFIX); distance and backlight hide a face just as well
+  anime_motion: true
   ai_style: "cinematic anime key visual, clean cel shading, crisp line art, dramatic rim light, detailed painted background, rich warm colours, players as silhouettes against the floodlights or small in wide shots, heads under caps and helmets, deep shadow"   # one consistent AI look per channel
   palette: ["#0A1F44", "#FFB000", "#FFFFFF"]
   caption_color: "#FFFFFF"

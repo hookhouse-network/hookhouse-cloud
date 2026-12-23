@@ -72,3 +72,21 @@ def test_clip_maker_refuses_blocked_campaigns(monkeypatch):
     with pytest.raises(RuntimeError, match="blocked"):
         clips.make_clips(None, "nonexistent.mp4", {"id": "hot_take_hq", "style": {}},
                          campaign={"name": "Stake casino clips", "url": "https://contentrewards.com/c/1"})
+
+
+def test_a_brief_that_forbids_the_ad_label_is_blocked(tmp_path, monkeypatch):
+    from engine import cr_footage, db, weekly
+    from engine.campaign_rules import forbids_ad_label
+    bad = {"id": "b", "name": "B", "status": "joined", "url": "https://contentrewards.com/c/1",
+           "brief": "Nothing that reads sponsored: no #ad, no promo language."}
+    assert cs.check_campaign(bad)["verdict"] == "BLOCK"
+    for ok in ("Add #ad to every post", "No clickbait. #Ad must be first", "Make your post FTC compliant"):
+        assert not forbids_ad_label({"brief": ok})
+    conn = db.connect(tmp_path / "x.db")
+    db.save_campaign(conn, bad)
+    monkeypatch.setattr(weekly, "CLIP_SOURCES", tmp_path / "s.txt")
+    monkeypatch.setattr(weekly, "CLIP_STATE", tmp_path / "c.json")
+    (tmp_path / "s.txt").write_text("asset:one b\nasset:two other\n", encoding="utf-8")
+    weekly.save_clip_state({"used": [], "pool": {}})
+    cr_footage.refresh_rules(conn, log=lambda *a: None)
+    assert db.get_campaign(conn, "b")["status"] == "blocked" and weekly.clip_state()["used"] == ["asset:one"]

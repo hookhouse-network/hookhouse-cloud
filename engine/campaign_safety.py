@@ -201,6 +201,9 @@ def check_campaign(c: dict, conn=None) -> dict:
                                _host(c.get("brand_domain") or "")])
     if re.search(r"forex|trading|broker|prop firm|crypto", blob, re.I) and not reasons_block:
         reasons_review.append("Trading/crypto-related brand: not being on the RBI list does not mean it is authorised")
+    from .campaign_rules import forbids_ad_label
+    if forbids_ad_label(c):
+        reasons_block.append("The brief forbids the ad label a paid post must carry (FTC, YouTube, Meta)")
     pid, p = payer_for_url(c.get("url") or "")
     if not pid:
         reasons_review.append(f"Unknown payer for {_host(c.get('url') or '') or 'missing link'}: add it to "

@@ -44,7 +44,8 @@ class Parallax:
     """Renders frames of a slow 2.5D camera move over one still image, at the output size."""
 
     def __init__(self, img_bgr: np.ndarray, size: tuple[int, int], move: str = "push", strength: float = 1.0,
-                 depth: np.ndarray | None = None, cache_path: Path | None = None):
+                 depth: np.ndarray | None = None, cache_path: Path | None = None, motion=None):
+        self.motion, self.near = motion, None
         out_w, out_h = size
         h, w = img_bgr.shape[:2]
         scale = max(out_w / w, out_h / h) * 1.12          # 12% overscan so edges never show
@@ -60,7 +61,7 @@ class Parallax:
         self.gx = xs * 2 - out_w / 2                        # output pixel grid (full-res units), centred
         self.gy = ys * 2 - out_h / 2
 
-    def frame(self, p: float) -> np.ndarray:
+    def frame(self, p: float, t: float = 0.0) -> np.ndarray:
         """p in 0..1 = progress through the shot (ease applied here)."""
         # constant speed with only a short soft start (owner 13 Nov: easing in and out on every short shot looked
         # like the picture breathing in and out)
@@ -98,6 +99,10 @@ class Parallax:
         near = dep - 0.5
         mx = mx - near * par_x - self.gx * sample_scale * near * dzoom * 0.5
         my = my - near * par_y - self.gy * sample_scale * near * dzoom * 0.5
+        if self.motion:
+            self.near = dep
+            sx, sy = self.motion.offsets(self.gx, self.gy, dep, t)
+            mx, my = mx + sx, my + sy
         mx = cv2.resize(mx.astype(np.float32), (out_w, out_h), interpolation=cv2.INTER_LINEAR)
         my = cv2.resize(my.astype(np.float32), (out_w, out_h), interpolation=cv2.INTER_LINEAR)
         return cv2.remap(self.img, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)

@@ -45,3 +45,21 @@ def test_graphic_shots_never_crop_the_card(tmp_path):
     r = compose.ShotRenderer(shot, look, compose.Grader(look))
     first = r.frame(0.0)
     assert first.shape == (960, 540, 3) and first[:, :4].mean() > 120   # the edge is still visible at the start
+
+
+def test_anime_drawings_move_and_only_fire_flickers():
+    import numpy as np
+    from engine.media import anime_motion
+    from engine.media.parallax import Parallax
+    assert anime_motion.pick("the army charges as torches burn") == "embers+action"
+    assert anime_motion.pick("मूसलाधार बारिश में") == "rain" and anime_motion.pick("a quiet study") == "motes"
+    img = np.full((960, 540, 3), 40, np.uint8)
+    img[100:260, 200:260] = (120, 220, 255)
+    img[700:760, 100:400] = (120, 220, 255)
+    depth = np.full((960, 540), 0.2, np.float32)
+    m = anime_motion.AnimeMotion("embers", (540, 960), 1)
+    px = Parallax(img, (540, 960), "pan_right", depth=depth, motion=m)
+    out = m.draw(px.frame(0.0, 0.0), px.near, 0.0)
+    assert out.shape == (960, 540, 3) and m.hot[90, 115] > 0.5 and m.hot[365, 125] < 0.05
+    dx, _ = m.offsets(px.gx, px.gy, px.near, 0.13)
+    assert abs(dx[90, 115]) > 0.3 and abs(dx[365, 125]) < 0.1

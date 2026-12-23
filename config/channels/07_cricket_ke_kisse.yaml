@@ -19,6 +19,7 @@ style:
   # shot by the storyboard rule (sport): the test's unnamed "match on TV" came out as football
   # 5 Dec: the framing part said 'players seen from behind': the PC's model framed women athletes on their
   # backside (storyboard.MODEST_SUFFIX); distance and backlight hide a face just as well
+  anime_motion: true
   ai_style: "cinematic anime key visual, clean cel shading, crisp line art, dramatic rim light, detailed painted background, rich warm colours, players as silhouettes against the floodlights or small in wide shots, heads under caps and helmets, deep shadow"   # one consistent AI look per channel
   palette: ["#0B3D2E", "#1E88E5", "#FFFFFF"]
   caption_color: "#FFFFFF"

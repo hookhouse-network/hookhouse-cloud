@@ -393,11 +393,21 @@ def refresh_rules(conn, log=print) -> int:
     current reader every tick, so a fix to the reader reaches campaigns joined before it. 17 Dec: Plotsy was joined
     with '@Plotsy-TV' cut at its hyphen to '@Plotsy' and without its required caption lines."""
     from . import db
-    from .campaign_rules import length, parse, platforms
+    from .campaign_rules import forbids_ad_label, length, parse, platforms
     n = 0
     for c in db.list_campaigns(conn, "joined"):
         text = f"{c.get('materials') or ''}\n{c.get('brief') or ''}"
         if not text.strip():
+            continue
+        if said := forbids_ad_label(c):
+            c["status"], c["ended_why"] = "blocked", f"its brief forbids the ad label: {said}"
+            db.save_campaign(conn, c)
+            from . import weekly
+            s = weekly.clip_state()
+            s["used"] = list(dict.fromkeys(s["used"] + [x["source"] for x in weekly._read_sources() if x["campaign"] == c["id"]]))
+            weekly.save_clip_state(s)
+            log(f"campaign {c.get('name', '')[:40]}: dropped, {c['ended_why']}")
+            n += 1
             continue
         fresh = parse(text, c.get("logo_urls") or [])
         new = fresh.get("required_tags") or []

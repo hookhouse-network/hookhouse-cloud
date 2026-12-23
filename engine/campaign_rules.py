@@ -51,6 +51,17 @@ def platforms(text: str) -> list[str]:
     return []
 
 
+NO_LABEL = re.compile(r"\b(no|without|don[’']?t (use|add|put|include)|do not (use|add|put|include)|never (use|add|put|include)|"
+                      r"remove)\W+(any\W+|the\W+)?(#(ad|sponsored|advertisement)\b|(ad |paid |sponsor(ship|ed)? )?disclos)", re.I)
+
+
+def forbids_ad_label(campaign: dict) -> str:
+    text = "\n".join([str(campaign.get("brief") or ""), str(campaign.get("materials") or ""),
+                      *map(str, campaign.get("other_rules") or [])])
+    m = NO_LABEL.search(text)
+    return " ".join(text[max(0, m.start() - 40):m.end() + 20].split()) if m else ""
+
+
 def length(text: str) -> dict:
     m = re.search(r"(\d{1,3})\s*(?:to|-|–)\s*(\d{1,3})[\s-]*sec", text or "", re.I)
     if m:
