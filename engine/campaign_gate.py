@@ -42,8 +42,12 @@ def _plats(rule: str) -> set[str] | None:
     return None
 
 
+WORDING_RULE = re.compile(r"^\W*(never|do not|don[’']t|no)\b.*\b(say|call|claims?|mention|wording|language|clickbait)\b", re.I)
+
+
 def rules(campaign: dict) -> dict:
     tags: list[str] = []
+    elsewhere: set[str] = set()
     soft: list[str] = []
     starts = ""
     ad = bool(campaign.get("disclosure_text"))
@@ -54,6 +58,7 @@ def rules(campaign: dict) -> dict:
             continue
         plats = _plats(r)
         if plats is not None and not plats:
+            elsewhere |= {t.rstrip(".").lower() for t in TOKEN.findall(r)}
             continue
         toks = [t.rstrip(".") for t in TOKEN.findall(r)]
         m = STARTS.search(r)
@@ -70,9 +75,13 @@ def rules(campaign: dict) -> dict:
         r = str(r).strip()
         if r and _plats(r) != set() and re.search(r"caption|title|text|claim|fact|mention|say", r, re.I):
             soft.append(r)
+    if campaign.get("required_text"):
+        from .campaign_rules import DATED, QUOTED
+        soft = [s for s in soft if not any(DATED.search(q) for q in QUOTED.findall(s))]
+    soft += [ln.strip(" *\t")[:200] for ln in str(campaign.get("brief") or "").splitlines() if WORDING_RULE.search(ln)][:8]
     seen, out = set(), []
     for t in tags:
-        if t.lower() not in seen:
+        if t.lower() not in seen and t.lower() not in elsewhere:
             seen.add(t.lower())
             out.append(t)
     return {"tags": out, "starts": starts, "ad": ad, "soft": list(dict.fromkeys(soft)),
@@ -120,6 +129,10 @@ STARRED_NOTE = ("NOTE: words written with asterisks (like f***) are MUTED in the
                 "everything else as usual.\n\n")
 
 
+AD_NOTE = ("NOTE: the ad disclosure (#ad, #Ad, an \"Ad\" label) and the brand's own tags are required on every post. "
+           "They never count as promotional or sponsored-looking language; judge only the other words.\n\n")
+
+
 def _soft_check(brain, rules_: list[str], caption: str, transcript: str) -> list[str]:
     """AI judge for rules that need reading. Returns problems; raises if no answer (the clip then waits)."""
     if not rules_:
@@ -127,7 +140,7 @@ def _soft_check(brain, rules_: list[str], caption: str, transcript: str) -> list
     prompt = (
         "You check a short video post against a brand campaign's rules before it is sent for approval.\n"
         f"CAPTION:\n{caption[:1500]}\n\nWHAT IS SAID IN THE CLIP:\n{transcript[:2500]}\n\n"
-        + (STARRED_NOTE if STARRED.search(f"{caption} {transcript}") else "")
+        + (STARRED_NOTE if STARRED.search(f"{caption} {transcript}") else "") + AD_NOTE
         + "RULES:\n"
         + "\n".join(f"{i + 1}. {r}" for i, r in enumerate(rules_))
         + "\n\nFor each rule answer pass, fail, or na (the rule is about something other than this caption/clip, e.g. "

@@ -32,6 +32,8 @@ from .core.where import in_runner as _in_runner
 SEEN = ROOT / "data" / ("state" if _in_runner() else "pc") / "footage_checked.json"
 WATCH = ROOT / "data" / "pc" / "join_watch.json"         # campaigns opened on the PC for the owner to Join
 CHECK_EVERY_S = 30 * 60
+TOP_UP_EVERY_S = 24 * 3600
+TOP_UP_READ = 3000 << 20
 LOCKED = re.compile(r"visible once you join|join to unlock", re.I)
 FOOTAGE = re.compile(r"(drive\.google\.com/(file/d/|open\?id=|uc\?|drive/(u/\d+/)?folders/)|dropbox\.com/|"
                      r"frame\.io/|//f\.io/|wetransfer\.com/|box\.com/s/|\.(mp4|mov|mkv|webm|m4v)(\?|$))", re.I)
@@ -128,7 +130,7 @@ def doc_links(links: list[str]) -> tuple[list[str], str]:
         except requests.RequestException:
             continue
         if r.ok and "text/plain" in r.headers.get("content-type", ""):
-            text += r.text[:6000] + "\n"
+            text += r.text[:12000] + "\n"
             found += re.findall(r"https?://[^\s)\]>\"']+", r.text)
         try:
             h = HTTP.get(f"https://docs.google.com/document/d/{doc_id}/export?format=html", timeout=30)
@@ -167,11 +169,17 @@ def check(c: dict, reader=read_page, docs=doc_links) -> dict:
         out["rules"] = parse((page.get("materials") or "") + "\n" + brief, allp["links"])
         out["files"] = footage_links(allp)
         out["episodes"] = list(dict.fromkeys(m.group(0).rstrip(".,;") for u in allp["links"] for m in [EPISODE.search(u)] if m))[:5]
-        out["brief"] = brief[:3000]
+        out["brief"] = brief[:12000]
     return out
 
 
 # ---------------- PC side ----------------
+def footage_used_up(campaign_id: str) -> bool:
+    from . import weekly
+    mine = [s["source"] for s in weekly._read_sources() if s["campaign"] == campaign_id]
+    return bool(mine) and set(mine) <= set(weekly.clip_state()["used"])
+
+
 def watched() -> list[dict]:
     try:
         return json.loads(WATCH.read_text(encoding="utf-8"))
@@ -203,8 +211,11 @@ def pc_job(store, log=print, reader=read_page) -> int:
     for c in watched():
         if c["id"] not in joined:
             picked.setdefault(c["id"], c)
-    for c in picked.values():
-        if "contentrewards.com" not in str(c.get("url")) or time.time() - seen.get(c["id"], 0) < CHECK_EVERY_S:
+    more = {c["id"]: c for c in db.list_campaigns(db.connect(), "joined")
+            if c.get("joined_by") and footage_used_up(c["id"])}
+    for c in (more | picked).values():
+        wait = TOP_UP_EVERY_S if c["id"] in more else CHECK_EVERY_S
+        if "contentrewards.com" not in str(c.get("url")) or time.time() - seen.get(c["id"], 0) < wait:
             continue
         seen[c["id"]] = time.time()
         try:
@@ -240,13 +251,16 @@ def _frameio_to_assets(store, campaign_id: str, links: list[str], log=print, per
     from . import frameio, zipstream
     from .cloud import media
     out = []
+    prefix = asset_name(campaign_id, "")
+    have = {x[len(prefix):] for x in store.assets(media.TAG) if x.startswith(prefix)}
     for u in links:
         folder = ROOT / "data" / "pc" / "footage" / campaign_id
         try:
             if FRAMEIO.search(u):
                 files = frameio.download(u, folder, limit=per_share, log=log)
             elif zipstream.DROPBOX_FOLDER.search(u):        # 17 Dec: Bill Pay's footage, a 2.48 GB folder
-                files = zipstream.dropbox_folder(u, folder, limit=per_share)
+                files = zipstream.dropbox_folder(u, folder, limit=per_share, skip=have,
+                                                 max_read=TOP_UP_READ if have else 1500 << 20)
                 log(f"  dropbox folder: {len(files)} video(s) taken out of the folder download")
             else:
                 out.append(u)
@@ -256,7 +270,8 @@ def _frameio_to_assets(store, campaign_id: str, links: list[str], log=print, per
             continue
         for f in files:
             name = asset_name(campaign_id, f.name)
-            store.put(media.TAG, name, f.read_bytes(), "video/mp4")
+            if name[len(prefix):] not in have:
+                store.put(media.TAG, name, f.read_bytes(), "video/mp4")
             out.append(f"asset:{name}")
     return out
 
@@ -334,7 +349,8 @@ def merge(store, log=print, send=None) -> int:
                      "Pick another with /campaigns.")
                 n += 1
                 continue
-            c["status"], c["joined_at"] = "joined", time.time()
+            topping_up = c.get("status") == "joined"
+            c["status"], c["joined_at"] = "joined", c.get("joined_at") if topping_up else time.time()
             c["materials"] = info.get("materials", "")
             c["brief"] = info.get("brief", "")
             rules = info.get("rules") or {}
@@ -347,7 +363,9 @@ def merge(store, log=print, send=None) -> int:
             db.save_campaign(conn, c)
             added = add_sources(c["id"], info.get("files") or [])
             system = str(c.get("joined_by") or "").startswith("system")
-            if not added and system:
+            if topping_up:
+                log(f"campaign {c.get('name', '')[:40]}: {added} more footage file(s) for clips")
+            elif not added and system:
                 # 17 Dec (owner: "do not depend on me"): an automatic join with no files is simply not clipped
                 log(f"campaign {c.get('name', '')[:40]}: joined automatically, no downloadable footage: skipped")
             elif not added and c["episode_pages"]:
@@ -375,7 +393,7 @@ def refresh_rules(conn, log=print) -> int:
     current reader every tick, so a fix to the reader reaches campaigns joined before it. 17 Dec: Plotsy was joined
     with '@Plotsy-TV' cut at its hyphen to '@Plotsy' and without its required caption lines."""
     from . import db
-    from .campaign_rules import parse
+    from .campaign_rules import length, parse, platforms
     n = 0
     for c in db.list_campaigns(conn, "joined"):
         text = f"{c.get('materials') or ''}\n{c.get('brief') or ''}"
@@ -389,6 +407,12 @@ def refresh_rules(conn, log=print) -> int:
         changed = tags != before
         if fresh.get("required_text") and fresh["required_text"] != c.get("required_text"):
             c["required_text"], changed = fresh["required_text"], True
+        if not c.get("platforms") and (named := platforms(c.get("brief") or c.get("materials") or "")):
+            c["platforms"], changed = named, True
+            log(f"campaign {c.get('name', '')[:40]}: platforms from its brief ({', '.join(named)})")
+        if not any((c.get("length_seconds") or {}).values()) \
+                and (secs := length("\n".join([c.get("brief") or "", *map(str, c.get("other_rules") or [])]))):
+            c["length_seconds"], changed = secs, True
         if changed:
             c["required_tags"] = tags
             db.save_campaign(conn, c)

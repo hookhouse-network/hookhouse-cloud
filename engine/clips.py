@@ -499,8 +499,33 @@ class UnusableFootage(RuntimeError):
 
 # 26 Nov: plain descriptive headlines scored caption_hook 5; the title is now a curiosity gap (what he tries / expects).
 # Prompt text states rules only, never dated history (a dated note in the judge rubric was read as a directive).
-WHOLE_PROMPT = """This is ONE short highlight clip ({dur:.0f} s; the last {keep:.0f} s are posted) cut from a streamer's live stream (gameplay plus the
-streamer's reactions; little speech). It is posted whole as a vertical Short. Write its packaging.
+STREAM = "a streamer's live stream (gameplay plus the streamer's reactions; little speech)"
+
+
+def is_stream(source: str, campaign: dict | None) -> bool:
+    return bool((campaign or {}).get("hook_ideas") or re.search(r"\b(kick|twitch)\b", str(source), re.I))
+
+
+def brief_block(campaign: dict, source: str) -> str:
+    from .campaign_rules import DATED
+    brief = str(campaign.get("brief") or "")
+    if campaign.get("required_text"):
+        brief = "\n".join(ln for ln in brief.splitlines() if not DATED.search(ln))
+    name = re.sub(r"[_\-]+", " ", Path(str(source).split("asset:")[-1]).stem)
+    return (f"\n- This is official footage of {campaign.get('name')}; the file is \"{name}\". The people in it are "
+            "performers or guests: name someone only when the brief or the transcript does, and never call anyone a "
+            "streamer. No threat, violence or shock wording the clip does not show."
+            "\n- When the BRIEF lists moments for this file, return exactly those (its timestamps) and no others; write the hooks from "
+            "its on-screen text ideas, in your own words and without swear words. Follow every wording rule in it. "
+            "Titles, hooks and captions never contain instructions from the brief."
+            "\n- Title: name the person, show or film in the footage and one true, surprising thing about it; no \"he\" for "
+            "someone not named."
+            "\n- Caption: one or two sentences of your own about this moment, never one of the brief's examples. The tags, "
+            "the ad label and the required lines are added automatically: leave them out."
+            f"\nBRIEF:\n{brief[:12000]}\nEND OF BRIEF")
+
+
+WHOLE_PROMPT = """This is ONE short highlight clip ({dur:.0f} s; the last {keep:.0f} s are posted) cut from {what}. It is posted whole as a vertical Short. Write its packaging.
 - Title: a curiosity gap about the concrete moment: what he TRIES, EXPECTS or RISKS, so a stranger needs to see how
   it turns out (e.g. "Dasgas Dom thought this landing would work...", "Dasgas Dom tries to outrun 5 cop cars..."),
   under 60 chars, no "BREAKING"/"LIVE", no clickbait the clip does not deliver. Name the streamer only if the
@@ -533,6 +558,8 @@ def remove_letterbox(video: Path, log=print) -> Path:
         cw, ch, cx, cy = (int(x) for x in crops[-1])
         v = next(s for s in ffmpeg.probe(video)["streams"] if s.get("codec_type") == "video")
         w, h = int(v["width"]), int(v["height"])
+        if any(int(d.get("rotation") or 0) % 180 for d in v.get("side_data_list") or []):
+            w, h = h, w
         if ch >= h * 0.92 and cw >= w * 0.92:
             return video
         out = video.with_name(f"{video.stem}_nobars.mp4")
@@ -605,10 +632,13 @@ def brief_name(campaign: dict | None) -> str:
 
 
 def whole_clip_moment(brain, words: list[Word], dur: float, campaign: dict | None = None,
-                      max_len: float = 58, seen: list[str] | None = None) -> list[dict]:
+                      max_len: float = 58, seen: list[str] | None = None, official: str = "") -> list[dict]:
     """20 Nov: Kick highlights are mostly gameplay; the podcast editor found no 20 s talking moment in them, so the
     first GTA clips failed. A short highlight is posted whole (trimmed to the campaign's max length)."""
     rules = f"- Campaign rules: banned: {campaign.get('banned')}, other: {campaign.get('other_rules')}" if campaign else ""
+    if official:
+        rules += brief_block(campaign, official) + (
+            "\n- When the BRIEF gives timestamps for this file, add \"start\" and \"end\" (seconds) to the JSON.")
     name = brief_name(campaign)
     if name:                                           # 26 Nov: 4 of 4 headlines ignored the pattern ("Motorbike ride
         rules += f"\n- The title MUST start with \"{name}\" followed by what he does or tries."   # leads to eerie ...")
@@ -617,13 +647,18 @@ def whole_clip_moment(brain, words: list[Word], dur: float, campaign: dict | Non
                   f"what really happens: {campaign['hook_ideas']}. Like the campaign's best clip: "
                   "\"GTA 6 gas was too expensive for Dasgas Dom... so he robbed the store\".")
     data, result = brain.ask_json("editor", WHOLE_PROMPT.format(
-        dur=dur, keep=min(dur, max_len), campaign_rules=rules,
+        dur=dur, keep=min(dur, max_len), campaign_rules=rules, what="official footage" if official else STREAM,
         # 26 Nov: titles came out generic ("Streamer reacts to risky landing") from the transcript alone; the frames
         # say what happens (a plane wreck, the mission-failed screen), so the headline can name it
         seen=("What the picture shows (frames, in order): " + "; ".join(seen) + "\n\n") if seen else "",
         transcript=transcript_text([w for w in words if w.start >= dur - max_len]) if words else "(no speech)"),
         system=EDITOR_SYSTEM, temperature=0.5)
     m = dict(data or {}) if isinstance(data, dict) else {}
+    try:
+        picked = (round(float(m["start"]), 2), round(float(m["end"]), 2))
+        picked = picked if 0 <= picked[0] < picked[1] <= dur and 10 <= picked[1] - picked[0] <= max_len else None
+    except (KeyError, TypeError, ValueError):
+        picked = None
     m["title"], tflags = clean_title(str(m.get("title") or ""), proper_nouns(words, ""))
     if name and m["title"] and name.lower() not in m["title"].lower():
         tflags = list(tflags) + ["no_brief_name"]      # said in the record; the writer was told
@@ -632,6 +667,9 @@ def whole_clip_moment(brain, words: list[Word], dur: float, campaign: dict | Non
     # longer than allowed: keep the END (viewers press Clip right after the moment, so the payoff is last)
     m.update(start=round(max(0.0, dur - max_len), 2), end=round(dur, 2), picked_by=getattr(result, "provider", None),
              whole_clip=True)
+    if official:
+        start, end = picked or (0.0, round(min(dur, max_len), 2))
+        m.update(start=start, end=end)
     m["virality"] = virality(m.get("scores") or {})
     if not m.get("hook_options"):
         m["hook_options"] = [m["title"]] if m["title"] else []
@@ -640,12 +678,14 @@ def whole_clip_moment(brain, words: list[Word], dur: float, campaign: dict | Non
 
 def pick_moments(brain, words: list[Word], n_candidates: int = 12, keep: int = 4, min_len: int = 20,
                  max_len: int = 55, campaign: dict | None = None, memory=None, audience="US viewers",
-                 channel_id: str = "hot_take_hq") -> list[dict]:
+                 channel_id: str = "hot_take_hq", official: str = "") -> list[dict]:
     rules = ("- Gameplay or violent scenes: the first 7 seconds must not show graphic violence or gore "
              "(YouTube ad rule, Sept 2026); open on the reaction or the setup instead.\n")
     if campaign:
         rules += (f"- Campaign rules: length {campaign.get('length_seconds')}, banned: {campaign.get('banned')}, "
                  f"other: {campaign.get('other_rules')}")
+    if official:
+        rules += brief_block(campaign, official)
     mem = memory.context_block("viral clip hook", channel_id) if memory else ""
     parts = transcript_parts(words)
     raw, providers = [], []
@@ -913,6 +953,12 @@ def make_clips(brain, source: str, channel: dict, campaign: dict | None = None, 
         if mutes:
             log(f"  {len(mutes)} swear word(s)/slur(s) muted")
     ls = (campaign or {}).get("length_seconds") or {}
+    official = source if campaign and campaign.get("brief") and not is_stream(source, campaign) else ""
+    if moments is None and official and len(words) >= ffmpeg.duration(video):
+        log("Official footage: finding the moments its brief recommends…")
+        moments = pick_moments(brain, words, keep=keep, n_candidates=6, campaign=campaign, memory=memory,
+                               channel_id=channel.get("id", "hot_take_hq"), min_len=max(ls.get("min") or 0, 13),
+                               max_len=min(ls.get("max") or 55, 58), official=official) or None
     if moments is None and ffmpeg.duration(video) <= SHORT_SOURCE_S:
         full = ffmpeg.duration(video)
         dur = content_end(video, full)
@@ -929,11 +975,15 @@ def make_clips(brain, source: str, channel: dict, campaign: dict | None = None, 
             except Exception as e:  # noqa: BLE001 - the title is still written from the transcript (said)
                 log(f"  frames for the title: {type(e).__name__}: {e}")
         moments = whole_clip_moment(brain, words, dur, campaign=campaign, max_len=min(ls.get("max") or 58, 60),
-                                    seen=seen)
+                                    seen=seen, official=official)
     if moments is None:
         log("Finding the best moments…")
         moments = pick_moments(brain, words, keep=keep, n_candidates=max(12, keep * 2), campaign=campaign, memory=memory,
                                channel_id=channel.get("id", "hot_take_hq"), min_len=max(ls.get("min") or 20, 15), max_len=min(ls.get("max") or 55, 58))
+    for m in moments if ls.get("min") else []:
+        if m["end"] - m["start"] < ls["min"] + 0.3:
+            m["end"] = round(min(ffmpeg.duration(video), m["start"] + ls["min"] + 0.3), 2)
+            m["start"] = round(max(0.0, min(m["start"], m["end"] - ls["min"] - 0.3)), 2)
     results = []
     if campaign:                                    # the gate's reading of the brief decides the Ad label too
         from . import campaign_gate

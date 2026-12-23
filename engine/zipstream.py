@@ -133,7 +133,7 @@ def videos(raw, dest: Path, limit: int = 3, max_file: int = 600 << 20, max_read:
         if flag & 0x01 or method not in (0, 8):
             break                                         # encrypted or an unknown packing: stop with what we have
         base = Path(name).name
-        want = (bool(VIDEO.search(base)) and base not in (skip or set())
+        want = (bool(VIDEO.search(base)) and not {base, re.sub(r"[^\w.\-]", "_", base)} & set(skip or ())
                 and (later or usize <= max_file))
         out_path = dest / re.sub(r"[^\w.\- ]", "_", base) if want else None
         f = open(out_path, "wb") if out_path else None

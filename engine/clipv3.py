@@ -516,7 +516,7 @@ def hook_text(text: str, size: int = 72, max_w: int = 860) -> np.ndarray:   # po
         f = ImageFont.truetype(str(font_file(CAPTION_FONT)), size)
         fits = lambda r: f.getlength(r) <= max_w
         rows = None
-        for n in (1, 2):                    # research: at most 2 lines
+        for n in (1, 2) if size > 56 else (1, 2, 3, 4):   # research: at most 2 lines
             if len(words) < n:
                 break
             best = None
@@ -812,7 +812,8 @@ def render_clip_v3(video: Path, moment: dict, words: list, out_path: Path, style
     clip_words = [w for w in words if start <= w.start < end]
     scene = analyse(video, start, end)
     tracks, (w, h) = scene.tracks, scene.size
-    webcam = find_webcam(scene)
+    framed = w * 16 <= h * 9 * 1.02
+    webcam = None if framed else find_webcam(scene)
     stream = None
     if webcam:                                   # stream: webcam on top, the game below, for the whole clip
         rect, found = webcam_rect(video, start, end, webcam["face"], (w, h))
@@ -850,9 +851,9 @@ def render_clip_v3(video: Path, moment: dict, words: list, out_path: Path, style
         out_words = [Word(x.text, x.start - p0, min(x.end, p0 + teaser) - p0) for x in clip_words
                      if p0 <= x.start < p0 + teaser - 0.1] + out_words
     shots = ([{"t0": 0.0, "t1": total, "layout": "S", "speaker": 0}] if stream
-             else make_shots(out_words, spk, len(tracks), total))
+             else make_shots([] if framed else out_words, spk, len(tracks), total))
     emphasis = {re.sub(r"[^\w]", "", e.lower()) for e in moment.get("emphasis", []) if e}
-    punches = plan_punches(out_words, emphasis, shots, total)
+    punches = [] if framed else plan_punches(out_words, emphasis, shots, total)
     log(f"  v3: {len(tracks)} face track(s), {len(shots)} shot(s) {[s['layout'] for s in shots]}, "
         f"{len(punches)} punch-in(s), {end - start:.1f}s -> {total:.1f}s "
         + ("(pauses kept: the picture moves)" if moving else "after tightening pauses"))
@@ -881,7 +882,10 @@ def render_clip_v3(video: Path, moment: dict, words: list, out_path: Path, style
     hook_y = 290        # research (podcast spec): hook top edge y >= 290, below Meta's 14% top UI line; eyes sit lower
     if stream and hook_img is not None:          # streams: the hook sits on the seam, clear of the streamer's face
         hook_y = max(290, CAM_PANE_H - hook_img.shape[0] // 2)
-    bottom = 1.0 if stream else lower_third_top(video, start, end)
+    pill_y = 340
+    if hook_img is not None and pill_img is not None and (OUT_W - hook_img.shape[1]) // 2 < 110 + pill_img.shape[1] + 10:
+        pill_y = max(pill_y, hook_y + hook_img.shape[0] + 12)
+    bottom = 1.0 if stream or framed else lower_third_top(video, start, end)
     if bottom < 1.0:
         log(f"  v3: source has a burned-in name tag from {bottom:.0%} of the height: cropping above it")
 
@@ -973,7 +977,7 @@ def render_clip_v3(video: Path, moment: dict, words: list, out_path: Path, style
             out = np.vstack(panes)
             cv2.line(out, (0, 959), (OUT_W, 959), (20, 20, 20), 4)
         if pill_img is not None and t_out < max(3.0, total):
-            _blit(out, pill_img, 110, 340)
+            _blit(out, pill_img, 110, pill_y)
         if logo_img is not None:                             # campaign rule: brand logo on screen, whole clip
             _blit(out, logo_img, OUT_W - logo_img.shape[1] - 60, 330)
         showing_hook = hook_img is not None and t_out < HOOK_SECONDS

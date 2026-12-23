@@ -153,3 +153,148 @@ def test_a_system_join_without_files_does_not_ask_the_owner(tmp_path, monkeypatc
     sent = []
     assert cr_footage.merge(Store(), log=lambda *a: None, send=sent.append) == 1
     assert sent == [] and db.get_campaign(conn, "b1")["status"] == "joined"
+
+
+def test_platforms_come_from_the_brief_when_the_board_lists_none(tmp_path):
+    from engine import db
+    from engine.campaign_rules import platforms
+    conn = db.connect(tmp_path / "s.db")
+    brief = "Brand content · TikTok · Instagram Reels · YouTube Shorts\n@tryramp on instagram and yt shorts"
+    db.save_campaign(conn, {"id": "a", "name": "A", "status": "joined", "brief": brief, "platforms": []})
+    db.save_campaign(conn, {"id": "b", "name": "B", "status": "joined", "brief": brief, "platforms": ["tiktok"]})
+    cr_footage.refresh_rules(conn, log=lambda *_: None)
+    assert db.get_campaign(conn, "a")["platforms"] == ["tiktok", "instagram_reels", "youtube_shorts"]
+    assert db.get_campaign(conn, "b")["platforms"] == ["tiktok"]
+    assert platforms("Do not post on Instagram or YouTube") == []
+
+
+def test_the_rule_judge_is_told_the_ad_label_is_required():
+    from engine import campaign_gate
+    asked = []
+
+    class Brain:
+        def ask(self, task, prompt, **k):
+            asked.append(prompt)
+            return type("R", (), {"json": staticmethod(lambda: [{"rule": 1, "result": "pass", "why": ""}])})
+    assert campaign_gate._soft_check(Brain(), ["No promo language"], "#ad Look at this", "hi") == []
+    assert campaign_gate.AD_NOTE in asked[0]
+
+
+BRIEF = ("Clip the show.\n* Never say the film is based on the book.\n8 seconds minimum\n"
+         "4. Billy and the guest\n00:15-00:28 mic grab\nnobody takes the mic from billy porter")
+
+
+def test_the_caption_never_carries_the_briefs_instructions():
+    from engine import campaign_gate, clip_sources
+    camp = {"id": "a", "name": "A", "brand": "A", "url": "https://x", "brief": BRIEF, "disclosure_text": "Ad",
+            "required_tags": ["Tag @tryramp on Instagram and YouTube", "Tag @ramp on TikTok", "@ramp", "@tryramp",
+                              "Add #billpay to the caption", "No promo or sponsored-looking language"]}
+    credit = clip_sources.permission_for("asset:src-a-x.mp4", camp)["credit"]
+    assert campaign_gate.fix_caption(f"Hello\n\n{credit}", camp) == "#ad Hello\n\n@tryramp #billpay"
+    assert "Never say the film is based on the book." in campaign_gate.rules(camp)["soft"]
+
+
+def test_a_dated_line_is_dropped_once_the_brief_gives_its_replacement():
+    from engine import campaign_gate
+    camp = {"required_tags": ['Write "Premieres December 15." in the caption', 'Write "The Film" in the caption'],
+            "required_text": ["Now streaming."]}
+    assert campaign_gate.rules(camp)["soft"] == ['Write "The Film" in the caption']
+
+
+def test_the_editor_gets_the_brief_for_official_footage_only():
+    from engine import clips
+    asked = []
+
+    class Brain:
+        def ask_json(self, task, prompt, **k):
+            asked.append(prompt)
+            return {"title": "T", "hook_options": ["h"], "scores": {}}, type("R", (), {"provider": "x"})
+    camp = {"id": "a", "name": "A", "brief": BRIEF}
+    src = "asset:src-a-Billy_and_guest.mp4"
+    assert not clips.is_stream(src, camp) and clips.is_stream("asset:src-dom-kick-1.mp4", camp)
+    clips.whole_clip_moment(Brain(), [], 30.0, campaign=camp, official=src)
+    clips.whole_clip_moment(Brain(), [], 30.0, campaign=camp)
+    assert "00:15-00:28 mic grab" in asked[0] and "live stream" not in asked[0] and "Billy and guest" in asked[0]
+    assert "BRIEF" not in asked[1] and "live stream" in asked[1]
+    late = dict(camp, required_text=["Now streaming."], brief="Premieres December 15.\nKeep it warm.")
+    assert "December 15" not in clips.brief_block(late, src) and "Keep it warm." in clips.brief_block(late, src)
+
+
+def test_silent_official_footage_is_cut_where_the_brief_says():
+    from engine import clips
+
+    class Brain:
+        start, end = 17, 33
+
+        def ask_json(self, task, prompt, **k):
+            return ({"title": "T", "hook_options": ["h"], "scores": {}, "start": self.start, "end": self.end},
+                    type("R", (), {"provider": "x"}))
+    camp, b = {"id": "a", "name": "A", "brief": BRIEF}, Brain()
+    (m,) = clips.whole_clip_moment(b, [], 112.0, campaign=camp, official="asset:src-a-x.mp4")
+    assert (m["start"], m["end"]) == (17.0, 33.0)
+    b.end = 500
+    (m,) = clips.whole_clip_moment(b, [], 112.0, campaign=camp, official="asset:src-a-x.mp4")
+    assert (m["start"], m["end"]) == (0.0, 58)
+
+
+def test_length_comes_from_the_brief():
+    from engine.campaign_rules import length
+    assert length("Make 15 to 45 second vertical videos") == {"min": 15, "max": 45}
+    assert length("8 seconds minimum") == {"min": 8, "max": None} and length("post daily") == {}
+
+
+def test_a_finished_clip_is_stored_without_its_raw_footage(tmp_path):
+    from engine.cloud import media
+    for n in ("clip_01.mp4", "source/source.mp4", "clip_01_work/a.wav"):
+        (tmp_path / n).parent.mkdir(exist_ok=True)
+        (tmp_path / n).write_bytes(b"x")
+    with zipfile.ZipFile(io.BytesIO(media.zip_dir(tmp_path))) as z:
+        assert z.namelist() == ["clip_01.mp4"]
+
+
+def test_a_joined_campaign_whose_footage_is_all_cut_gets_more(tmp_path, monkeypatch):
+    from engine import db, weekly
+    from engine.cloud import media
+
+    class Store:
+        def __init__(self):
+            self.files = {"src-b1-One_a.mp4": b"x"}
+
+        def assets(self, tag):
+            return list(self.files)
+
+        def get(self, tag, name):
+            return self.files.get(name)
+
+        def put(self, tag, name, data, ctype=""):
+            self.files[name] = data
+
+        def delete(self, tag, name):
+            self.files.pop(name, None)
+    conn = db.connect(tmp_path / "t.db")
+    db.save_campaign(conn, {"id": "b1", "name": "B", "status": "joined", "joined_by": "system", "joined_at": 5.0,
+                            "url": "https://contentrewards.com/c/campaigns/1"})
+    monkeypatch.setattr(db, "connect", lambda *a, **k: conn)
+    monkeypatch.setattr(weekly, "CLIP_SOURCES", tmp_path / "s.txt")
+    monkeypatch.setattr(weekly, "CLIP_STATE", tmp_path / "c.json")
+    monkeypatch.setattr(cr_footage, "SEEN", tmp_path / "seen.json")
+    monkeypatch.setattr(cr_footage, "chrome_up", lambda: True)
+    monkeypatch.setattr(cr_footage, "watched", list)
+    monkeypatch.setattr(cr_footage, "ROOT", tmp_path)
+    monkeypatch.setattr(cr_footage, "check", lambda c, reader: {
+        "joined": True, "episodes": [], "brief": "whole", "files": ["https://www.dropbox.com/scl/fo/x?dl=0"]})
+    blob = _zip([("One a.mp4", b"1" * 50), ("Two b.mp4", b"2" * 50)])
+    monkeypatch.setattr(zipstream, "dropbox_folder",
+                        lambda u, dest, **k: zipstream.videos(io.BytesIO(blob), dest, limit=k["limit"], skip=k["skip"]))
+    store, quiet = Store(), lambda *a: None
+    (tmp_path / "s.txt").write_text("asset:src-b1-One_a.mp4 b1\n", encoding="utf-8")
+    weekly.save_clip_state({"used": [], "pool": {}})
+    assert cr_footage.pc_job(store, quiet) == 0
+    weekly.save_clip_state({"used": ["asset:src-b1-One_a.mp4"], "pool": {}})
+    assert cr_footage.pc_job(store, quiet) == 1 and store.files["src-b1-Two_b.mp4"] == b"2" * 50
+    sent = []
+    cr_footage.merge(store, quiet, send=sent.append)
+    c = db.get_campaign(conn, "b1")
+    assert sent == [] and c["joined_at"] == 5.0 and c["brief"] == "whole"
+    assert [s["source"] for s in weekly._read_sources()][-1] == "asset:src-b1-Two_b.mp4"
+    assert cr_footage.pc_job(store, quiet) == 0

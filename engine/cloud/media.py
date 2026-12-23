@@ -8,7 +8,7 @@ from pathlib import Path
 from ..config import ROOT
 
 TAG = "videos"
-SKIP_DIRS = {"work", "__pycache__"}
+SKIP_DIRS = {"work", "source", "__pycache__"}
 
 
 def rel_out(path: str | Path) -> str:
@@ -30,7 +30,8 @@ def zip_dir(folder: Path) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:           # videos are already compressed
         for f in sorted(folder.rglob("*")):
-            if f.is_file() and not (set(f.relative_to(folder).parts[:-1]) & SKIP_DIRS):
+            parts = f.relative_to(folder).parts[:-1]
+            if f.is_file() and not any(p in SKIP_DIRS or p.endswith("_work") for p in parts):
                 z.write(f, f.relative_to(folder).as_posix())
     return buf.getvalue()
 

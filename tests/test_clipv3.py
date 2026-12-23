@@ -60,3 +60,8 @@ def test_hyphen_pieces_join_the_previous_word(tmp_path):
     shots = [{"t0": 0.0, "t1": 2.0, "layout": "A", "speaker": 0}]
     text = build_captions(ws, shots, tmp_path / "c.ass").read_text(encoding="utf-8")
     assert "meet-and-greet" in text and " -and" not in text
+
+
+def test_a_long_hook_wraps_inside_the_frame():
+    from engine.clipv3 import hook_text
+    assert hook_text("Have you ever wondered about the man behind the magic?").shape[1] <= 960

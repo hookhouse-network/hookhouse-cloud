@@ -26,8 +26,9 @@ def register() -> list[dict]:
 def permission_for(source: str, campaign: dict | None = None) -> dict:
     """The permission record for a source, or raise NoPermission with what is missing."""
     if campaign:
+        from .campaign_gate import rules
         return {"basis": "campaign", "owner": campaign.get("brand") or campaign.get("name"),
-                "evidence": campaign.get("url"), "credit": " ".join(campaign.get("required_tags") or []),
+                "evidence": campaign.get("url"), "credit": " ".join(rules(campaign)["tags"]),
                 "may_monetize": False, "notes": "Footage licensed by the campaign brief, for that campaign only."}
     p = Path(source)
     side = p.with_name(p.name + ".license.json")

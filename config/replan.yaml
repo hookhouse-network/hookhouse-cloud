@@ -44,3 +44,6 @@ requests:
     channels: [unsolved_after_dark]             # discoveries + a DoorDash news trend; again under the fixed note
   - id: "2026-12-05-pabh-famous-shows"          # S6 5 Dec: half the planned topics were star wealth, fees and box office
     channels: [picture_abhi_baaki_hai]          # (Villa Vienna, Mannat, ₹5 lakh fee); re-picked under the new topic_style
+  - id: "2026-12-23-bill-pay-by-the-brief"      # split-screen layout, a "Streamer threatens to kill" title, brief instructions in the caption
+    redo: [1223_0100_hot_take_hq_clip, 1223_0500_hot_take_hq_clip]
+    note: "remake: the brief's own moments, full picture, clean caption"

@@ -38,6 +38,27 @@ def _must_say(line: str) -> list[str]:
     return opts
 
 
+PLATFORM_WORDS = {"tiktok": "tiktok", "instagram": "instagram_reels", "youtube": "youtube_shorts",
+                  "facebook": "facebook_reels"}
+EXCLUDES = re.compile(r"@|\bnot\b|n[’']t\b|\bexcept\b|\bnever\b|\bavoid\b", re.I)
+
+
+def platforms(text: str) -> list[str]:
+    for line in (text or "").splitlines():
+        got = [name for word, name in PLATFORM_WORDS.items() if word in line.lower()]
+        if len(got) >= 2 and not EXCLUDES.search(line):
+            return got
+    return []
+
+
+def length(text: str) -> dict:
+    m = re.search(r"(\d{1,3})\s*(?:to|-|–)\s*(\d{1,3})[\s-]*sec", text or "", re.I)
+    if m:
+        return {"min": int(m[1]), "max": int(m[2])}
+    m = re.search(r"(?:over|at least|minimum(?: of)?)\s+(\d{1,3})\s*sec|(\d{1,3})\s*sec\w*\s+minimum", text or "", re.I)
+    return {"min": int(m[1] or m[2]), "max": None} if m else {}
+
+
 def parse(text: str, links: list[str] | None = None) -> dict:
     tags: list[str] = []
     say: list[str] = []
