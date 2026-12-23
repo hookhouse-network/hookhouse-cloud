@@ -44,8 +44,8 @@ Answer every check from what you can see and read. Base each answer on evidence,
 Reply JSON only: {{"checks": {{{shape}}}}}"""
 
 
-def tag() -> str:
-    return hashlib.sha1((ASK + json.dumps(CHECKS)).encode("utf-8")).hexdigest()[:8]
+def tag(meta: dict) -> str:
+    return hashlib.sha1(json.dumps([ASK, CHECKS, meta.get("hook"), meta.get("title")]).encode("utf-8")).hexdigest()[:8]
 
 
 def forbidden(brief: str) -> list[str]:
@@ -127,10 +127,15 @@ def watch(video: Path, meta: dict, brief: str, speech: str) -> dict:
 
 def problems(it: dict, meta: dict, led) -> list[str]:
     from . import db
+    from .campaign_gate import clip_entry
     from .content_gate import version
     from .potential_gate import srt_text
     folder = Path(it.get("out_dir") or "")
     video = folder / (it.get("file") or "video.mp4")
+    record = clip_entry(it)[0] or {}
+    meta = {**record, **{k: v for k, v in meta.items() if v}}
+    if not meta.get("hook"):
+        return [f"{PREFIX}: not judged yet (the clip record has no hook text); it tries again"]
     stuck = frozen(video.with_suffix(".srt"))
     if stuck:
         return [f"{PREFIX}: {stuck}. Fix: start the clip where the speech starts"]
@@ -145,7 +150,7 @@ def problems(it: dict, meta: dict, led) -> list[str]:
     def produce():
         return watch(video, meta, brief, srt_text(folder, video.stem)[0])
     try:
-        verdict = led.run_stage(it["id"], f"{PREFIX}:{version(it)}:watch-{tag()}", produce,
+        verdict = led.run_stage(it["id"], f"{PREFIX}:{version(it)}:watch-{tag(meta)}", produce,
                                 validate=lambda a: isinstance(a, dict) and set(CHECKS) <= set(a.get("checks") or {}))
     except Exception as e:  # noqa: BLE001
         return [f"{PREFIX}: not judged yet ({type(e).__name__}: {str(e)[:120]}); it tries again"]
