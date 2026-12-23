@@ -1,16 +1,5 @@
-"""Owner 26 Nov ("campaign bar 7"): until 28 Nov a campaign clip that passes every campaign rule passes the potential
-judge with an average of 7+ and no point under 6 (it held 4 GTA clips at 4-7.5)."""
+"""The rubric text for clips states rules only."""
 from engine import potential_gate as pg
-
-
-def test_the_campaign_bar():
-    good = {"hook": 7, "self_contained": 7.5, "emotion": 7, "shareability": 6.5, "caption_hook": 7, "brief_fit": 8}
-    assert pg.campaign_bar_ok(good, today="2026-11-26")
-    assert not pg.campaign_bar_ok(dict(good, shareability=5.5), today="2026-11-26")    # a point under 6
-    assert not pg.campaign_bar_ok({k: 6.5 for k in good}, today="2026-11-26")          # average under 7
-    assert pg.campaign_bar_ok(good, today="2026-12-13")                                # extended 15 Dec (until 29 Dec)
-    assert not pg.campaign_bar_ok(good, today="2026-12-30")                            # the bar has ended
-    assert not pg.campaign_bar_ok({}, today="2026-11-26")
 
 
 def test_clip_verdicts_follow_the_rubric_text_and_carry_no_history():
@@ -26,3 +15,63 @@ def test_the_daily_review_survives_a_video_without_a_title():
     rep = daily_review.judge([{"title": None, "kind": "short", "slot": "05:00", "views": 10, "hours": 30.0},
                               {"title": "A", "kind": "short", "slot": "06:30", "views": 0, "hours": 30.0}])
     assert isinstance(rep, dict)
+
+
+def _answer(**no):
+    from engine import clip_judge as cj
+    return {k: {"ok": k not in no, "why": no.get(k, "seen")} for k in cj.CHECKS}
+
+
+def test_a_campaign_clip_goes_out_only_when_every_check_is_yes(tmp_path, monkeypatch):
+    from engine import clip_judge as cj
+    from engine.core import ledger
+    led = ledger.Ledger(tmp_path / "l.db")
+    (tmp_path / "clip_01.srt").write_text("1\n00:00:00,200 --> 00:00:02,000\nHello there\n", encoding="utf-8")
+    it = {"id": "i", "kind": "clip", "out_dir": str(tmp_path), "file": "clip_01.mp4", "made_at": 1}
+    meta = {"campaign": "c"}
+    monkeypatch.setattr(cj, "watch", lambda *a: {"checks": _answer(), "model": "m"})
+    assert cj.problems(it, meta, led) == []
+    monkeypatch.setattr(cj, "watch", lambda *a: {"checks": _answer(hook_true="nobody says it"), "model": "m"})
+    assert cj.problems(it, meta, led) == []
+    out = cj.problems(dict(it, made_at=2), meta, led)
+    assert len(out) == 1 and "hook_true" in out[0] and "nobody says it" in out[0]
+
+
+def test_no_answer_or_a_frozen_caption_never_passes(tmp_path, monkeypatch):
+    import pytest
+    from engine import clip_judge as cj
+    from engine.core import ledger
+    led = ledger.Ledger(tmp_path / "l.db")
+    it = {"id": "i", "kind": "clip", "out_dir": str(tmp_path), "file": "clip_01.mp4", "made_at": 1}
+
+    def broken(*a):
+        raise ValueError("resting")
+    monkeypatch.setattr(cj, "watch", broken)
+    assert "not judged yet" in cj.problems(it, {"campaign": "c"}, led)[0]
+    (tmp_path / "clip_01.srt").write_text("1\n00:00:00,340 --> 00:00:20,730\nThe man must\n", encoding="utf-8")
+    assert "a caption stays on screen for 20 s" in cj.problems(it, {"campaign": "c"}, led)[0]
+    with pytest.raises(ValueError):
+        cj.read_answer('{"checks": {"hook_true": {"ok": true}}}')
+    import json
+    assert cj.read_answer("thinking {x} " + json.dumps({"checks": _answer()}))["hook_true"]["ok"]
+
+
+def test_captions_break_at_a_long_silence(tmp_path):
+    from engine.clips import write_clip_srt
+    from engine.media.captions import Word
+    p = write_clip_srt([Word("One", 0, 0.4), Word("two", 0.5, 0.9), Word("three", 9.0, 9.4)], 0, 12, tmp_path / "c.srt")
+    text = p.read_text(encoding="utf-8")
+    assert text.count("-->") == 2 and "00:00:09,000" in text
+
+
+def test_words_the_brief_forbids_are_found_without_a_model(tmp_path, monkeypatch):
+    from engine import clip_judge as cj, db
+    from engine.core import ledger
+    brief = 'Never say the film is "based on" or "inspired by" the book.\nDo not call it a live-action film.\nTry "A 1902 story".'
+    assert cj.forbidden(brief) == ["based on", "inspired by", "live action"]
+    monkeypatch.setattr(db, "get_campaign", lambda *a: {"brief": brief})
+    monkeypatch.setattr(cj, "watch", lambda *a: {"checks": _answer(), "model": "m"})
+    it = {"id": "i", "kind": "clip", "out_dir": str(tmp_path), "file": "clip_01.mp4", "made_at": 1}
+    led = ledger.Ledger(tmp_path / "l.db")
+    assert "based on, live action" in cj.problems(it, {"campaign": "c", "title": "The Live-Action film based on a book"}, led)[0]
+    assert cj.problems(it, {"campaign": "c", "title": "A 1902 story"}, led) == []

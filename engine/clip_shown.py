@@ -60,14 +60,14 @@ def facts(moment: dict, campaign: dict | None, words: list | None = None) -> str
     return " ".join(out)
 
 
-def _sheet(video: Path, times: list[float], dest: Path) -> bool:
+def _sheet(video: Path, times: list[float], dest: Path, width: int = 256) -> bool:
     from PIL import Image
     from .media import ffmpeg
     tiles = []
     try:
         for i, t in enumerate(times):
             f = dest.with_name(f"f{i}.jpg")
-            ffmpeg.run(["-ss", f"{t:.2f}", "-i", str(video), "-frames:v", "1", "-vf", "scale=256:-1", "-q:v", "4",
+            ffmpeg.run(["-ss", f"{t:.2f}", "-i", str(video), "-frames:v", "1", "-vf", f"scale={width}:-1", "-q:v", "4",
                         str(f)])
             tiles.append(Image.open(f).convert("RGB"))
     except (RuntimeError, OSError, subprocess.SubprocessError) as e:

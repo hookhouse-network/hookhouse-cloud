@@ -908,9 +908,13 @@ def write_clip_srt(words: list[Word], start: float, end: float, dest: Path, per_
     def ts(s: float) -> str:
         ms = int(round(max(0.0, s) * 1000))
         return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
-    rows = []
-    for k in range(0, len(ws), per_line):
-        part = ws[k:k + per_line]
+    rows, parts = [], []
+    for w in ws:
+        if parts and len(parts[-1]) < per_line and w.start - parts[-1][-1].end <= 1.0:
+            parts[-1].append(w)
+        else:
+            parts.append([w])
+    for part in parts:
         a, b = part[0].start - start + offset, min(part[-1].end, end) - start + offset
         rows.append(f"{len(rows) + 1}\n{ts(a)} --> {ts(max(b, a + 0.5))}\n{' '.join(w.text.strip() for w in part)}\n")
     if teaser and teaser[1]:                    # the payoff flash's words come first (the gate reads the first one)
