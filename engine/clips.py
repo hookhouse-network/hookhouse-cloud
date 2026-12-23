@@ -668,7 +668,9 @@ def whole_clip_moment(brain, words: list[Word], dur: float, campaign: dict | Non
     m.update(start=round(max(0.0, dur - max_len), 2), end=round(dur, 2), picked_by=getattr(result, "provider", None),
              whole_clip=True)
     if official:
-        start, end = picked or (0.0, round(min(dur, max_len), 2))
+        first = next((w.start for w in words or []), 0.0)
+        first = round(first - 0.2, 2) if 1.0 < first < dur / 2 else 0.0
+        start, end = picked or (first, round(min(dur, first + max_len), 2))
         m.update(start=start, end=end)
     m["virality"] = virality(m.get("scores") or {})
     if not m.get("hook_options"):
@@ -971,7 +973,7 @@ def make_clips(brain, source: str, channel: dict, campaign: dict | None = None, 
         if campaign:
             try:
                 from .clip_shown import frames
-                seen = frames(video, dur)
+                seen = frames(video, dur, stream=not official)
             except Exception as e:  # noqa: BLE001 - the title is still written from the transcript (said)
                 log(f"  frames for the title: {type(e).__name__}: {e}")
         moments = whole_clip_moment(brain, words, dur, campaign=campaign, max_len=min(ls.get("max") or 58, 60),
@@ -1015,7 +1017,7 @@ def make_clips(brain, source: str, channel: dict, campaign: dict | None = None, 
         else:
             caption = f"{m.get('caption', '')}\n\n{credit}\n{' '.join(channel.get('hashtags', []))}".strip()
         meta = {"file": path.name, "title": m.get("title"), "title_flags": m.get("title_flags", []), "caption": caption, "hook_options": m.get("hook_options"),
-                "virality": m.get("virality"), "scores": m.get("scores"), "why": m.get("why"),
+                "hook": hook, "virality": m.get("virality"), "scores": m.get("scores"), "why": m.get("why"),
                 "start": m["start"], "end": m["end"], "layout": m.get("layout"),
                 "emphasis": m.get("emphasis", []), "emoji": m.get("emoji", ""),
                 "duration_s": round(ffmpeg.duration(path), 2), "source": source,

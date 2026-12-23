@@ -130,7 +130,8 @@ STARRED_NOTE = ("NOTE: words written with asterisks (like f***) are MUTED in the
 
 
 AD_NOTE = ("NOTE: the ad disclosure (#ad, #Ad, an \"Ad\" label) and the brand's own tags are required on every post. "
-           "They never count as promotional or sponsored-looking language; judge only the other words.\n\n")
+           "They never count as promotional or sponsored-looking language; judge only the other words. A rule that says "
+           "'when it fits' or 'if possible' fails only when the caption names the wrong person or thing.\n\n")
 
 
 def _soft_check(brain, rules_: list[str], caption: str, transcript: str) -> list[str]:

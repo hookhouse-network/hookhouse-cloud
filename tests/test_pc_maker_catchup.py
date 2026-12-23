@@ -108,3 +108,35 @@ def test_redo_request_remakes_listed_unposted_videos_once(tmp_path, monkeypatch)
     assert runner.run_replans(log=lambda m: None) == 1
     assert changed == [("a", "redo")]                       # posted / already scheduled on YouTube / unlisted: untouched
     assert runner.run_replans(log=lambda m: None) == 0 and len(changed) == 1
+
+
+def test_a_request_can_give_footage_back_and_move_a_slot(tmp_path, monkeypatch):
+    from engine import autopilot, weekly
+    cfg = tmp_path / "config"
+    cfg.mkdir()
+    (cfg / "replan.yaml").write_text(
+        "requests:\n  - {id: r3, reuse_footage: ['asset:x'], set: {a: {publish_at: soon}, b: {publish_at: soon}}}\n",
+        encoding="utf-8")
+    monkeypatch.setattr("engine.config.CONFIG_DIR", cfg)
+    state, changed = {}, []
+    monkeypatch.setattr(autopilot, "_load", lambda: state)
+    monkeypatch.setattr(autopilot, "_update_state", lambda fn: fn(state) or state)
+    monkeypatch.setattr(autopilot, "items", lambda *a: [("w", {"id": "a"}), ("w", {"id": "b", "youtube_id": "y"})])
+    monkeypatch.setattr(autopilot, "update_item", lambda s, i, **f: changed.append((i, f)))
+    monkeypatch.setattr(weekly, "CLIP_STATE", tmp_path / "c.json")
+    weekly.save_clip_state({"used": ["asset:x", "asset:y"], "pool": {}})
+    for _ in range(2):
+        runner.run_replans(log=lambda m: None)
+    assert changed == [("a", {"publish_at": "soon"})] and weekly.clip_state()["used"] == ["asset:y"]
+
+
+def test_a_cloud_remake_still_knows_it_is_a_remake(monkeypatch):
+    from engine import autopilot, weekly
+    seen = []
+    monkeypatch.setattr(autopilot, "default_brain", lambda: (None, None))
+    monkeypatch.setattr(weekly, "load_plan", lambda s: {"items": [{"id": "a", "status": "making"}]})
+    monkeypatch.setattr(weekly, "make_item", lambda plan, item, *a, **k: seen.append(item["status"]))
+    monkeypatch.setattr(runner, "_pc_fails", dict)
+    runner.make_one("w", {"id": "a", "status": "redo"}, log=lambda m: None)
+    runner.make_one("w", {"id": "a", "status": "planned"}, log=lambda m: None)
+    assert seen == ["redo", "making"]

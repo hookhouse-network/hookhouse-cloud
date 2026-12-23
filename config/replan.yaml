@@ -47,3 +47,10 @@ requests:
   - id: "2026-12-23-bill-pay-by-the-brief"      # split-screen layout, a "Streamer threatens to kill" title, brief instructions in the caption
     redo: [1223_0100_hot_take_hq_clip, 1223_0500_hot_take_hq_clip]
     note: "remake: the brief's own moments, full picture, clean caption"
+  - id: "2026-12-23-clip-footage-back"          # cut under faulty rules, or lost when the remake switched footage
+    reuse_footage:
+      - "asset:src-bill-pay-london-show-clipping-Billy_Porter_AI_and_art_-_Robert_-_IMG_4408_Samy_Fakkar.MOV"
+      - "asset:src-bill-pay-london-show-clipping-Billy_and_Kill_Bill_guest_-_Kane_-_IMG_9808_Samy_Fakkar.MOV"
+      - "asset:src-bill-pay-london-show-clipping-Hobbits_dance_and_banter_-_Robert_-_IMG_4353_Samy_Fakkar.MOV"
+    set:                                        # a Santa film clip is worth nothing after Christmas
+      1223_0500_hot_take_hq_clip: {publish_at: "2026-12-24T19:00:00+05:30"}

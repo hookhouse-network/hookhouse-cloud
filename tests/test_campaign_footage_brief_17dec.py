@@ -238,6 +238,8 @@ def test_silent_official_footage_is_cut_where_the_brief_says():
     b.end = 500
     (m,) = clips.whole_clip_moment(b, [], 112.0, campaign=camp, official="asset:src-a-x.mp4")
     assert (m["start"], m["end"]) == (0.0, 58)
+    (m,) = clips.whole_clip_moment(b, [clips.Word("Hello", 6.6, 7.0)], 50.0, campaign=camp, official="asset:src-a-x.mp4")
+    assert (m["start"], m["end"]) == (6.4, 50.0)
 
 
 def test_length_comes_from_the_brief():

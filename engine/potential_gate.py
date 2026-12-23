@@ -288,7 +288,7 @@ def campaign_brief(meta: dict) -> str:
              str(c.get("rules") or "; ".join(c.get("other_rules") or [])),
              ("hook ideas: " + "; ".join(c.get("hook_ideas") or [])) if c.get("hook_ideas") else "",
              f"length {ln.get('min')}-{ln.get('max')} s" if isinstance(ln, dict) and ln.get("max") else ""]
-    return " | ".join(p for p in parts if p.strip())[:700]
+    return " | ".join(p for p in [*parts, " ".join(str(c.get("brief") or "").split())] if p.strip())[:1500 if c.get("brief") else 700]
 
 
 def _prompt(ch: dict, it: dict, meta: dict, ctype: str, criteria: list[str], evidence: str) -> str:

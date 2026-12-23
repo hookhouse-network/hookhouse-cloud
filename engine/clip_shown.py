@@ -20,6 +20,24 @@ FRAME_Q = ("These are 4 frames of a vertical 9:16 gaming clip, left to right at 
            "the top, the game below. For each frame say in at most 14 plain words what happens in the game and how the "
            "streamer reacts. Do not guess names. JSON only: {{\"frames\": [\"...\", \"...\", \"...\", \"...\"]}}")
 
+FILM_Q = ("These are 4 frames of a vertical 9:16 video clip, left to right at {times}. For each frame say in at most 14 "
+          "plain words who or what is seen and what happens. Do not guess names; text on screen counts. "
+          "JSON only: {{\"frames\": [\"...\", \"...\", \"...\", \"...\"]}}")
+
+
+def _answer(said: str) -> list:
+    dec, found = json.JSONDecoder(), None
+    for m in re.finditer(r"\{", said):
+        try:
+            obj, _ = dec.raw_decode(said, m.start())
+        except ValueError:
+            continue
+        if isinstance(obj, dict) and isinstance(obj.get("frames"), list) and set(map(str, obj["frames"])) != {"..."}:
+            found = obj["frames"]
+    if found is None:
+        raise ValueError(f"no frames in the answer ({said.strip()[:40]!r})")
+    return found
+
 
 def facts(moment: dict, campaign: dict | None, words: list | None = None) -> str:
     """The clip's on-screen facts we set ourselves (no model needed)."""
@@ -64,7 +82,7 @@ def _sheet(video: Path, times: list[float], dest: Path) -> bool:
     return True
 
 
-def frames(video: Path, duration: float) -> list[str]:
+def frames(video: Path, duration: float, stream: bool = True) -> list[str]:
     """A free Gemini look at four frames ([] without a key, quota or answer)."""
     import os
     key = os.environ.get("GEMINI_API_KEY")
@@ -77,7 +95,7 @@ def frames(video: Path, duration: float) -> list[str]:
         if not _sheet(video, times, sheet):
             return []
         image = base64.b64encode(sheet.read_bytes()).decode()
-    q = FRAME_Q.format(times=", ".join(f"{t:.1f}s" for t in times))
+    q = (FRAME_Q if stream else FILM_Q).format(times=", ".join(f"{t:.1f}s" for t in times))
     today = dt.datetime.now(dt.timezone.utc).date().isoformat()
     for model in storyboard.EYES_MODELS:
         if storyboard._EYES_OUT.get(model) == today:
@@ -88,17 +106,16 @@ def frames(video: Path, duration: float) -> list[str]:
                 storyboard._EYES_OUT[model] = today
             continue
         try:
-            said = "".join(str(p.get("text") or "") for p in r.json()["candidates"][0]["content"]["parts"])
-            found = re.search(r"\{.*\}", said, re.S)
-            got = json.loads(found.group(0) if found else said).get("frames") or []
+            got = _answer("".join(str(p.get("text") or "") for p in r.json()["candidates"][0]["content"]["parts"]
+                                  if not p.get("thought")))
             return [f"{t:.1f}s: {str(x).strip().rstrip('.')[:120]}" for t, x in zip(times, got) if str(x).strip()]
         except (ValueError, KeyError, IndexError, AttributeError) as e:
-            print(f"  clip frames for the judge: odd answer ({type(e).__name__})", flush=True)
-            return []
+            print(f"  clip frames for the judge: odd answer ({type(e).__name__}: {str(e)[:80]}); asking the next model",
+                  flush=True)
     return []
 
 
 def describe(video: Path, moment: dict, campaign: dict | None, words: list | None = None,
              duration: float | None = None) -> str:
-    seen = frames(video, float(duration or moment.get("duration_s") or 0))
+    seen = frames(video, float(duration or moment.get("duration_s") or 0), bool(moment.get("stream")))
     return facts(moment, campaign, words) + (" Frames: " + "; ".join(seen) + "." if seen else "")

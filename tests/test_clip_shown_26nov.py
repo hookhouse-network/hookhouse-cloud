@@ -71,3 +71,15 @@ def test_the_brief_name_is_mandatory_in_clip_titles():
     assert 'MUST start with "Dasgas Dom"' in got["p"] and "no_brief_name" in m[0]["title_flags"]
     m = clips.whole_clip_moment(Brain("Dasgas Dom tries a motorbike jump"), [], 30.0, campaign=camp)
     assert "no_brief_name" not in (m[0].get("title_flags") or [])
+
+
+def test_a_thinking_models_answer_is_read():
+    said = 'I must answer {"frames": ["...", "...", "...", "..."]} so:\n```json\n{"frames": ["a witch", "a smith"]}\n```'
+    assert clip_shown._answer(said) == ["a witch", "a smith"]
+
+
+def test_the_judge_reads_the_campaigns_brief(monkeypatch):
+    from engine import db
+    monkeypatch.setattr(db, "connect", lambda *a, **k: None)
+    monkeypatch.setattr(db, "get_campaign", lambda *a: {"name": "Plotsy", "brief": "A film\n about Santa."})
+    assert potential_gate.campaign_brief({"campaign": "p"}) == "Plotsy | A film about Santa."

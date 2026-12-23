@@ -367,9 +367,20 @@ def run_replans(log=_log) -> int:
     for r in reqs:
         rid, chans = str(r.get("id") or ""), list(r.get("channels") or [])
         redo = [str(x) for x in r.get("redo") or []]
-        if not rid or not (chans or redo) or rid in done:
+        again = [str(x) for x in r.get("reuse_footage") or []]
+        fields = r.get("set") or {}
+        if not rid or not (chans or redo or again or fields) or rid in done:
             continue
         autopilot._update_state(lambda st, k=rid: st.setdefault("replans", {}).__setitem__(k, time.time()))  # once
+        if again:
+            s = weekly.clip_state()
+            s["used"] = [u for u in s["used"] if u not in again]
+            weekly.save_clip_state(s)
+            log(f"footage to cut again: {len(again)}")
+        for s, it in autopilot.items(7, 14) if fields else []:
+            if it["id"] in fields and not it.get("youtube_id"):
+                autopilot.update_item(s, it["id"], **fields[it["id"]])
+                log(f"changed {rid}: {it['id']} {fields[it['id']]}")
         if redo:          # 20 Nov: made videos that no longer meet the brief are made again (never posted ones only)
             for s, it in autopilot.items(7, 14):
                 if it["id"] in redo and it["status"] in ("made", "approved", "missed", "failed") and not it.get("youtube_id"):
@@ -708,6 +719,8 @@ def make_one(start: str, it: dict, log=_log) -> dict:
     brain, memory = autopilot.default_brain()
     plan = weekly.load_plan(start)
     item = next(x for x in plan["items"] if x["id"] == it["id"])
+    if it.get("status") == "redo":
+        item["status"] = "redo"
     if str((_pc_fails().get(it["id"]) or {}).get("error") or "").startswith("FactsWrong"):
         item["facts_failed"] = True                        # this PC's last try failed its facts: another topic (4 Dec)
     weekly.make_item(plan, item, brain, memory=memory, log=lambda m: log("   " + str(m)))
