@@ -291,7 +291,7 @@ def test_a_joined_campaign_whose_footage_is_all_cut_gets_more(tmp_path, monkeypa
     monkeypatch.setattr(zipstream, "dropbox_folder",
                         lambda u, dest, **k: zipstream.videos(io.BytesIO(blob), dest, limit=k["limit"], skip=k["skip"]))
     store, quiet = Store(), lambda *a: None
-    (tmp_path / "s.txt").write_text("asset:src-b1-One_a.mp4 b1\n", encoding="utf-8")
+    (tmp_path / "s.txt").write_text("asset:src-b1-One_a.mp4 b1\nasset:src-b1-Zed.mp4 b1\n", encoding="utf-8")
     weekly.save_clip_state({"used": [], "pool": {}})
     assert cr_footage.pc_job(store, quiet) == 0
     weekly.save_clip_state({"used": ["asset:src-b1-One_a.mp4"], "pool": {}})
@@ -302,3 +302,10 @@ def test_a_joined_campaign_whose_footage_is_all_cut_gets_more(tmp_path, monkeypa
     assert sent == [] and c["joined_at"] == 5.0 and c["brief"] == "whole"
     assert [s["source"] for s in weekly._read_sources()][-1] == "asset:src-b1-Two_b.mp4"
     assert cr_footage.pc_job(store, quiet) == 0
+
+
+def test_a_huge_file_does_not_hide_the_ones_after_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(zipstream, "CHUNK", 1000)
+    blob = _zip([("huge.mov", bytes(range(256)) * 200), ("small.mp4", b"ok" * 200)])
+    got = zipstream.videos(io.BytesIO(blob), tmp_path, limit=3, max_file=5000)
+    assert [p.name for p in got] == ["small.mp4"] and not (tmp_path / "huge.mov").exists()

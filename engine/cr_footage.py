@@ -33,7 +33,7 @@ SEEN = ROOT / "data" / ("state" if _in_runner() else "pc") / "footage_checked.js
 WATCH = ROOT / "data" / "pc" / "join_watch.json"         # campaigns opened on the PC for the owner to Join
 CHECK_EVERY_S = 30 * 60
 TOP_UP_EVERY_S = 24 * 3600
-TOP_UP_READ = 3000 << 20
+TOP_UP_READ = 6000 << 20
 LOCKED = re.compile(r"visible once you join|join to unlock", re.I)
 FOOTAGE = re.compile(r"(drive\.google\.com/(file/d/|open\?id=|uc\?|drive/(u/\d+/)?folders/)|dropbox\.com/|"
                      r"frame\.io/|//f\.io/|wetransfer\.com/|box\.com/s/|\.(mp4|mov|mkv|webm|m4v)(\?|$))", re.I)
@@ -174,10 +174,10 @@ def check(c: dict, reader=read_page, docs=doc_links) -> dict:
 
 
 # ---------------- PC side ----------------
-def footage_used_up(campaign_id: str) -> bool:
+def footage_low(campaign_id: str) -> bool:
     from . import weekly
     mine = [s["source"] for s in weekly._read_sources() if s["campaign"] == campaign_id]
-    return bool(mine) and set(mine) <= set(weekly.clip_state()["used"])
+    return bool(mine) and len(set(mine) - set(weekly.clip_state()["used"])) <= 1
 
 
 def watched() -> list[dict]:
@@ -212,7 +212,7 @@ def pc_job(store, log=print, reader=read_page) -> int:
         if c["id"] not in joined:
             picked.setdefault(c["id"], c)
     more = {c["id"]: c for c in db.list_campaigns(db.connect(), "joined")
-            if c.get("joined_by") and footage_used_up(c["id"])}
+            if c.get("joined_by") and footage_low(c["id"])}
     for c in (more | picked).values():
         wait = TOP_UP_EVERY_S if c["id"] in more else CHECK_EVERY_S
         if "contentrewards.com" not in str(c.get("url")) or time.time() - seen.get(c["id"], 0) < wait:

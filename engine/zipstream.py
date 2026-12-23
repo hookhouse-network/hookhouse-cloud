@@ -65,7 +65,7 @@ def _zip64_sizes(extra: bytes, csize: int, usize: int) -> tuple[int, int]:
     return csize, usize
 
 
-def _stored_with_descriptor(s: _Stream, out, limit: int) -> bool:
+def _stored_with_descriptor(s: _Stream, out, limit: int, keep_max: int) -> bool:
     """Copy a stored entry whose size comes after it; True when its end was found (and checked)."""
     crc, n, pend = 0, 0, b""
     while n <= limit:
@@ -93,7 +93,7 @@ def _stored_with_descriptor(s: _Stream, out, limit: int) -> bool:
         if i >= 0 and len(pend) - i < NEED:
             keep = len(pend) - i
         body, pend = pend[:len(pend) - keep], pend[len(pend) - keep:]
-        if out:
+        if out and n <= keep_max:
             out.write(body)
         crc, n = zlib.crc32(body, crc), n + len(body)
     return False
@@ -144,7 +144,7 @@ def videos(raw, dest: Path, limit: int = 3, max_file: int = 600 << 20, max_read:
                     d = s.read(4)
                     s.read(12 if d == DESC else 8)
             elif later:
-                ok = _stored_with_descriptor(s, f, max_file if want else max_read)
+                ok = _stored_with_descriptor(s, f, max_read, max_file)
             else:
                 left = csize
                 while left > 0:
