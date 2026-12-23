@@ -675,8 +675,15 @@ def brand_logo(path, max_w: int = 230, max_h: int = 150) -> np.ndarray | None:
     if not path or not Path(path).exists():
         return None
     im = Image.open(path).convert("RGBA")
+    im = im.crop(im.getchannel("A").getbbox() or (0, 0, *im.size))
     im.thumbnail((max_w, max_h), Image.LANCZOS)
     arr = np.array(im)
+    solid = arr[..., 3] > 128
+    if solid.any() and arr[..., :3].mean(-1)[solid].mean() < 110 and not solid.all():
+        plate = Image.new("RGBA", (im.width + 32, im.height + 24), (0, 0, 0, 0))
+        ImageDraw.Draw(plate).rounded_rectangle((0, 0, plate.width - 1, plate.height - 1), 18, fill=(255, 255, 255, 230))
+        plate.alpha_composite(im, (16, 12))
+        arr = np.array(plate)
     return arr[..., [2, 1, 0, 3]].copy()
 
 
@@ -885,6 +892,9 @@ def render_clip_v3(video: Path, moment: dict, words: list, out_path: Path, style
     pill_y = 340
     if hook_img is not None and pill_img is not None and (OUT_W - hook_img.shape[1]) // 2 < 110 + pill_img.shape[1] + 10:
         pill_y = max(pill_y, hook_y + hook_img.shape[0] + 12)
+    logo_y = 330
+    if hook_img is not None and logo_img is not None and (OUT_W + hook_img.shape[1]) // 2 > OUT_W - logo_img.shape[1] - 70:
+        logo_y = max(logo_y, hook_y + hook_img.shape[0] + 12)
     bottom = 1.0 if stream or framed else lower_third_top(video, start, end)
     if bottom < 1.0:
         log(f"  v3: source has a burned-in name tag from {bottom:.0%} of the height: cropping above it")
@@ -979,7 +989,7 @@ def render_clip_v3(video: Path, moment: dict, words: list, out_path: Path, style
         if pill_img is not None and t_out < max(3.0, total):
             _blit(out, pill_img, 110, pill_y)
         if logo_img is not None:                             # campaign rule: brand logo on screen, whole clip
-            _blit(out, logo_img, OUT_W - logo_img.shape[1] - 60, 330)
+            _blit(out, logo_img, OUT_W - logo_img.shape[1] - 60, logo_y)
         showing_hook = hook_img is not None and t_out < HOOK_SECONDS
         if showing_hook:
             _blit(out, hook_img, (OUT_W - hook_img.shape[1]) // 2, hook_y)

@@ -55,6 +55,8 @@ def steady(words: list[Word]) -> list[Word]:
         if w.end - w.start > LONGEST_WORD:
             leads = k + 1 < len(words) and words[k + 1].start - w.end < 0.3
             w = Word(w.text, w.end - 0.5, w.end) if leads else Word(w.text, w.start, w.start + 0.8)
+        if k + 1 < len(words) and words[k + 1].start - w.end > LONGEST_WORD and not re.search(r"[.!?,;:…।-]$", w.text):
+            w = Word(w.text, words[k + 1].start - 0.4, words[k + 1].start)
         out.append(w)
     return out
 

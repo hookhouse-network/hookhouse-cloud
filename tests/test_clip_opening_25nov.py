@@ -115,3 +115,23 @@ def test_only_official_footage_is_asked_for_the_briefs_fact():
     assert '"fact"' in b.prompt and "never describes the picture" in b.prompt
     clips.whole_clip_moment(b, [], 30.0, campaign={"name": "Dom"})
     assert '"fact"' not in b.prompt
+
+
+def test_a_lone_word_before_a_silence_moves_to_its_sentence():
+    from engine.media.captions import Word
+    from engine.media.transcribe import steady
+    out = steady([Word("The", 0.3, 1.4), Word("man", 7.2, 7.4), Word("perish.", 7.5, 7.9), Word("But", 20.2, 20.4)])
+    assert [round(w.start, 1) for w in out] == [6.8, 7.2, 7.5, 20.2]
+
+
+def test_a_dark_logo_gets_a_light_plate(tmp_path):
+    from PIL import Image
+    from engine.clipv3 import brand_logo
+    for name, colour in (("dark", (10, 10, 10, 255)), ("light", (240, 240, 240, 255))):
+        im = Image.new("RGBA", (400, 200), (0, 0, 0, 0))
+        im.paste(colour, (50, 80, 200, 120))
+        im.paste(colour, (220, 80, 350, 120))
+        im.save(tmp_path / f"{name}.png")
+    dark, light = (brand_logo(tmp_path / f"{n}.png") for n in ("dark", "light"))
+    assert dark[2, dark.shape[1] // 2, 3] > 200 and dark[2, dark.shape[1] // 2, 0] > 240
+    assert light.shape[1] == 230 and dark.shape[1] == 262

@@ -60,3 +60,9 @@ requests:
   - id: "2026-12-23-frozen-caption"
     redo: [1223_0100_hot_take_hq_clip, 1223_0500_hot_take_hq_clip]
     note: "remake: first caption froze over silence; the clip starts where the speech starts"
+  - id: "2026-12-23-clear-logo"
+    redo: [1223_0100_hot_take_hq_clip, 1223_0500_hot_take_hq_clip]
+    note: "remake: the brand logo is readable and clear of the hook; captions wait for the speech"
+    set:
+      1223_0500_hot_take_hq_clip: {publish_at: "2026-12-23T22:30:00+05:30"}
+      1223_0100_hot_take_hq_clip: {publish_at: "2026-12-24T19:00:00+05:30"}
