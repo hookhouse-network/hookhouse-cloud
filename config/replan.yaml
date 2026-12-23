@@ -57,3 +57,6 @@ requests:
   - id: "2026-12-23-film-hooks-2"               # hooks were generic questions; Bill Pay forbids the ad label, its slots take other footage
     redo: [1223_0100_hot_take_hq_clip, 1223_0500_hot_take_hq_clip, 1224_0500_hot_take_hq_clip, 1224_0630_hot_take_hq_clip]
     note: "remake: the hook states the brief's own surprising fact"
+  - id: "2026-12-23-frozen-caption"
+    redo: [1223_0100_hot_take_hq_clip, 1223_0500_hot_take_hq_clip]
+    note: "remake: first caption froze over silence; the clip starts where the speech starts"

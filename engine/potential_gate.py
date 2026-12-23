@@ -300,6 +300,10 @@ def _prompt(ch: dict, it: dict, meta: dict, ctype: str, criteria: list[str], evi
     rubric = "\n".join(f"- {c}: {helps.get(c, c)}" for c in criteria)
     if ctype == "clips":                          # a clip's brief is the campaign's, not the slot's planned topic
         topic_line = f"CAMPAIGN BRIEF: {campaign_brief(meta) or 'not given'}"
+        owner = meta.get("permission") or {}
+        if owner.get("basis") == "campaign" and owner.get("owner"):
+            topic_line += (f"\nFOOTAGE: {owner['owner']}'s own recording, supplied for this campaign; the pictures and voices "
+                           "are the original ones, not stock and not added by the editor.")
     else:
         topic_line = f"TOPIC: {str(it.get('topic') or '')[:150]}"
     said = script_text(it, meta)

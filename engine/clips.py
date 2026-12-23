@@ -537,7 +537,7 @@ STREAM_PACK = """- Title: a curiosity gap about the concrete moment: what he TRI
 FILM_PACK = """- Hooks: 3 on-screen hooks, 5-10 words, each built on a different line: the brief's suggested hooks and on-screen
   ideas first, then a line said in the clip. Each states one concrete, true, surprising thing (a name, a number, a date,
   a quoted line) that a stranger understands with no context. When the brief suggests a surprising fact, hook 1 states
-  that fact in your own words. Never "Can ...?", "Will ...?",
+  that fact in your own words, with its best-known name. A hook never describes the picture. Never "Can ...?", "Will ...?",
   "Who will ...?" or "What happens when ...?", and no empty words (magic, epic, untold, miracle, journey).
 - Title: the strongest hook as a headline under 60 chars, with the name of the person, show or film. No "BREAKING".
 - The line must fit this footage and stay true to it.
@@ -656,7 +656,9 @@ def whole_clip_moment(brain, words: list[Word], dur: float, campaign: dict | Non
         rules += ("\n- The title is shown as the headline for the whole clip: follow the brief's pattern, filled with "
                   f"what really happens: {campaign['hook_ideas']}. Like the campaign's best clip: "
                   "\"GTA 6 gas was too expensive for Dasgas Dom... so he robbed the store\".")
-    prompt = WHOLE_PROMPT.replace(STREAM_PACK, FILM_PACK) if official else WHOLE_PROMPT
+    prompt = WHOLE_PROMPT.replace(STREAM_PACK, FILM_PACK).replace(
+        '{{"hook_options"', '{{"fact": "the most surprising fact in the brief\'s suggested hooks, copied", "hook_options"'
+    ) if official else WHOLE_PROMPT
     data, result = brain.ask_json("editor", prompt.format(
         dur=dur, keep=min(dur, max_len), campaign_rules=rules, what="official footage" if official else STREAM,
         # 26 Nov: titles came out generic ("Streamer reacts to risky landing") from the transcript alone; the frames

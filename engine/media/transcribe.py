@@ -46,6 +46,19 @@ def _heard_key(path: Path, language: str | None, size: str) -> str | None:
     return f"{h.hexdigest()}_{language or 'auto'}_{size}"
 
 
+LONGEST_WORD = 2.0
+
+
+def steady(words: list[Word]) -> list[Word]:
+    out = []
+    for k, w in enumerate(words):
+        if w.end - w.start > LONGEST_WORD:
+            leads = k + 1 < len(words) and words[k + 1].start - w.end < 0.3
+            w = Word(w.text, w.end - 0.5, w.end) if leads else Word(w.text, w.start, w.start + 0.8)
+        out.append(w)
+    return out
+
+
 def transcribe(audio_or_video: Path, language: str | None = None, size: str = "small") -> list[Word]:
     import json
     from ..core.quiet import noted
@@ -53,7 +66,7 @@ def transcribe(audio_or_video: Path, language: str | None = None, size: str = "s
     hit = HEARD / f"{key}.json" if key else None
     if hit is not None and hit.exists():
         try:
-            return [Word(str(t), float(s), float(e)) for t, s, e in json.loads(hit.read_text(encoding="utf-8"))]
+            return steady([Word(str(t), float(s), float(e)) for t, s, e in json.loads(hit.read_text(encoding="utf-8"))])
         except (OSError, ValueError, TypeError) as e:     # a damaged file: listen again
             noted("media/transcribe.py:cache-read", e)
     segments, _info = _model(size).transcribe(load_16k(audio_or_video), language=language,
@@ -73,7 +86,7 @@ def transcribe(audio_or_video: Path, language: str | None = None, size: str = "s
             tmp.replace(hit)
         except OSError as e:
             noted("media/transcribe.py:cache-write", e)
-    return words
+    return steady(words)
 
 
 def _norm(t: str) -> str:

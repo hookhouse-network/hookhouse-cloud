@@ -94,3 +94,24 @@ def test_a_reaction_near_the_clip_end_still_counts():
     words = [Word("Oh", 17.1, 17.3), Word("Like,", 27.93, 28.3), Word("why", 28.31, 28.4)]
     p0 = clipv3.payoff_start(rms, _thumbs(0.0, 30.0, (20.0, 21.5)), 0.0, 30.0, words=words)
     assert abs(p0 - 27.73) < 0.01
+
+
+def test_a_word_stretched_over_silence_is_put_where_it_is_said():
+    from engine.media.captions import Word
+    from engine.media.transcribe import steady
+    out = steady([Word("The", 0.3, 8.1), Word("man", 8.1, 8.4), Word("home.", 8.5, 14.0), Word("Next", 20.0, 20.3)])
+    assert [(round(w.start, 1), round(w.end, 1)) for w in out] == [(7.6, 8.1), (8.1, 8.4), (8.5, 9.3), (20.0, 20.3)]
+
+
+def test_only_official_footage_is_asked_for_the_briefs_fact():
+    from engine import clips
+
+    class Brain:
+        def ask_json(self, role, prompt, **kw):
+            self.prompt = prompt
+            return {"title": "t", "hook_options": ["h"]}, None
+    b = Brain()
+    clips.whole_clip_moment(b, [], 30.0, campaign={"name": "Film", "brief": "SUGGESTED HOOKS"}, official="asset:x.mp4")
+    assert '"fact"' in b.prompt and "never describes the picture" in b.prompt
+    clips.whole_clip_moment(b, [], 30.0, campaign={"name": "Dom"})
+    assert '"fact"' not in b.prompt
