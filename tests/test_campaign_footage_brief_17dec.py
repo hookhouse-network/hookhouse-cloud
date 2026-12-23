@@ -162,7 +162,10 @@ def test_platforms_come_from_the_brief_when_the_board_lists_none(tmp_path):
     brief = "Brand content · TikTok · Instagram Reels · YouTube Shorts\n@tryramp on instagram and yt shorts"
     db.save_campaign(conn, {"id": "a", "name": "A", "status": "joined", "brief": brief, "platforms": []})
     db.save_campaign(conn, {"id": "b", "name": "B", "status": "joined", "brief": brief, "platforms": ["tiktok"]})
+    db.save_campaign(conn, {"id": "l", "name": "L", "status": "joined", "brief": "9. Dance\nShort 8-15 second cut",
+                            "other_rules": ["Keep clips over 8 seconds"], "length_seconds": {"min": 8, "max": 15}})
     cr_footage.refresh_rules(conn, log=lambda *_: None)
+    assert db.get_campaign(conn, "l")["length_seconds"] == {"min": 8, "max": None}
     assert db.get_campaign(conn, "a")["platforms"] == ["tiktok", "instagram_reels", "youtube_shorts"]
     assert db.get_campaign(conn, "b")["platforms"] == ["tiktok"]
     assert platforms("Do not post on Instagram or YouTube") == []
@@ -240,6 +243,7 @@ def test_silent_official_footage_is_cut_where_the_brief_says():
 def test_length_comes_from_the_brief():
     from engine.campaign_rules import length
     assert length("Make 15 to 45 second vertical videos") == {"min": 15, "max": 45}
+    assert length("Keep clips over 8 seconds") == {"min": 8, "max": None}
     assert length("8 seconds minimum") == {"min": 8, "max": None} and length("post daily") == {}
 
 

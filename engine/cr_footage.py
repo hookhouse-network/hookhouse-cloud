@@ -410,8 +410,9 @@ def refresh_rules(conn, log=print) -> int:
         if not c.get("platforms") and (named := platforms(c.get("brief") or c.get("materials") or "")):
             c["platforms"], changed = named, True
             log(f"campaign {c.get('name', '')[:40]}: platforms from its brief ({', '.join(named)})")
-        if not any((c.get("length_seconds") or {}).values()) \
-                and (secs := length("\n".join([c.get("brief") or "", *map(str, c.get("other_rules") or [])]))):
+        empty = not any((c.get("length_seconds") or {}).values())
+        secs = length("\n".join(map(str, c.get("other_rules") or []))) or (length(c.get("brief") or "") if empty else {})
+        if secs and secs != c.get("length_seconds"):
             c["length_seconds"], changed = secs, True
         if changed:
             c["required_tags"] = tags
