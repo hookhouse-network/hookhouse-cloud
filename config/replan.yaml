@@ -54,9 +54,6 @@ requests:
       - "asset:src-bill-pay-london-show-clipping-Hobbits_dance_and_banter_-_Robert_-_IMG_4353_Samy_Fakkar.MOV"
     set:                                        # a Santa film clip is worth nothing after Christmas
       1223_0500_hot_take_hq_clip: {publish_at: "2026-12-24T19:00:00+05:30"}
-  - id: "2026-12-23-film-hooks"                 # hooks were generic questions; Bill Pay forbids the ad label, its clips never go out
-    redo: [1223_0100_hot_take_hq_clip, 1223_0500_hot_take_hq_clip]
+  - id: "2026-12-23-film-hooks-2"               # hooks were generic questions; Bill Pay forbids the ad label, its slots take other footage
+    redo: [1223_0100_hot_take_hq_clip, 1223_0500_hot_take_hq_clip, 1224_0500_hot_take_hq_clip, 1224_0630_hot_take_hq_clip]
     note: "remake: the hook states the brief's own surprising fact"
-    set:
-      1224_0500_hot_take_hq_clip: {status: needs_source, clip_source: null, note: null, gate_note: null}
-      1224_0630_hot_take_hq_clip: {status: needs_source, clip_source: null, note: null, gate_note: null}
