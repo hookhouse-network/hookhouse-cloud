@@ -55,8 +55,8 @@ def test_run_queues_the_best_paying_within_the_limits(tmp_path, monkeypatch):
     assert done == ["top", "mid"] and all(by == ca.BY for _, by in asked)       # 2 a day, best pay first
     assert db.get_campaign(conn, "top")["auto_requested_at"] == NOW
     assert ca.run(log=lambda m: None, conn=conn, now=NOW + 3600, request=lambda cid, by: asked.append(cid)) == []
-    later = NOW + 2 * 86400                                                      # a new day: the last fitting one
-    assert ca.run(log=lambda m: None, conn=conn, now=later, request=lambda cid, by: asked.append(cid)) == ["low"]
+    later = NOW + 2 * 86400                                                      # later: the untried one first, then a retry
+    assert ca.run(log=lambda m: None, conn=conn, now=later, request=lambda cid, by: asked.append(cid)) == ["low", "top"]
 
 
 def test_the_owners_own_ticks_are_joined_first_when_they_pass_the_same_rules(tmp_path, monkeypatch):
@@ -126,3 +126,30 @@ def test_a_brand_footage_join_goes_on_to_the_footage_fetch(tmp_path, monkeypatch
     db.save_campaign(conn, camp("b3"))
     assert "no downloadable footage" in cj.join("b3", consent_by=ca.BY, conn=conn, runner=streams)
     assert db.get_campaign(conn, "b3")["status"] == "joined_no_footage"    # never clipped
+
+
+def test_a_failed_join_frees_its_place_and_a_closed_campaign_is_dropped(tmp_path, monkeypatch):
+    import time
+    from engine import campaign_join as cj
+    now = time.time()
+    conn = _db(tmp_path, [camp("shut", auto_requested_at=now - 60), camp("slow", auto_requested_at=now - 60)])
+    monkeypatch.setattr("engine.picker.footage_check", lambda c, **k: ("blocked", "no footage source found"))
+    assert {c["id"] for c in ca.active(conn, now, left={})} == {"shut", "slow"}
+
+    async def closed(url):
+        return "Shut | joined: False | closed: Not accepting clips"
+
+    async def unclear(url):
+        return "Slow | joined: False | no source links visible"
+    assert cj.join("shut", conn=conn, runner=closed).startswith("⏸️")
+    assert "did not confirm" in cj.join("slow", conn=conn, runner=unclear)
+    assert db.get_campaign(conn, "shut")["status"] == "ended" and db.get_campaign(conn, "slow")["status"] == "eligible"
+    assert ca.active(conn, now, left={}) == []
+    slow = db.get_campaign(conn, "slow")
+    assert not ca.eligible(slow, RULES, now)[0] and ca.eligible(slow, RULES, now + 90000)[0]
+    assert not ca.eligible(dict(slow, auto_tries=3), RULES, now + 90000)[0]
+
+
+def test_adult_platforms_are_never_joined():
+    for name in ("GTA VI Lucia vs Fanvue AI Lucia", "OnlyFans growth clips", "Make money with AI girls"):
+        assert not ca.eligible(camp("x", name=name), RULES, NOW)[0]

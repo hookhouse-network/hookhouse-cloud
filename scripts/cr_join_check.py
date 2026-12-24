@@ -14,6 +14,8 @@ CDP = "http://127.0.0.1:9333"
 FILES = re.compile(r"drive\.google|dropbox|frame\.io|f\.io/|wetransfer|mega\.nz|box\.com|onedrive|1drv", re.I)
 STREAMS = re.compile(r"twitch\.tv|kick\.com|youtube\.com|youtu\.be|tiktok\.com|instagram\.com|x\.com|twitter\.com", re.I)
 
+SHUT = re.compile(r"Not accepting clips|Out of budget|\bPaused\b|[Cc]ampaign (?:has )?ended")
+
 
 async def one(url: str) -> str:
     req = urllib.request.Request(f"{CDP}/json/new?{url}", method="PUT")
@@ -33,9 +35,21 @@ async def one(url: str) -> str:
 
             async def js(e):
                 return (await cmd("Runtime.evaluate", {"expression": e, "returnByValue": True})).get("result", {}).get("value")
-            time.sleep(12)
+            async def wait_for(pattern, seconds):
+                text, end = "", time.time() + seconds
+                while time.time() < end:
+                    await asyncio.sleep(3)
+                    text = await js("document.body.innerText") or ""
+                    if re.search(pattern, text):
+                        break
+                return text
+            page = await wait_for(r"Submit clip|Join Campaign", 40)
+            await asyncio.sleep(3)
             name = (await js('(document.querySelector("h1,h2") || {}).innerText || document.title') or "")[:60]
             joined = "Submit clip" in (await js("document.body.innerText") or "")
+            shut = SHUT.search(page)
+            if not joined and shut:
+                return f"{name} | joined: False | closed: {shut.group(0)}"
             if not joined:
                 xy = await js("(() => { const b = [...document.querySelectorAll('button')].filter(e => (e.innerText || '').trim() === "
                               "'Join Campaign').map(e => [e, e.getBoundingClientRect()]).filter(([e, r]) => r.width > 0 && r.y > 0"
@@ -44,8 +58,7 @@ async def one(url: str) -> str:
                 if xy:
                     for k in ("mouseMoved", "mousePressed", "mouseReleased"):
                         await cmd("Input.dispatchMouseEvent", {"type": k, "x": xy[0], "y": xy[1], "button": "left", "clickCount": 1})
-                    time.sleep(8)
-                    joined = "Submit clip" in (await js("document.body.innerText") or "")
+                    joined = "Submit clip" in await wait_for(r"Submit clip", 45)
             body = await js("document.body.innerText") or ""
             i = body.find("Reference materials")
             materials = body[i:i + 300].replace("\n", " / ") if i >= 0 else ""

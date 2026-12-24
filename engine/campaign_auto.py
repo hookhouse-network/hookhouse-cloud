@@ -26,6 +26,7 @@ from datetime import datetime, timezone
 BY = "system (owner 17 Dec: automatic campaign picks)"
 ACCOUNTS = ("hot_take_hq",)                 # the campaign account; story channels never post campaign clips
 JOIN_HOSTS = ("contentrewards.com",)        # marketplaces with an automated join + footage + submit adapter
+MAX_TRIES = 3
 FRESH_DAYS = 3                              # a join this new counts as active while its footage is fetched
 
 
@@ -66,7 +67,7 @@ MANUAL = re.compile(r"\bbio\b|screen.?record|analytics|discord|\bdm\b|direct mes
 # sound's rights and Instagram-only rules go to review), politics-adjacent panels and crypto.
 AVOID = re.compile(r"whiske?y|vodka|tequila|\bbeer\b|\bwine\b|liquor|\brum\b|bourbon|brewery|cannabis|\bvape|tobacco|"
                    r"cigar|official sound|\bsong\b|\bmusic\b|\bsound\b|\balbum\b|naacp|politic|crypto|\btoken\b|"
-                   r"\bcoin\b|casino|betting", re.I)
+                   r"\bcoin\b|casino|betting|fanvue|onlyfans|fansly|\bai girls?\b|candyjar|\bnsfw\b", re.I)
 
 
 def avoid(c: dict) -> str:
@@ -118,8 +119,10 @@ def eligible(c: dict, rules: dict, now: float) -> tuple[bool, str]:
     drain = _ts(c.get("drain_at"))
     if drain and drain < now + 3 * 86400:
         return False, "ends within 3 days"
-    if c.get("auto_requested_at"):
+    if int(c.get("auto_tries") or 1) >= MAX_TRIES and c.get("auto_requested_at"):
         return False, "already tried"
+    if now - _ts(c.get("auto_requested_at")) < (1 if _failed(c) else 2) * 86400:
+        return False, "tried lately"
     return True, ""
 
 
@@ -129,6 +132,10 @@ def _footage_left() -> dict[str, int]:
     from .weekly import _read_sources, clip_state
     used = set(clip_state().get("used") or [])
     return collections.Counter(s["campaign"] for s in _read_sources() if s.get("campaign") and s["source"] not in used)
+
+
+def _failed(c: dict) -> bool:
+    return _ts(c.get("join_failed_at")) > _ts(c.get("auto_requested_at"))
 
 
 def active(conn, now: float, left: dict | None = None) -> list[dict]:
@@ -148,7 +155,7 @@ def active(conn, now: float, left: dict | None = None) -> list[dict]:
             if left.get(c["id"]) or (started and now - started < FRESH_DAYS * 86400):
                 out.append(c)
     for c in db.list_campaigns(conn, "eligible") + [c for c in db.list_campaigns(conn, "picked") if owner_tick(c)]:
-        if c.get("auto_requested_at") and now - _ts(c["auto_requested_at"]) < 2 * 86400:
+        if c.get("auto_requested_at") and now - _ts(c["auto_requested_at"]) < 2 * 86400 and not _failed(c):
             out.append(c)
     return out
 
@@ -162,19 +169,20 @@ def run(log=print, conn=None, now: float | None = None, request=None) -> list[st
         return []
     now = now or time.time()
     conn = conn or db.connect()
-    recent = [c for c in db.list_campaigns(conn) if now - _ts(c.get("auto_requested_at")) < 86400]
+    recent = [c for c in db.list_campaigns(conn) if now - _ts(c.get("auto_requested_at")) < 86400 and not _failed(c)]
     room = min(int(rules.get("auto_max_active", 3)) - len(active(conn, now)),
                int(rules.get("auto_new_per_day", 2)) - len(recent))
     if room <= 0:
         return []
     ticks = [c for c in db.list_campaigns(conn, "picked") if owner_tick(c)]
     picks = [c for c in db.list_campaigns(conn, "eligible") + ticks if eligible(c, rules, now)[0]]
-    picks.sort(key=lambda c: (owner_tick(c), _num(c.get("net_cpm_usd") or c.get("cpm_usd")) * _num(c.get("score"), 5.0),
+    picks.sort(key=lambda c: (not c.get("auto_requested_at"), owner_tick(c), _num(c.get("net_cpm_usd") or c.get("cpm_usd")) * _num(c.get("score"), 5.0),
                               _num(c.get("budget_left_pct"))), reverse=True)
     if request is None:
         from .campaign_join import request
     done = []
     for c in picks[:room]:
+        c["auto_tries"] = int(c.get("auto_tries") or bool(c.get("auto_requested_at"))) + 1
         c["auto_requested_at"] = now
         db.save_campaign(conn, c)
         request(c["id"], by=BY)

@@ -42,7 +42,8 @@ NAV = re.compile(r"contentrewards\.com/(c/|$|[\w-]+/?$)|discord|twitter\.com|//(
 
 READ = r"""(() => {
   const t = document.body.innerText;
-  const links = [...document.querySelectorAll('a[href]')].map(a => a.href);
+  const league = /\b(MLB|NBA|NFL|NHL|WWE|UFC|FIFA|UEFA|ICC|IPL|Premier League|La Liga|Olympics?)\b/i;
+  const links = [...document.querySelectorAll('a[href]')].filter(a => !league.test(a.innerText || '')).map(a => a.href);
   const urls = (t.match(/https?:\/\/[^\s)"'<>]+/g) || []);
   const i = t.indexOf('Reference materials');
   return JSON.stringify({text: t.slice(0, 20000), links: links.concat(urls), materials: i >= 0 ? t.slice(i, i + 3000) : ''});

@@ -76,6 +76,13 @@ def join(cid: str, consent_by: str = "owner", conn=None, runner=None, log=print)
     clippable = "CLIPPABLE" in report
     if not joined:
         ledger.event("campaign.join_failed", data={"campaign": cid, "report": report[:300]})
+        c["join_failed_at"] = time.time()
+        shut = "| closed: " in report
+        if shut:
+            c["status"] = "ended"
+        db.save_campaign(conn or db.connect(), c)
+        if shut:
+            return f"⏸️ Not joined: {c.get('name')} takes no clips right now ({report.split('| closed: ')[1][:40]}); the next one is tried."
         return f"⚠️ The page did not confirm the join: {report[:200]}"
     # 17 Dec: the join script sees only the links on the campaign page. A brand-footage campaign often keeps its
     # files behind a Google Doc brief (Bill Pay: a Dropbox folder behind the word HERE), so it isn't written off
