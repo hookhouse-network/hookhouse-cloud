@@ -153,3 +153,21 @@ def test_a_failed_join_frees_its_place_and_a_closed_campaign_is_dropped(tmp_path
 def test_adult_platforms_are_never_joined():
     for name in ("GTA VI Lucia vs Fanvue AI Lucia", "OnlyFans growth clips", "Make money with AI girls"):
         assert not ca.eligible(camp("x", name=name), RULES, NOW)[0]
+
+
+def test_a_signed_out_browser_is_tried_again_and_never_blames_the_campaign(tmp_path, monkeypatch):
+    import json
+    import time
+    from engine import campaign_join as cj
+    conn = _db(tmp_path, [camp("rac", auto_requested_at=time.time())])
+    monkeypatch.setattr("engine.db.connect", lambda *a: conn)
+    monkeypatch.setattr("engine.picker.footage_check", lambda c, **k: ("blocked", "no footage source found"))
+    monkeypatch.setattr(cj, "QUEUE", tmp_path / "q.json")
+    cj.QUEUE.write_text(json.dumps({"rac": {"by": ca.BY, "at": time.time()}}), encoding="utf-8")
+
+    async def signed_out(url):
+        raise RuntimeError("Content Rewards is signed out in this browser")
+    said = []
+    assert cj.process_requests(log=said.append, runner=signed_out) == 0
+    assert "signed out" in said[0] and "rac" in json.loads(cj.QUEUE.read_text(encoding="utf-8"))
+    assert not db.get_campaign(conn, "rac").get("join_failed_at")

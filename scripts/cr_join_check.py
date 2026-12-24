@@ -48,6 +48,8 @@ async def one(url: str) -> str:
             page = await js("document.body.innerText") or ""
             name = (await js('(document.querySelector("h1,h2") || {}).innerText || document.title') or "")[:60]
             joined = "Submit clip" in (await js("document.body.innerText") or "")
+            if not joined and re.search(r"Sign in\s+Create Account", page):
+                raise RuntimeError("Content Rewards is signed out in this browser")
             shut = SHUT.search(page)
             if not joined and shut:
                 return f"{name} | joined: False | closed: {shut.group(0)}"

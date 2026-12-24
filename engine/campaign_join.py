@@ -71,7 +71,7 @@ def join(cid: str, consent_by: str = "owner", conn=None, runner=None, log=print)
         report = asyncio.run(runner(c["url"]))
     except Exception as e:  # noqa: BLE001 - nothing is recorded as joined when the browser step fails
         ledger.event("campaign.join_failed", data={"campaign": cid, "error": f"{type(e).__name__}: {e}"[:300]})
-        return f"⚠️ Join failed ({type(e).__name__}); nothing changed. Is the PC on with the HookHouse Chrome?"
+        return f"⚠️ Join failed ({type(e).__name__}: {str(e)[:120]}); nothing changed. Is the PC on with the HookHouse Chrome?"
     joined = "joined: True" in report
     clippable = "CLIPPABLE" in report
     if not joined:

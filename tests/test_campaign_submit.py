@@ -59,3 +59,14 @@ def test_the_briefs_platform_names_match_the_posted_links():
     assert cs.pick_link(links, ["tiktok", "instagram_reels", "youtube_shorts"]) == "yt"
     assert cs.pick_link(links, ["instagram_reels"]) == "ig"
     assert cs.pick_link(links, ["tiktok"]) is None
+
+
+def test_a_quick_cloud_run_starts_the_signed_in_browser_before_submitting(monkeypatch):
+    started = []
+    monkeypatch.setenv("HOOKHOUSE_RUNNER", "1")
+    monkeypatch.setattr("engine.cloud.store.Store", lambda: "store")
+    monkeypatch.setattr("engine.cloud.browser_session.start_cloud_chrome", lambda s: started.append(s) or True)
+    monkeypatch.setattr("engine.kick._run_hard", lambda run, limit: {"ok": True, "message": "submitted"})
+    assert cs.submit("https://contentrewards.com/c/1", "u")["ok"] and started == ["store"]
+    monkeypatch.setattr("engine.cloud.browser_session.start_cloud_chrome", lambda s: False)
+    assert "did not start" in cs.submit("https://contentrewards.com/c/1", "u")["message"]

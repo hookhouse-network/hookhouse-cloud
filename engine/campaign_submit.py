@@ -107,9 +107,15 @@ async def _proof(tab, item_id: str) -> str:
 def submit(campaign_url: str, post_url: str, item_id: str = "", runner=None) -> dict:
     if not supported(campaign_url):
         return {"ok": False, "message": "no submit adapter for this marketplace yet"}
+    from .core.where import in_runner
     from .kick import _run_hard
     run = runner or (lambda: _submit(campaign_url, post_url, item_id))
     try:
+        if runner is None and in_runner():
+            from .cloud.browser_session import start_cloud_chrome
+            from .cloud.store import Store
+            if not start_cloud_chrome(Store()):
+                return {"ok": False, "message": "the cloud browser did not start"}
         return _run_hard(run, 120)
     except Exception as e:  # noqa: BLE001 - reported to the owner by after_post
         return {"ok": False, "message": f"{type(e).__name__}: {str(e)[:160]}"}

@@ -1176,6 +1176,11 @@ def helper(once: bool = False, every_s: int = 300, log=_log, videos_only: bool =
             pc_outbox.clock_check(log)                     # 15 Dec: the PC clock was 6 h 41 min slow for days
         except Exception as e:  # noqa: BLE001 - a clock check never stops video making
             log(f"clock: {e}")
+        try:
+            from .browser_session import export
+            export(Store(), log)
+        except Exception as e:  # noqa: BLE001
+            log(f"browser session: {e}")
         if not videos_only:
             try:
                 _books_job(log)                            # KDP needs the signed-in PC browser too
@@ -1186,11 +1191,6 @@ def helper(once: bool = False, every_s: int = 300, log=_log, videos_only: bool =
                 log("book art: " + books_v2.ensure_night_worker(log))     # cloud + night backup (owner 18 Nov)
             except Exception as e:  # noqa: BLE001
                 log(f"book art: {e}")
-            try:                                           # the logged-in session -> the cloud (18 Nov)
-                from .browser_session import export
-                export(Store(), log)
-            except Exception as e:  # noqa: BLE001
-                log(f"browser session: {e}")
             try:                                           # .env changed on the PC -> the cloud gets it (18 Nov)
                 from .setup import sync_env_secret
                 sync_env_secret(log)
