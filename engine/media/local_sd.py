@@ -10,6 +10,8 @@ The rules, all from settings `local_pictures`:
 - only on the PC (never on GitHub Actions: no model inference there) and only when switched on;
 - a video STARTS on local pictures only while the PC is idle (no keyboard/mouse for `idle_min` minutes) and plugged
   in; once started, its pictures finish at below-normal priority (a half-drawn video would only become word cards);
+- while someone uses the PC, a started video goes on drawing with IN_USE_THREADS threads at idle priority, so the
+  person's own programs keep the processor;
 - at most `max_day` pictures a day; `threads` CPU threads, one picture at a time.
 
 Benchmark 22 Nov on this PC (i5-10210U, 4 cores/8 threads, no usable GPU), 512x896, 4 LCM steps, below-normal
@@ -40,6 +42,7 @@ COUNT = ROOT / "data" / "pc" / "local_sd_count.json"
 SOURCE = "ai_sd15_local"
 CREDIT = "Own (DreamShaper 8 LCM, CreativeML OpenRAIL-M; drawn on our PC)"
 DEFAULTS = {"enabled": False, "max_day": 60, "idle_min": 3, "threads": 6, "steps": 4, "timeout_s": 600}
+IN_USE_THREADS = 2
 _LOCK = threading.Lock()                     # one picture at a time: two would only fight for the same CPU cores
 _SAID: set[str] = set()                      # reasons already written to the log (once each until it draws again)
 DROPPED: list[str] = []                      # 25 Nov: why local drawing dropped out during the current video (the
@@ -186,21 +189,25 @@ def draw(prompt: str, seed: int, size: tuple[int, int] = (1080, 1920)) -> bytes 
     _SAID.clear()
     c = cfg()
     w, h = _size(size)
+    in_use = idle_s() < float(c["idle_min"]) * 60
+    threads, limit_s = int(c["threads"]), int(c["timeout_s"])
+    if in_use:
+        threads, limit_s = min(threads, IN_USE_THREADS), limit_s * 3
     with _LOCK, tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "pic.png"
         args = [str(EXE), "-m", str(MODEL), "-p", for_clip(prompt)[:1500], "--sampling-method", "lcm",
                 "--steps", str(int(c["steps"])), "--cfg-scale", "1.0", "-W", str(w), "-H", str(h),
-                "-t", str(int(c["threads"])), "-s", str(int(seed) % 2_000_000_000), "-o", str(out),
+                "-t", str(threads), "-s", str(int(seed) % 2_000_000_000), "-o", str(out),
                 "--type", "q8_0"]                                     # 8-bit weights: ~10 % faster, same look
         if TAESD.exists():
             args += ["--taesd", str(TAESD)]                           # decode in 9 s instead of 124 s
         else:
             print("local pictures: TAESD missing; using the full decoder (about two minutes slower)", flush=True)
-        flags = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        flags = getattr(subprocess, "IDLE_PRIORITY_CLASS" if in_use else "BELOW_NORMAL_PRIORITY_CLASS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
         t = time.time()
         try:
             p = subprocess.run(args, capture_output=True, text=True, errors="replace", cwd=str(EXE.parent),
-                               timeout=int(c["timeout_s"]), creationflags=flags)
+                               timeout=limit_s, creationflags=flags)
         except (subprocess.TimeoutExpired, OSError) as e:
             print(f"local picture failed: {type(e).__name__}", flush=True)
             DROPPED.append(type(e).__name__)
