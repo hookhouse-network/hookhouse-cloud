@@ -33,6 +33,18 @@ def _pipeline(lang_code: str):
     return KPipeline(lang_code=lang_code, repo_id="hexgrad/Kokoro-82M")
 
 
+def release_models() -> None:
+    """Voice, caption and depth models leave memory when their step is done; the next use loads them again."""
+    import gc
+    import sys
+    for name, loader in (("voice", "_pipeline"), ("transcribe", "_model"), ("parallax", "_pipe")):
+        mod = sys.modules.get(f"{__package__}.{name}")
+        clear = getattr(getattr(mod, loader, None), "cache_clear", None)
+        if clear:
+            clear()
+    gc.collect()
+
+
 def _trim(audio: np.ndarray, keep_s: float = 0.04, threshold: float = 0.015) -> np.ndarray:
     """Cut silence at the start/end (keeps the pace tight, MrBeast-style)."""
     loud = np.where(np.abs(audio) > threshold)[0]

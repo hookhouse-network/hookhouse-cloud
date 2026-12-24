@@ -58,3 +58,39 @@ def test_the_setting_names_the_channels():
     chans = settings().get("library_first_channels") or []
     assert "wild_instinct" in chans and "money_cheat_codes" not in chans      # Money: topic verdict first (7 Dec)
     assert story._library_first({"id": "wild_instinct"}) and not story._library_first({"id": "itihaas_ke_raaz"})
+
+
+def _library(monkeypatch, tmp_path, scores):
+    from PIL import Image
+    from engine.media import visuals
+    calls, used = _setup(monkeypatch, drawn=1)
+    shots = []
+    for n in range(3):
+        p = tmp_path / f"p{n}.jpg"
+        Image.new("RGB", (60, 90), "gray").save(p)
+        shots.append((visuals.Visual(p, "pixabay", "c", "l", {"text": "mountain lion road"}), 0.9 - n / 100))
+    asked = []
+    monkeypatch.setattr(story, "_rank_photos", lambda *a, **k: shots)
+    monkeypatch.setattr(storyboard, "compare", lambda paths, *a: asked.append(len(paths)) or scores)
+    return calls, used, shots, asked
+
+
+def test_library_pictures_are_compared_in_one_look_and_the_best_one_is_checked_in_full(monkeypatch, tmp_path):
+    calls, used, shots, asked = _library(monkeypatch, tmp_path, [2, 9, 7])
+    full = []
+    monkeypatch.setattr(storyboard, "photo_verdict", lambda got, beat, era, real=False:
+                        full.append(got["path"]) or {"ok": len(full) > 1, "score": 9 if len(full) > 1 else 3})
+    got = _visual(used, "wild_instinct")
+    assert asked == [3] and full == [shots[1][0].path, shots[2][0].path] and got["path"] == shots[2][0].path
+
+
+def test_when_none_fits_the_one_by_one_search_is_skipped_and_the_scene_is_drawn(monkeypatch, tmp_path):
+    calls, used, shots, asked = _library(monkeypatch, tmp_path, [0, 1, 2])
+    monkeypatch.setattr(story, "_pick_photo", lambda *a, **k: (_ for _ in ()).throw(AssertionError("asked again")))
+    assert _visual(used, "wild_instinct")["source"] == "ai_scene_flux" and asked == [3]
+
+
+def test_no_answer_to_the_comparison_keeps_the_old_search(monkeypatch, tmp_path):
+    calls, used, shots, asked = _library(monkeypatch, tmp_path, None)
+    monkeypatch.setattr(story, "_pick_photo", lambda *a, **k: {"kind": "image", "path": "p.jpg", "source": "pixabay"})
+    assert _visual(used, "wild_instinct")["path"] == "p.jpg"

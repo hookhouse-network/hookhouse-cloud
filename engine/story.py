@@ -1763,8 +1763,8 @@ def _subject_names(script: dict) -> list[str]:
             if w.lower() not in {"the", "why", "how", "what", "who", "when", "usa", "us"}][:3]
 
 
-def _pick_photo(cands: list, scene_text: str, used: set, min_score: float, must: str = ""):
-    """Best-matching unused photo above min_score; downloads only the winner (tries the next on failure).
+def _rank_photos(cands: list, scene_text: str, used: set, min_score: float, must: str = "") -> list[tuple]:
+    """(photo, score) of the unused photos above min_score, best first.
     must = the beat's search query: the photo's own text must share a real keyword with it."""
     cands = [c for c in cands if str(c.path) not in used]
     cands = [c for c in cands if not NUDITY.search(f"{c.meta.get('text', '')} {c.credit}")]   # never nude art
@@ -1786,19 +1786,25 @@ def _pick_photo(cands: list, scene_text: str, used: set, min_score: float, must:
     cands = [c for c in cands if not (OFFICIAL.search(c.meta.get("text", "") or "")
                                       and not _shares_name(c.meta.get("text", "") or "", scene_text))]
     if not cands:
-        return None
+        return []
     emb = visuals._embedder()
     q = emb.encode([scene_text], is_query=True)[0]
     scores = emb.encode([c.meta.get("text", c.credit) for c in cands]) @ q
-    for idx in np.argsort(-scores)[:3]:
-        if scores[idx] < min_score:
-            break
-        c = cands[int(idx)]
+    return [(cands[int(i)], float(scores[i])) for i in np.argsort(-scores) if scores[i] >= min_score]
+
+
+def _photo_visual(c, score: float) -> dict:
+    # Old archive photos look dated full-screen: show them as framed "evidence" cards instead
+    return {"kind": "image", "path": c.path, "frame": "card" if c.source == "wikimedia" else "full",
+            "credit": c.credit, "source": c.source, "match": round(score, 3)}
+
+
+def _pick_photo(cands: list, scene_text: str, used: set, min_score: float, must: str = ""):
+    """Best-matching unused photo above min_score; downloads only the winner (tries the next on failure)."""
+    for c, score in _rank_photos(cands, scene_text, used, min_score, must)[:3]:
         if visuals.fetch(c):
             used.add(str(c.path))
-            # Old archive photos look dated full-screen: show them as framed "evidence" cards instead
-            return {"kind": "image", "path": c.path, "frame": "card" if c.source == "wikimedia" else "full",
-                    "credit": c.credit, "source": c.source, "match": round(float(scores[idx]), 3)}
+            return _photo_visual(c, score)
     return None
 
 
@@ -2023,7 +2029,7 @@ def find_beat_visual(beat: dict, seconds: float, palette: list[str], work: Path,
                              local=False)
         return {"kind": "image", "path": v.path, "frame": "full", "credit": v.credit, "source": v.source} if v else None
 
-    def try_footage(min_score=0.80):
+    def footage_items() -> list:
         items = [f for f in _cached("footage" + orientation, query, lambda: footage.search(query, orientation))
                  if f.url not in used]
         items = [f for f in items if _lexical_ok(query, f.text)]      # a real keyword match, not just "similar"
@@ -2034,6 +2040,12 @@ def find_beat_visual(beat: dict, seconds: float, palette: list[str], work: Path,
             items = [f for f in items if f.source != "internet_archive" or INDIA.search(f.text or "")]
         if not SPACE.search(scene_text):          # NASA's library only for space scenes (it gave a hockey video
             items = [f for f in items if f.source != "nasa" and not SPACE.search(f.text or "")]   # NASA clips)
+        return items
+
+    def try_footage(min_score=0.80):
+        if compared:
+            return None
+        items = footage_items()
         idx, score = _match(items, [f.text for f in items], scene_text)
         if idx < 0 or score < min_score:
             return None
@@ -2055,7 +2067,7 @@ def find_beat_visual(beat: dict, seconds: float, palette: list[str], work: Path,
                 "source": f.source, "match": round(score, 3), "auto_label": "ARCHIVE FOOTAGE" if old else "",
                 **({"eyes": verdict} if verdict else {})}
 
-    def try_photo():
+    def photo_cands() -> list:
         cands = _photo_candidates(query)
         if era == "ancient":                       # temples, sculptures, manuscripts yes; modern people/scenes no
             cands = [c for c in cands if not MODERN.search((c.meta or {}).get("text") or c.credit or "")]
@@ -2064,7 +2076,49 @@ def find_beat_visual(beat: dict, seconds: float, palette: list[str], work: Path,
             cands = [c for c in cands if getattr(c, "source", "") not in ("pexels", "pixabay")
                      and (INDIA.search((c.meta or {}).get("text") or c.credit or "")
                           or (painting_context and re.search(painting_context, (c.meta or {}).get("text") or "", re.I)))]
-        return _pick_photo(cands, scene_text, used, 0.78, must=query)
+        return cands
+
+    def try_photo():
+        return None if compared else _pick_photo(photo_cands(), scene_text, used, 0.78, must=query)
+
+    compared: list = []
+    ranked: list = []
+
+    def try_best():
+        """The best library pictures of this scene are compared in one look; the winner gets the full check below."""
+        if not compared:
+            from concurrent.futures import ThreadPoolExecutor
+            from . import storyboard
+            photos = _rank_photos(photo_cands(), scene_text, used, 0.74, must=query)[:5]
+            clips = [] if era == "ancient" else [f for f in footage_items() if f.meta.get("thumb")]
+            if clips:
+                emb = visuals._embedder()
+                s = emb.encode([f.text for f in clips]) @ emb.encode([scene_text], is_query=True)[0]
+                clips = [(clips[int(i)], float(s[i])) for i in np.argsort(-s)[:3] if s[i] >= 0.78]
+            with ThreadPoolExecutor(4) as tp:
+                got = list(tp.map(lambda c: visuals.fetch(c[0]), photos)) + list(tp.map(lambda c: footage.preview(c[0]), clips))
+            shown = [(c, s, p) for (c, s), p in zip(photos + clips, got) if p]
+            if len(shown) < 2:
+                return None
+            scores = storyboard.compare([p for _c, _s, p in shown], beat.get("narration", ""), beat.get("see", ""),
+                                        beat.get("_era", ""))
+            if scores is None:
+                return None
+            compared.append(True)
+            ranked.extend(sorted((x for x in zip(scores, shown) if x[0] >= storyboard.PASS), key=lambda x: -x[0]))
+            log(f"  beat {i + 1}: {len(shown)} library pictures compared, {len(ranked)} fit (best {max(scores)}/10)")
+        while ranked:
+            c, score, _p = ranked.pop(0)[1]
+            if isinstance(c, visuals.Visual):
+                used.add(str(c.path))
+                return _photo_visual(c, score)
+            used.add(c.url)
+            seg = footage.fetch_segment(c, seconds + 0.6)
+            if seg:
+                old = c.source == "internet_archive"
+                return {"kind": "video", "path": seg, "frame": "card" if old else "full", "credit": c.credit,
+                        "source": c.source, "match": round(score, 3), "auto_label": "ARCHIVE FOOTAGE" if old else ""}
+        return None
 
     def try_pool():
         got = _pick_photo(pool or [], scene_text, used, 0.79, must=query)
@@ -2094,6 +2148,8 @@ def find_beat_visual(beat: dict, seconds: float, palette: list[str], work: Path,
     order = {"ai": [try_ai, try_paintings, try_footage, try_photo],
              "footage": [try_footage] * FOOTAGE_TRIES + [try_ai, try_photo],
              "photo": [try_photo, try_paintings, try_ai, try_footage]}.get(kind, [try_photo, try_ai, try_footage]) + [try_pool]
+    if beat.get("_prompt") and beat.get("see"):
+        order = [try_best, try_best] + order
     if era == "ancient" and paintings:            # characters: a classical painting beats any photo
         order = [try_paintings] + [f for f in order if f is not try_paintings]
     if era == "ancient":                           # stock footage is modern (a pier with lightning played "Indra")
@@ -2752,6 +2808,8 @@ def render(channel: dict, script: dict, out_dir: Path, fmt: str = "short", log=p
         beat_words.append(words[k:k + n])
         k += n
 
+    from .media.voice import release_models
+    release_models()
     # 3. Visuals -> shots (split long beats so the picture changes every ~2.5 s)
     log("Visuals: AI images / footage / evidence photos")
     credits, used, shots, labels, bigs, stick, events = [], set(), [], [], [], [], []

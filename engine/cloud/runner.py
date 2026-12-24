@@ -1094,7 +1094,18 @@ def _code_version(root: Path | None = None) -> str:
     return ""
 
 
-RECYCLE_MB = 3500
+RECYCLE_MB = 2500
+
+
+def _low_priority() -> None:
+    if sys.platform.startswith("win"):
+        import ctypes
+        import subprocess
+        from ctypes import wintypes
+        k = ctypes.windll.kernel32
+        k.GetCurrentProcess.restype = wintypes.HANDLE
+        k.SetPriorityClass.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        k.SetPriorityClass(k.GetCurrentProcess(), subprocess.BELOW_NORMAL_PRIORITY_CLASS)
 
 
 def _memory_mb() -> int:
@@ -1130,6 +1141,8 @@ def helper(once: bool = False, every_s: int = 300, log=_log, videos_only: bool =
     log("PC helper: making videos for the cloud (Ctrl+C to stop; the cloud keeps running without the PC)"
         + (" [videos only]" if videos_only else ""))
     started = _code_version()
+    if not once:
+        _low_priority()
     hb = None
     if not once:                                      # Phase 2: presence history + (later) claims from the scheduler
         from .sched import start_pc_heartbeat
@@ -1149,6 +1162,9 @@ def helper(once: bool = False, every_s: int = 300, log=_log, videos_only: bool =
         if said_paused:
             log("helper: resumed")
             said_paused = False
+        if not once:
+            from ..media.voice import release_models
+            release_models()
         heavy = 0 if once else _memory_mb()
         if heavy > RECYCLE_MB or (not once and _new_code(started)):   # between videos only: never cuts a video short
             log(f"helper: holding {heavy} MB; stopping so the wrapper starts it fresh" if heavy > RECYCLE_MB else

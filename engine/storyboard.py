@@ -829,25 +829,11 @@ REAL_Q = ('This is a real photo from a free library, not a drawing. Rate how wel
           'era, wrong place, wrong object), and ' + SUGGESTIVE_Q + '. JSON only: ')
 
 
-def eyes(path: Path, narration: str, see: str, era: str = "", real: bool = False) -> dict:
-    """Free Gemini vision check. {"score": 0-10, "text": bool, "wrong": str, "ok": bool}. No key/limit -> ok with
-    score -1 (unchecked) so a video is never blocked by the checker itself. real: a library photo (REAL_Q)."""
-    key = os.environ.get("GEMINI_API_KEY")
-    if not key:
-        return {"score": -1, "text": False, "wrong": "", "ok": True}
-    from PIL import Image
+def _eyes_answer(im, q: str) -> str:
     import io
-    im = Image.open(path).convert("RGB")
-    im.thumbnail((512, 512))
     buf = io.BytesIO()
     im.save(buf, "JPEG", quality=85)
-    q = (f'Narration at this moment: "{narration}"\nIntended shot: "{see}"\nStory era/place: {era or "unknown"}\n'
-         + (REAL_Q if real else
-            'Rate how well the picture shows this moment for a viewer (0-10). Report any visible letters/text/garbled '
-            'writing, anything clearly wrong (wrong era, wrong place, extra limbs, wrong object), and '
-            + SUGGESTIVE_Q + '. JSON only: ')
-         + '{"shows": "8 words", "score": 0, "text": false, "suggestive": false, "wrong": "none"}')
-    image = base64.b64encode(buf.getvalue()).decode()
+    image, key = base64.b64encode(buf.getvalue()).decode(), os.environ["GEMINI_API_KEY"]
     today = dt.datetime.now(dt.timezone.utc).date().isoformat()
     r = None
     for model in EYES_MODELS:                      # the next model checks when one is used up for today or stays busy
@@ -862,12 +848,57 @@ def eyes(path: Path, narration: str, see: str, era: str = "", real: bool = False
             continue
         if code is not None and code not in EYES_BUSY:     # refused (bad request): another model would refuse too
             break
+    if r is None or getattr(r, "status_code", 200) != 200:
+        raise RuntimeError(f"eyes check unavailable ({getattr(r, 'status_code', 'no answer')})")
+    parts = r.json()["candidates"][0]["content"]["parts"]
+    return "".join(str(p.get("text") or "") for p in parts if not p.get("thought"))   # Gemma thinks first
+
+
+def compare(paths: list, narration: str, see: str, era: str = "") -> list[int] | None:
+    """One look at up to 8 numbered library pictures side by side: a 0-10 score each. None = no answer. The chosen one
+    still gets the full eyes check."""
+    if not os.environ.get("GEMINI_API_KEY") or not paths:
+        return None
+    from PIL import Image, ImageDraw, ImageFont
+    side, cols = 340, min(4, len(paths))
+    sheet = Image.new("RGB", (cols * side, -(-len(paths) // cols) * side))
+    draw = ImageDraw.Draw(sheet)
     try:
-        if r is None or getattr(r, "status_code", 200) != 200:
-            raise RuntimeError(f"eyes check unavailable ({getattr(r, 'status_code', 'no answer')})")
-        parts = r.json()["candidates"][0]["content"]["parts"]
-        said = "".join(str(p.get("text") or "") for p in parts if not p.get("thought"))   # Gemma thinks first
-        j = _verdict(said)
+        for n, p in enumerate(paths):
+            im = Image.open(p).convert("RGB")
+            im.thumbnail((side - 6, side - 6))
+            x, y = n % cols * side, n // cols * side
+            sheet.paste(im, (x, y))
+            draw.rectangle((x, y, x + 46, y + 40), fill="black")
+            draw.text((x + 8, y + 2), str(n + 1), fill="white", font=ImageFont.load_default(32))
+        q = (f'Narration at this moment: "{narration}"\nIntended shot: "{see}"\nStory era/place: {era or "unknown"}\n'
+             f'The image shows {len(paths)} numbered real photos from free libraries. Rate how well each one shows what '
+             'the narration says at this moment for a viewer (0-10): the right subject, setting and action count. Give a '
+             'low score to a wrong animal, era, place or object. JSON only: {"scores": {"1": 0, "2": 0}}')
+        said = _eyes_answer(sheet, q)
+        got = json.loads(said[said.index("{"): said.rindex("}") + 1])["scores"]
+        return [int(float(got.get(str(n + 1)) or 0)) for n in range(len(paths))]
+    except Exception as e:  # noqa: BLE001
+        print(f"  picture comparison skipped: {str(e)[:80] or type(e).__name__}", flush=True)
+        return None
+
+
+def eyes(path: Path, narration: str, see: str, era: str = "", real: bool = False) -> dict:
+    """Free Gemini vision check. {"score": 0-10, "text": bool, "wrong": str, "ok": bool}. No key/limit -> ok with
+    score -1 (unchecked) so a video is never blocked by the checker itself. real: a library photo (REAL_Q)."""
+    if not os.environ.get("GEMINI_API_KEY"):
+        return {"score": -1, "text": False, "wrong": "", "ok": True}
+    from PIL import Image
+    im = Image.open(path).convert("RGB")
+    im.thumbnail((512, 512))
+    q = (f'Narration at this moment: "{narration}"\nIntended shot: "{see}"\nStory era/place: {era or "unknown"}\n'
+         + (REAL_Q if real else
+            'Rate how well the picture shows this moment for a viewer (0-10). Report any visible letters/text/garbled '
+            'writing, anything clearly wrong (wrong era, wrong place, extra limbs, wrong object), and '
+            + SUGGESTIVE_Q + '. JSON only: ')
+         + '{"shows": "8 words", "score": 0, "text": false, "suggestive": false, "wrong": "none"}')
+    try:
+        j = _verdict(_eyes_answer(im, q))
         score = int(float(j.get("score") or 0))
     except Exception as e:  # noqa: BLE001 - checker down / odd answer: don't block (said, never silent)
         print(f"  eyes check skipped: {str(e)[:80] or type(e).__name__}; "
