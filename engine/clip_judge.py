@@ -27,7 +27,8 @@ CHECKS = {
     "worth_watching": "at least two frames show something striking, funny, tense, beautiful or surprising; name them "
                       "in why. False when it is mostly static, empty or repetitive",
     "captions_fit": "the burned-in captions that are visible are readable and match the SPEECH",
-    "brief_followed": "nothing in the frames, HOOK, TITLE or SPEECH breaks a rule of the BRIEF; when false, quote the rule",
+    "brief_followed": "nothing in the frames, HOOK, TITLE or SPEECH breaks a rule of the BRIEF, and the person or product "
+                      "the BRIEF wants shown or named is named in the HOOK, TITLE or captions; when false, quote the rule",
 }
 ASK = """You check a finished vertical video before it is published. The image holds {n} frames, left to right, taken at {times} of a {dur:.0f}-second video.
 The pictures and voices are the campaign owner's own recording. The editor added only the on-screen hook, the captions, the "Ad" label and the brand logo.

@@ -134,6 +134,8 @@ def fetch_source(src: str, dest_dir: Path) -> Path:
     with HTTP.get(src, stream=True, timeout=120) as r:
         r.raise_for_status()
         if "text/html" in r.headers.get("Content-Type", ""):   # a sign-in or "can't scan" page, not the video
+            if "Quota exceeded" in r.text:
+                raise FootageBusy("Google Drive's download limit for this file is used up for now")
             raise RuntimeError("The link opened a web page instead of the video file. Set the file to 'Anyone with "
                                "the link can view' (Google Drive) or send a direct download link.")
         with open(dest, "wb") as f:
@@ -491,6 +493,10 @@ def ground(words: list[Word], m: dict, start: float, end: float) -> tuple[float,
 
 
 SHORT_SOURCE_S = 180             # a Kick/Twitch highlight the streamer's viewers already cut: keep it whole
+
+
+class FootageBusy(RuntimeError):
+    """Google Drive's daily download limit for a shared file is reached; it opens again within about 24 hours."""
 
 
 class UnusableFootage(RuntimeError):

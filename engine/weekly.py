@@ -813,8 +813,9 @@ def _source_channel(src: dict) -> str | None:
 def next_source(channel_id: str, used: list[str]) -> dict | None:
     """The first unused source for this channel (or one not tied to any channel)."""
     loose = None
+    busy = clip_state().get("busy") or {}
     for s in _read_sources():
-        if s["source"] in used:
+        if s["source"] in used or busy.get(s["source"], 0) > time.time():
             continue
         owner = _source_channel(s)
         if owner == channel_id:
@@ -872,6 +873,12 @@ def _make_clip(plan: dict, item: dict, brain, ch: dict, memory, log) -> tuple[st
         campaign = db.get_campaign(db.connect(), src["campaign"]) if src.get("campaign") else None
         try:
             out, metas = clips.make_clips(brain, src["source"], ch, campaign=campaign, memory=memory, keep=4, log=log)
+        except clips.FootageBusy as e:
+            s = clip_state()
+            s.setdefault("busy", {})[src["source"]] = time.time() + 86400
+            save_clip_state(s)
+            log(f"   footage set aside for a day ({e}), trying the next one")
+            continue
         except clips.UnusableFootage as e:              # never gives a clip: skip it now, try the next footage
             _skip_source(item, src["source"])
             tries += 1

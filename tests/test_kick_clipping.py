@@ -486,3 +486,39 @@ def test_kick_clips_must_survive_the_outro_cut():
     download; the fetch now asks for 34 s or more."""
     from engine import cr_footage
     assert cr_footage.KICK_MIN_S >= 30 + 3 + 1
+
+
+def test_footage_over_googles_daily_limit_waits_a_day_and_the_slot_uses_the_next_one(tmp_path, monkeypatch):
+    _two_sources(tmp_path, monkeypatch)
+    from engine import clips
+
+    def fake(brain, source, ch, campaign=None, **k):
+        if source.endswith("a.mp4"):
+            raise clips.FootageBusy("limit")
+        return tmp_path, [{"file": "clip_01.mp4", "gate": {"problems": []}}]
+    monkeypatch.setattr(clips, "make_clips", fake)
+    item = {"id": "s1"}
+    weekly._make_clip({}, item, None, {"id": "stream_clips"}, None, lambda *a: None)
+    s = weekly.clip_state()
+    assert item["clip_source"] == "asset:b.mp4" and "asset:a.mp4" not in s["used"]
+    assert weekly.next_source("stream_clips", s["used"]) is None
+    s["busy"]["asset:a.mp4"] = time.time() - 1
+    weekly.save_clip_state(s)
+    assert weekly.next_source("stream_clips", s["used"])["source"] == "asset:a.mp4"
+
+
+def test_googles_limit_page_is_told_apart_from_a_private_file(tmp_path, monkeypatch):
+    from engine import clips
+
+    class Page:
+        headers = {"Content-Type": "text/html"}
+        text = "Google Drive - Quota exceeded"
+        def raise_for_status(self): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+    monkeypatch.setattr(clips.HTTP, "get", lambda *a, **k: Page())
+    with pytest.raises(clips.FootageBusy):
+        clips.fetch_source("https://drive.google.com/file/d/abc/view", tmp_path)
+    Page.text = "Sign in"
+    with pytest.raises(RuntimeError, match="opened a web page"):
+        clips.fetch_source("https://drive.google.com/file/d/abc/view", tmp_path)

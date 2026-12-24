@@ -46,7 +46,9 @@ READ = r"""(() => {
   const links = [...document.querySelectorAll('a[href]')].filter(a => !league.test(a.innerText || '')).map(a => a.href);
   const urls = (t.match(/https?:\/\/[^\s)"'<>]+/g) || []);
   const i = t.indexOf('Reference materials');
-  return JSON.stringify({text: t.slice(0, 20000), links: links.concat(urls), materials: i >= 0 ? t.slice(i, i + 3000) : ''});
+  const end = t.indexOf('Top clippers', i);
+  return JSON.stringify({text: t.slice(0, 20000), links: links.concat(urls),
+                         materials: i >= 0 ? t.slice(i, Math.min(i + 9000, end > i ? end : i + 9000)) : ''});
 })()"""
 
 
@@ -170,7 +172,7 @@ def check(c: dict, reader=read_page, docs=doc_links) -> dict:
         out["rules"] = parse((page.get("materials") or "") + "\n" + brief, allp["links"])
         out["files"] = footage_links(allp)
         out["episodes"] = list(dict.fromkeys(m.group(0).rstrip(".,;") for u in allp["links"] for m in [EPISODE.search(u)] if m))[:5]
-        out["brief"] = brief[:12000]
+        out["brief"] = "\n".join(x for x in (page.get("materials") or "", brief) if x.strip())[:12000]
     return out
 
 
