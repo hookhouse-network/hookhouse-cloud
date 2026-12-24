@@ -480,7 +480,8 @@ def ensure_config_campaigns(conn=None, log=print) -> int:
         new = {**old, **c, "status": old.get("status") if old.get("status") == "ended" else c.get("status", "picked")}
         # 20 Nov: the gate speaks youtube_shorts / instagram_reels and needs joined_at; the first GTA clip was stopped
         # with "join date unknown; the campaign allows none of our platforms" although the brief allows YouTube
-        new["platforms"] = [PLATFORM_NAMES.get(str(p).lower(), str(p).lower()) for p in c.get("platforms") or []]
+        new["platforms"] = [PLATFORM_NAMES.get(str(p).lower(), str(p).lower())
+                            for p in c.get("platforms") or old.get("platforms") or []]
         joined = c.get("joined") or c.get("joined_at")
         if joined and not old.get("joined_at"):
             new["joined_at"] = _epoch(joined)

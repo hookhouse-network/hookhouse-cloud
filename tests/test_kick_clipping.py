@@ -124,11 +124,12 @@ def test_config_campaigns_reach_the_database(tmp_path, monkeypatch):
     _setup(tmp_path, monkeypatch, {"id": "dasgasd3m-x-ruckus-gta-6", "status": "joined", "account": "stream_clips",
                                    "required_tags": ["#dasgasdom3"], "rules": "keep his face"})
     conn = db.connect(tmp_path / "c.db")
-    db.save_campaign(conn, {"id": "dasgasd3m-x-ruckus-gta-6", "name": "board copy", "status": "review"})
+    db.save_campaign(conn, {"id": "dasgasd3m-x-ruckus-gta-6", "name": "board copy", "status": "review",
+                            "platforms": ["instagram_reels"]})
     assert cr_footage.ensure_config_campaigns(conn, log=lambda m: None) == 1
     c = db.get_campaign(conn, "dasgasd3m-x-ruckus-gta-6")
     assert c["status"] == "joined" and c["account"] == "stream_clips" and c["name"] == "board copy"
-    assert c["other_rules"] == ["keep his face"]
+    assert c["other_rules"] == ["keep his face"] and c["platforms"] == ["instagram_reels"]
     assert cr_footage.ensure_config_campaigns(conn, log=lambda m: None) == 0          # nothing new: no rewrite
     db.save_campaign(conn, dict(c, status="ended"))
     cr_footage.ensure_config_campaigns(conn, log=lambda m: None)
