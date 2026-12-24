@@ -65,3 +65,13 @@ def test_hyphen_pieces_join_the_previous_word(tmp_path):
 def test_a_long_hook_wraps_inside_the_frame():
     from engine.clipv3 import hook_text
     assert hook_text("Have you ever wondered about the man behind the magic?").shape[1] <= 960
+
+
+def test_the_split_view_needs_two_people_in_the_picture():
+    from engine.clipv3 import Track, two_on_screen
+    left = Track(xs=[(t / 2, 0.25, 0.4, 0.1, 0.2, 0.35) for t in range(10)])
+    right = Track(xs=[(t / 2, 0.75, 0.4, 0.1, 0.2, 0.35) for t in range(10)])
+    later = Track(xs=[(30 + t / 2, 0.75, 0.4, 0.1, 0.2, 0.35) for t in range(10)])
+    assert two_on_screen([left, right], 0, 4)
+    assert not two_on_screen([left, later], 0, 4)
+    assert not two_on_screen([left, left], 0, 4) and not two_on_screen([left], 0, 4)

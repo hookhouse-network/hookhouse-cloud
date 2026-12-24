@@ -623,16 +623,28 @@ def _card_start(cap, dur: float) -> float | None:
 PHONE_CONTROLS_S = 3.5
 
 
+def without_phone_controls(video: Path, log=print) -> Path:
+    """A phone's screen recording (longer than 2:1) ends with the phone's own controls opening: that end is cut before
+    the black bars go, because without them the shape no longer tells."""
+    import cv2
+    cap = cv2.VideoCapture(str(video))
+    sides = sorted((cap.get(cv2.CAP_PROP_FRAME_WIDTH), cap.get(cv2.CAP_PROP_FRAME_HEIGHT)))
+    cap.release()
+    dur = ffmpeg.duration(video)
+    if not sides[0] or sides[1] / sides[0] <= 2.0 or dur <= 4 * PHONE_CONTROLS_S:
+        return video
+    out = video.with_name("source_trimmed.mp4")
+    ffmpeg.run(["-i", video, "-t", f"{dur - PHONE_CONTROLS_S:.2f}", "-c", "copy", out])
+    log(f"  phone screen recording: the last {PHONE_CONTROLS_S} s (its recording controls) cut")
+    return out
+
+
 def content_end(video: Path, dur: float) -> float:
     """Where the stream picture ends: a Kick download's last 3 s are Kick's own outro card (flash, then 97% black).
     Detected from the picture, so other sources keep their full length."""
     try:
         import cv2
         cap = cv2.VideoCapture(str(video))
-        sides = sorted((cap.get(cv2.CAP_PROP_FRAME_WIDTH), cap.get(cv2.CAP_PROP_FRAME_HEIGHT)))
-        if sides[0] and sides[1] / sides[0] > 2.0 and dur > 4 * PHONE_CONTROLS_S:
-            cap.release()
-            return round(dur - PHONE_CONTROLS_S, 2)
         cap.set(cv2.CAP_PROP_POS_MSEC, max(0.0, dur - 1.5) * 1000)
         ok, f = cap.read()
         if ok and (cv2.cvtColor(f, cv2.COLOR_BGR2GRAY) < 25).mean() >= 0.95:
@@ -959,7 +971,7 @@ def make_clips(brain, source: str, channel: dict, campaign: dict | None = None, 
     stamp = time.strftime("%Y%m%d_%H%M%S")
     out_dir = ROOT / "output" / channel["id"] / f"{stamp}_clips"
     out_dir.mkdir(parents=True, exist_ok=True)
-    video = remove_letterbox(fetch_source(source, out_dir / "source"), log=log)
+    video = remove_letterbox(without_phone_controls(fetch_source(source, out_dir / "source"), log=log), log=log)
     if words is None:
         src_dur = ffmpeg.duration(video)
         if src_dur > LONG_SOURCE_S:                           # streams / long videos / gameplay sessions
@@ -995,7 +1007,7 @@ def make_clips(brain, source: str, channel: dict, campaign: dict | None = None, 
         full = ffmpeg.duration(video)
         dur = content_end(video, full)
         if dur < full:
-            log(f"  {full - dur:.1f} s cut from the end (Kick's outro card, or a phone's recording controls)")
+            log(f"  {full - dur:.1f} s cut from the end (Kick's outro card)")
         if dur < (ls.get("min") or 0):
             raise UnusableFootage(f"Highlight is {dur:.2f} s, under the campaign's {ls['min']} s minimum")
         log("Short highlight (a streamer's own clip): keeping it whole, writing its hook and title…")

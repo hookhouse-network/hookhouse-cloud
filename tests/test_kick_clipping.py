@@ -547,4 +547,5 @@ def test_a_phone_recordings_controls_are_cut_from_the_end(tmp_path):
         for _ in range(100):
             out.write(np.full((h, w, 3), 160, np.uint8))
         out.release()
-        assert clips.content_end(p, 20.0) == end
+        got = clips.without_phone_controls(p, log=lambda m: None)
+        assert abs(clips.ffmpeg.duration(got) - end) < 0.4 and (got == p) == (name == "video")

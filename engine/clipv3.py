@@ -47,6 +47,14 @@ class Track:
         return np.median(arr, axis=0) if len(arr) else None
 
 
+def two_on_screen(tracks: list, t0: float, t1: float) -> bool:
+    """The stacked split is for two people who are both in the picture, apart from each other."""
+    if len(tracks) < 2:
+        return False
+    seen = [[p for p in tr.xs if t0 - 0.2 <= p[0] <= t1 + 0.2] for tr in tracks[:2]]
+    return all(seen) and abs(np.median([p[1] for p in seen[0]]) - np.median([p[1] for p in seen[1]])) >= 0.15
+
+
 # ---------- timing: tighten pauses ----------
 
 def build_segments(words: list, start: float, end: float, max_gap: float = 0.45, keep: float = 0.2):
@@ -859,6 +867,9 @@ def render_clip_v3(video: Path, moment: dict, words: list, out_path: Path, style
                      if p0 <= x.start < p0 + teaser - 0.1] + out_words
     shots = ([{"t0": 0.0, "t1": total, "layout": "S", "speaker": 0}] if stream
              else make_shots([] if framed else out_words, spk, len(tracks), total))
+    for s in shots:
+        if s["layout"] == "B" and not two_on_screen(tracks, tm.to_src(max(0.0, s["t0"] - teaser)), tm.to_src(max(0.0, s["t1"] - teaser))):
+            s["layout"] = "A"
     emphasis = {re.sub(r"[^\w]", "", e.lower()) for e in moment.get("emphasis", []) if e}
     punches = [] if framed else plan_punches(out_words, emphasis, shots, total)
     log(f"  v3: {len(tracks)} face track(s), {len(shots)} shot(s) {[s['layout'] for s in shots]}, "

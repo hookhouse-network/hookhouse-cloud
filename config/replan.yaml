@@ -82,3 +82,7 @@ requests:
     set:
       1226_0100_hot_take_hq_clip: {clip_source: null}
     note: "remake: other footage (the pitcher is not Coach RAC); the phone controls at the end are cut"
+  - id: "2026-12-24-phone-end-2"
+    replace_scheduled: true
+    redo: [1226_0100_hot_take_hq_clip, 1226_0500_hot_take_hq_clip]
+    note: "remake: no doubled picture; the phone controls are cut before anything else"
