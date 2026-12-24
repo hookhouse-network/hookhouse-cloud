@@ -86,3 +86,7 @@ requests:
     replace_scheduled: true
     redo: [1226_0100_hot_take_hq_clip, 1226_0500_hot_take_hq_clip]
     note: "remake: no doubled picture; the phone controls are cut before anything else"
+  - id: "2026-12-24-rac-submitted"
+    set:
+      1224_2230_hot_take_hq_clip: {campaign_submitted_at: 1798132393}
+    note: "submitted from the PC at 22:43 IST: frozen"

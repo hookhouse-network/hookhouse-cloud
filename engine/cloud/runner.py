@@ -387,7 +387,7 @@ def run_replans(log=_log) -> int:
                 if gone:
                     autopilot.update_item(s, it["id"], youtube_id=None, auto_approved=None, approved_at=None)
         for s, it in autopilot.items(7, 14) if fields else []:
-            if it["id"] in fields and not it.get("youtube_id"):
+            if it["id"] in fields and (not it.get("youtube_id") or set(fields[it["id"]]) == {"campaign_submitted_at"}):
                 autopilot.update_item(s, it["id"], **fields[it["id"]])
                 log(f"changed {rid}: {it['id']} {fields[it['id']]}")
         if redo:          # 20 Nov: made videos that no longer meet the brief are made again (never posted ones only)

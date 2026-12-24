@@ -96,3 +96,28 @@ def test_the_worker_is_told_when_each_campaign_clip_goes_out(monkeypatch):
     monkeypatch.setattr(autopilot, "items", lambda *a: [("w", it) for it in plan])
     monkeypatch.setattr("engine.publish.item_meta", lambda it: {} if it["id"] == "own" else {"campaign": "x"})
     assert cs.due_times(now) == f"{int(now + 60)},{int(now + 3600)}"
+
+
+def test_the_brands_note_is_read_against_the_clip_before_it_is_confirmed(monkeypatch):
+    from engine import autopilot
+    monkeypatch.setattr(autopilot, "items", lambda *a: [("w", {"id": "i1"})])
+    monkeypatch.setattr("engine.publish.item_meta", lambda it: {"title": "T", "description": "tags @CoachRAC"})
+    asked = []
+
+    class Brain:
+        def __init__(self, answer): self.answer = answer
+        def ask_json(self, role, prompt, **k):
+            asked.append(prompt)
+            if isinstance(self.answer, Exception):
+                raise self.answer
+            return self.answer, None
+    rac = ("Before you submit\nUpdated 8d ago\nUsername on Instagram and Tiktok is @Coach.RAC\n"
+           "Hold the button to confirm you've read this. Clips that ignore it may be rejected.\nHold to confirm")
+    yes = Brain({"followed": True, "why": "fine"})
+    assert cs.note_followed(rac, "https://www.youtube.com/shorts/x", "i1", yes)[0] and not asked
+    assert cs.note_followed(rac, "https://www.instagram.com/reel/x", "i1", yes) == (False, "the caption lacks @coach.rac")
+    assert cs.note_followed("Tag @CoachRAC and no betting", "yt", "i1", yes) == (True, "fine")
+    assert "no betting" in asked[0] and "@CoachRAC" in asked[0]
+    assert not cs.note_followed("n", "yt", "i1", Brain({"followed": False, "why": "no tag"}))[0]
+    assert not cs.note_followed("n", "yt", "i1", Brain(RuntimeError("no model")))[0]
+    assert not cs.note_followed("n", "yt", "gone", Brain({"followed": True}))[0]
