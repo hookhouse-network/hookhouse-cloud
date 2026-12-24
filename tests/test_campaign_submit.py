@@ -70,3 +70,16 @@ def test_a_quick_cloud_run_starts_the_signed_in_browser_before_submitting(monkey
     assert cs.submit("https://contentrewards.com/c/1", "u")["ok"] and started == ["store"]
     monkeypatch.setattr("engine.cloud.browser_session.start_cloud_chrome", lambda s: False)
     assert "did not start" in cs.submit("https://contentrewards.com/c/1", "u")["message"]
+
+
+def test_the_forms_fixed_checklist_is_neither_a_refusal_nor_a_success():
+    form = ("2 older posts can't be submitted\nPosted from one of your linked accounts\n"
+            "Not already submitted to a campaign\nPosted within the last 30 minutes\nSubmit clip")
+    assert not any(w in cs.form_says(form) for w in cs.REFUSALS + cs.OK_WORDS)
+    assert "already submitted" in cs.form_says(form + "\nThis clip was already submitted")
+    waiting = cs.outcome(True, form, form)
+    assert not waiting["ok"] and not waiting["final"]
+    refused = cs.outcome(True, form + "\nThis clip was already submitted", form)
+    assert not refused["ok"] and refused["final"]
+    assert not cs.outcome(False, "", "Joined\nSubmit clip")["ok"]
+    assert cs.outcome(False, "Clip submitted", "Clip submitted")["ok"]

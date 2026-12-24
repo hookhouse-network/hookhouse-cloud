@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import re
 import time
 from pathlib import Path
 
@@ -27,6 +28,9 @@ SUBMIT_HOSTS = ("contentrewards.com",)
 WINDOW_S = 30 * 60
 OK_WORDS = ("submitted", "under review", "pending review", "received")
 FAIL_WORDS = ("can't be used", "not from a linked account", "already submitted", "older than", "invalid", "error")
+REFUSALS = FAIL_WORDS[:3]
+FORM = """var form = () => { const i = [...document.querySelectorAll('input[type=url]')].find(e => e.offsetParent !== null);
+  return i && i.closest('[role=dialog]'); }; """
 
 
 def supported(campaign_url: str) -> bool:
@@ -50,32 +54,34 @@ async def _submit(campaign_url: str, post_url: str, item_id: str) -> dict:
         if not await tab.js("document.body.innerText.includes('Submit clip')"):
             return {"ok": False, "message": "the campaign page shows no 'Submit clip' (not joined or signed out)"}
         await tab.click_text("Submit clip")
-        await asyncio.sleep(4)
-        filled = await tab.js("""(() => {
-          const i = [...document.querySelectorAll('input[type=url]')].find(e => e.offsetParent !== null);
-          if (!i) return false;
-          i.focus();
-          const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
-          set.call(i, %s); i.dispatchEvent(new Event('input', {bubbles: true}));
-          i.dispatchEvent(new Event('change', {bubbles: true}));
-          return true; })()""" % json.dumps(post_url))
+        filled = False
+        for _ in range(8):
+            await asyncio.sleep(2)
+            filled = await tab.js("""(() => {
+              const i = [...document.querySelectorAll('input[type=url]')].find(e => e.offsetParent !== null);
+              if (!i) return false;
+              i.focus();
+              const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+              set.call(i, %s); i.dispatchEvent(new Event('input', {bubbles: true}));
+              i.dispatchEvent(new Event('change', {bubbles: true}));
+              return true; })()""" % json.dumps(post_url))
+            if filled:
+                break
         if not filled:
-            return {"ok": False, "message": "the submit form has no clip link field"}
-        await asyncio.sleep(3)
+            return {"ok": False, "message": "the submit form has no clip link field", "proof": await _proof(tab, item_id)}
+        await asyncio.sleep(4)
         await tab.js("""(() => { const c = [...document.querySelectorAll('input[type=checkbox]')]
           .find(e => e.offsetParent !== null && /requirements/i.test((e.labels && e.labels[0] && e.labels[0].innerText) || ''));
           if (c && !c.checked) c.click(); return !!c; })()""")
         await asyncio.sleep(1)
-        state = await tab.js("""(() => { const d = [...document.querySelectorAll('[role=dialog]')]
-          .find(x => /Clip link|Submit clip/.test(x.innerText)); return d ? d.innerText.slice(0, 1200) : ''; })()""") or ""
-        if any(w in state.lower() for w in ("can't be used", "not from a linked account", "already submitted")):
-            msg = next(w for w in FAIL_WORDS if w in state.lower())
+        state = form_says(await tab.js(FORM + "(form() || {innerText: ''}).innerText"))
+        msg = next((w for w in REFUSALS if w in state), "")
+        if msg:
             return {"ok": False, "message": f"Content Rewards refused before submitting: {msg}", "form": state[:400],
                     "proof": await _proof(tab, item_id)}
-        btn = await tab.js("""(() => { const d = [...document.querySelectorAll('[role=dialog]')]
-          .find(x => /Clip link/.test(x.innerText)); if (!d) return null;
+        btn = await tab.js(FORM + """(() => { const d = form(); if (!d) return null;
           const b = [...d.querySelectorAll('button')].filter(e => (e.innerText || '').trim() === 'Submit clip').pop();
-          if (!b || b.disabled) return null; const r = b.getBoundingClientRect();
+          if (!b || b.disabled) return null; b.scrollIntoView({block: 'center'}); const r = b.getBoundingClientRect();
           return [r.x + r.width / 2, r.y + r.height / 2]; })()""")
         if not btn:
             return {"ok": False, "message": "Submit stayed disabled (the link was not accepted)", "form": state[:400],
@@ -83,13 +89,34 @@ async def _submit(campaign_url: str, post_url: str, item_id: str) -> dict:
         for k in ("mouseMoved", "mousePressed", "mouseReleased"):
             await tab.cmd("Input.dispatchMouseEvent", {"type": k, "x": btn[0], "y": btn[1], "button": "left",
                                                        "clickCount": 1})
-        await asyncio.sleep(8)
-        after = (await tab.js("document.body.innerText") or "")[:4000].lower()
-        proof = await _proof(tab, item_id)
-        if any(w in after for w in OK_WORDS) and not any(w in after for w in ("can't be used", "already submitted")):
-            return {"ok": True, "message": "submitted", "proof": proof}
-        bad = next((w for w in FAIL_WORDS if w in after), "no confirmation shown")
-        return {"ok": False, "message": f"no confirmation after Submit ({bad})", "proof": proof}
+        res = {}
+        for _ in range(10):
+            await asyncio.sleep(3)
+            still_open = await tab.js(FORM + "!!form()")
+            res = outcome(still_open, await tab.js("[...document.querySelectorAll('[role=dialog]')].map(d => d.innerText).join('\\n')"),
+                          await tab.js("document.body.innerText"))
+            if res.pop("final"):
+                break
+        return {**res, "proof": await _proof(tab, item_id)}
+
+
+def form_says(text: str | None) -> str:
+    """The form's own words without its fixed checklist, which always says "Not already submitted to a campaign" and
+    "2 older posts can't be submitted" (24 Dec: read as a refusal, so a good clip was never sent)."""
+    return "\n".join(x for x in (text or "").lower().splitlines()
+                     if not re.search(r"^\s*not already submitted|older posts? can't be submitted", x))
+
+
+def outcome(still_open: bool, dialog: str | None, page: str | None) -> dict:
+    """What the site shows after Submit. Only its own confirmation counts as submitted."""
+    bad = next((w for w in FAIL_WORDS if w in form_says(dialog)), "")
+    if bad:
+        return {"ok": False, "final": True, "message": f"no confirmation after Submit ({bad})"}
+    if still_open:
+        return {"ok": False, "final": False, "message": "no confirmation after Submit (the form stayed open)"}
+    if any(w in form_says(page) for w in OK_WORDS):
+        return {"ok": True, "final": True, "message": "submitted"}
+    return {"ok": False, "final": False, "message": "no confirmation after Submit (the form closed without one)"}
 
 
 async def _proof(tab, item_id: str) -> str:
