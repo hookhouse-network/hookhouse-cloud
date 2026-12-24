@@ -43,8 +43,9 @@ async def one(url: str) -> str:
                     if re.search(pattern, text):
                         break
                 return text
-            page = await wait_for(r"Submit clip|Join Campaign", 40)
-            await asyncio.sleep(3)
+            await wait_for(r"(?s)(Submit clip|Join Campaign).*Per 1K views", 40)
+            await asyncio.sleep(6)
+            page = await js("document.body.innerText") or ""
             name = (await js('(document.querySelector("h1,h2") || {}).innerText || document.title') or "")[:60]
             joined = "Submit clip" in (await js("document.body.innerText") or "")
             shut = SHUT.search(page)
@@ -60,6 +61,9 @@ async def one(url: str) -> str:
                         await cmd("Input.dispatchMouseEvent", {"type": k, "x": xy[0], "y": xy[1], "button": "left", "clickCount": 1})
                     joined = "Submit clip" in await wait_for(r"Submit clip", 45)
             body = await js("document.body.innerText") or ""
+            shut = SHUT.search(body)
+            if not joined and shut:
+                return f"{name} | joined: False | closed: {shut.group(0)}"
             i = body.find("Reference materials")
             materials = body[i:i + 300].replace("\n", " / ") if i >= 0 else ""
             links = await js('[...new Set([...document.querySelectorAll("a[href]")].map(a => a.href))]') or []
