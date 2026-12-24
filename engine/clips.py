@@ -620,12 +620,19 @@ def _card_start(cap, dur: float) -> float | None:
     return t if abs((dur - t) - KICK_OUTRO_S) <= 0.35 else None
 
 
+PHONE_CONTROLS_S = 3.5
+
+
 def content_end(video: Path, dur: float) -> float:
     """Where the stream picture ends: a Kick download's last 3 s are Kick's own outro card (flash, then 97% black).
     Detected from the picture, so other sources keep their full length."""
     try:
         import cv2
         cap = cv2.VideoCapture(str(video))
+        sides = sorted((cap.get(cv2.CAP_PROP_FRAME_WIDTH), cap.get(cv2.CAP_PROP_FRAME_HEIGHT)))
+        if sides[0] and sides[1] / sides[0] > 2.0 and dur > 4 * PHONE_CONTROLS_S:
+            cap.release()
+            return round(dur - PHONE_CONTROLS_S, 2)
         cap.set(cv2.CAP_PROP_POS_MSEC, max(0.0, dur - 1.5) * 1000)
         ok, f = cap.read()
         if ok and (cv2.cvtColor(f, cv2.COLOR_BGR2GRAY) < 25).mean() >= 0.95:
@@ -988,7 +995,7 @@ def make_clips(brain, source: str, channel: dict, campaign: dict | None = None, 
         full = ffmpeg.duration(video)
         dur = content_end(video, full)
         if dur < full:
-            log(f"  Kick's {full - dur:.1f} s outro card cut (the stream ends at {dur:.1f} s)")
+            log(f"  {full - dur:.1f} s cut from the end (Kick's outro card, or a phone's recording controls)")
         if dur < (ls.get("min") or 0):
             raise UnusableFootage(f"Highlight is {dur:.2f} s, under the campaign's {ls['min']} s minimum")
         log("Short highlight (a streamer's own clip): keeping it whole, writing its hook and title…")

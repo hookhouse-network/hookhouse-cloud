@@ -535,3 +535,16 @@ def test_a_briefs_limit_of_clips_per_creator_is_never_passed(tmp_path, monkeypat
     s = weekly.clip_state()
     assert len(s["pool"]["stream_clips"]) == 2 and weekly.clips_left("camp") == 0
     assert weekly.next_source("stream_clips", s["used"]) is None
+
+
+def test_a_phone_recordings_controls_are_cut_from_the_end(tmp_path):
+    import cv2
+    import numpy as np
+    from engine import clips
+    for name, (w, h), end in (("phone", (148, 320), 20 - clips.PHONE_CONTROLS_S), ("video", (180, 320), 20)):
+        p = tmp_path / f"{name}.mp4"
+        out = cv2.VideoWriter(str(p), cv2.VideoWriter_fourcc(*"mp4v"), 5, (w, h))
+        for _ in range(100):
+            out.write(np.full((h, w, 3), 160, np.uint8))
+        out.release()
+        assert clips.content_end(p, 20.0) == end

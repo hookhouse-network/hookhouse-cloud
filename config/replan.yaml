@@ -76,3 +76,9 @@ requests:
     reuse_footage:
       - "https://drive.google.com/file/d/1O20nEgOoIiFb39J0v2DJlg4jNGLZlcY2/view"
       - "https://drive.google.com/file/d/1DZL-sL4nsN-GEOvhlJ2WuiVIFwAiuo5j/view"
+  - id: "2026-12-24-true-hook-clean-end"
+    replace_scheduled: true
+    redo: [1226_0100_hot_take_hq_clip, 1226_0500_hot_take_hq_clip]
+    set:
+      1226_0100_hot_take_hq_clip: {clip_source: null}
+    note: "remake: other footage (the pitcher is not Coach RAC); the phone controls at the end are cut"

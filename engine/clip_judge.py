@@ -21,7 +21,11 @@ CHECKS = {
                      "not covering someone's eyes",
     "hook_concrete": "the HOOK tells a stranger one specific thing (a name, fact, event or quote) that makes sense with "
                      "no context; false for a vague mood line or a plain description of the picture",
-    "hook_true": "the HOOK is supported by the BRIEF, the SPEECH or the frames; false when nothing supports it",
+    "hook_true": "the HOOK is supported by the BRIEF, the SPEECH or the frames; false when nothing supports it, and false "
+                 "when it says a named person does something but the main person in the frames is someone else (another "
+                 "name or number on the shirt, another face)",
+    "clean_picture": "no frame shows a phone or computer interface, screen-recording controls, a player bar or an editing "
+                     "app's mark (the editor's \"Ad\" label, hook, captions and brand logo are fine)",
     "title_good": "the TITLE is true, correctly spelled and says what the video is about",
     "subject_clear": "a stranger who watches to the end knows which film, show, person, product or event this is",
     "worth_watching": "at least two frames show something striking, funny, tense, beautiful or surprising; name them "
@@ -56,6 +60,11 @@ def forbidden(brief: str) -> list[str]:
             out += re.findall(r"[\"“]([^\"”]{3,40})[\"”]", ln)
             out += re.findall(r"\bcall(?:ing)? (?:it|this|the \w+) (?:an? )?([\w-]{4,30})", ln, re.I)
     return list(dict.fromkeys(_plain(x) for x in out if _plain(x)))
+
+
+def unsupported_numbers(ours: str, known: str) -> list[str]:
+    said = set(re.findall(r"\d+", known.replace(",", "")))
+    return [n for n in dict.fromkeys(re.findall(r"\d+", ours.replace(",", ""))) if n not in said]
 
 
 def _plain(text: str) -> str:
@@ -142,14 +151,22 @@ def problems(it: dict, meta: dict, led) -> list[str]:
         return [f"{PREFIX}: {stuck}. Fix: start the clip where the speech starts"]
 
     campaign = db.get_campaign(db.connect(), str(meta["campaign"])) or {}
-    brief = str(campaign.get("brief") or campaign.get("rules") or "; ".join(campaign.get("other_rules") or []))
+    brief = "\n".join(str(x) for x in (campaign.get("brief") or "", campaign.get("rules") or
+                                       "; ".join(campaign.get("other_rules") or [])) if x)
     ours = f" {_plain(' '.join(str(meta.get(k) or '') for k in ('hook', 'title', 'caption', 'description')))} "
     said = [x for x in forbidden(brief) if f" {x} " in ours]
     if said:
         return [f"{PREFIX}: the brief forbids these words: {', '.join(said)}. Fix: write the hook, title and caption without them"]
 
+    speech = srt_text(folder, video.stem)[0]
+    made_up = unsupported_numbers(f"{meta.get('hook') or ''} {meta.get('title') or ''}",
+                                  f"{brief} {speech} {campaign.get('name') or ''}")
+    if made_up:
+        return [f"{PREFIX}: the hook or title says {', '.join(made_up)}, which neither the brief nor the speech says. Fix: "
+                "write it without that number"]
+
     def produce():
-        return watch(video, meta, brief, srt_text(folder, video.stem)[0])
+        return watch(video, meta, brief, speech)
     try:
         verdict = led.run_stage(it["id"], f"{PREFIX}:{version(it)}:watch-{tag(meta)}", produce,
                                 validate=lambda a: isinstance(a, dict) and set(CHECKS) <= set(a.get("checks") or {}))

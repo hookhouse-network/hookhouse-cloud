@@ -95,3 +95,9 @@ def test_the_judge_reads_the_hook_from_the_clip_record(tmp_path, monkeypatch):
 def test_a_new_hook_is_judged_again():
     from engine import clip_judge as cj
     assert cj.tag({"hook": "a", "title": "t"}) != cj.tag({"hook": "b", "title": "t"})
+
+
+def test_a_number_nobody_said_is_found():
+    from engine import clip_judge as cj
+    assert cj.unsupported_numbers("Coach RAC brings 90 mph heat", "Create hype edits. 9:16") == ["90"]
+    assert cj.unsupported_numbers("He made $1,500 at 15", "it paid 1500 dollars when I was 15") == []
