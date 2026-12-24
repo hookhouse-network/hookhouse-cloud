@@ -181,6 +181,17 @@ def after_post(it: dict, links: dict[str, str], campaign: dict, posted_at: float
     return res
 
 
+def due_times(now: float | None = None) -> str:
+    """When approved campaign clips go out in the next two days ("epoch,epoch"): the Worker starts a run at each, so the
+    clip is submitted inside the 30 minutes (24 Dec: a 19:00 clip waited for the 22:30 run)."""
+    from . import autopilot
+    from .publish import item_meta
+    now = now or time.time()
+    due = {int(autopilot._when(it).timestamp()) for _, it in autopilot.items(3, 1)
+           if it.get("status") == "approved" and item_meta(it).get("campaign")}
+    return ",".join(str(t) for t in sorted(due) if now - 1500 < t < now + 2 * 86400)
+
+
 def _notify(text: str) -> None:
     from .telegram_bot import send
     send(text)

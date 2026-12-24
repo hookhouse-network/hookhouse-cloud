@@ -877,6 +877,8 @@ def tick(log=_log, light: bool = False) -> None:
              ("book_pages", lambda: log("book pages: " + __import__("engine.cloud.book_farm", fromlist=["x"])
                                         .quota_pages(store, log=log))),
              # 19 Nov: the live dashboard (page + review-player previews) is the cloud's job again after the outage
+             ("due_clips", lambda: kv is not None and kv.put_if_changed("dash:due", __import__(
+                 "engine.campaign_submit", fromlist=["x"]).due_times(), refresh_s=6 * 3600)),
              ("dashboard", lambda: __import__("engine.pc_fallback", fromlist=["x"]).publish_dashboard(kv, log))]
     errors: dict[str, str] = {}
     _run_steps(steps, log, errors)

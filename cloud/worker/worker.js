@@ -427,11 +427,16 @@ export default {
     // 2) the day's scheduled runs, at Indian times (each slot once a day)
     const now = istNow();
     const slots = (env.TICK_SLOTS || "06:00,10:00,14:00,18:00,22:30,01:30").split(",").map(s => s.trim());
-    for (const s of slots) {
-      const key = `meta:tick:${now.day}:${s}`;
-      if (now.mins >= minsOf(s) && now.mins < minsOf(s) + 30 && !(await T.get(env, key))) {
-        if (await dispatch(env, "tick")) await T.put(env, key, "1", { expirationTtl: 3 * 86400 });
-      }
+    const wanted = slots.filter(s => now.mins >= minsOf(s) && now.mins < minsOf(s) + 30).map(s => `meta:tick:${now.day}:${s}`);
+    // 24 Dec: a campaign clip must be submitted within 30 minutes of going public, so each one gets a run at its time
+    const secs = Date.now() / 1000;
+    for (const t of ((await env.HH.get("dash:due")) || "").split(",").map(Number)) {
+      if (t && secs >= t && secs < t + 1500) wanted.push(`meta:due:${t}`);
+    }
+    const fresh = [];
+    for (const key of wanted) if (!(await T.get(env, key))) fresh.push(key);
+    if (fresh.length && await dispatch(env, "tick")) {
+      for (const key of fresh) await T.put(env, key, "1", { expirationTtl: 3 * 86400 });
     }
     // 18 Nov: one render a day made ~3 videos for 14 channels; RENDER_SLOT may now list several times
     for (const r of (env.RENDER_SLOT || "20:00").split(",").map(s => s.trim())) {

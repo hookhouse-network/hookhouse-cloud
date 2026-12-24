@@ -83,3 +83,16 @@ def test_the_forms_fixed_checklist_is_neither_a_refusal_nor_a_success():
     assert not refused["ok"] and refused["final"]
     assert not cs.outcome(False, "", "Joined\nSubmit clip")["ok"]
     assert cs.outcome(False, "Clip submitted", "Clip submitted")["ok"]
+
+
+def test_the_worker_is_told_when_each_campaign_clip_goes_out(monkeypatch):
+    from datetime import datetime, timezone
+    from engine import autopilot
+    now = 1798126000.0
+    at = lambda s: datetime.fromtimestamp(now + s, timezone.utc).isoformat()   # noqa: E731
+    plan = [{"id": "a", "status": "approved", "publish_at": at(3600)}, {"id": "b", "status": "approved", "publish_at": at(60)},
+            {"id": "c", "status": "made", "publish_at": at(60)}, {"id": "own", "status": "approved", "publish_at": at(90)},
+            {"id": "far", "status": "approved", "publish_at": at(5 * 86400)}]
+    monkeypatch.setattr(autopilot, "items", lambda *a: [("w", it) for it in plan])
+    monkeypatch.setattr("engine.publish.item_meta", lambda it: {} if it["id"] == "own" else {"campaign": "x"})
+    assert cs.due_times(now) == f"{int(now + 60)},{int(now + 3600)}"
