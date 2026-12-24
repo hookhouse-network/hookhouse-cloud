@@ -35,9 +35,10 @@ def supported(campaign_url: str) -> bool:
 
 def pick_link(links: dict[str, str], platforms: list[str] | None) -> str | None:
     """The first posted link on a platform the brief allows (YouTube first: Content Rewards tracks it best)."""
+    from .platforms import CAMPAIGN_NAMES
     allowed = [p.lower() for p in (platforms or [])] or ["youtube"]
     for p in ("youtube", "tiktok", "instagram", "x", "facebook"):
-        if p in allowed and links.get(p):
+        if (p in allowed or CAMPAIGN_NAMES.get(p) in allowed) and links.get(p):
             return links[p]
     return None
 

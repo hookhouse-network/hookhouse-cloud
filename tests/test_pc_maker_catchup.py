@@ -140,3 +140,30 @@ def test_a_cloud_remake_still_knows_it_is_a_remake(monkeypatch):
     runner.make_one("w", {"id": "a", "status": "redo"}, log=lambda m: None)
     runner.make_one("w", {"id": "a", "status": "planned"}, log=lambda m: None)
     assert seen == ["redo", "making"]
+
+
+def test_a_scheduled_upload_is_taken_back_only_before_it_is_public(tmp_path, monkeypatch):
+    import shutil
+    from datetime import timedelta
+    from engine import autopilot
+    from engine.config import CONFIG_DIR as REAL
+    cfg = tmp_path / "config"
+    cfg.mkdir()
+    (cfg / "replan.yaml").write_text("requests:\n  - {id: r3, redo: [a, b, c, d], replace_scheduled: true}\n", encoding="utf-8")
+    shutil.copy(REAL / "settings.yaml", cfg / "settings.yaml")
+    monkeypatch.setattr("engine.config.CONFIG_DIR", cfg)
+    state = {}
+    monkeypatch.setattr(autopilot, "_load", lambda: state)
+    monkeypatch.setattr(autopilot, "_update_state", lambda fn: fn(state) or state)
+    soon, past = ((autopilot._now() + timedelta(hours=h)).isoformat() for h in (2, -2))
+    its = {k: {"id": k, "channel": "x", "status": st, "youtube_id": "v" + k, "publish_at": at}
+           for k, st, at in (("a", "approved", soon), ("b", "approved", past), ("c", "posted", past), ("d", "approved", soon))}
+    monkeypatch.setattr(autopilot, "items", lambda *a: [("w", x) for x in its.values()])
+    monkeypatch.setattr(autopilot, "update_item", lambda s, i, **f: its[i].update(f))
+    monkeypatch.setattr("engine.campaign_submit.is_frozen", lambda it: False)
+    asked = []
+    monkeypatch.setattr("engine.publish.youtube_delete", lambda ch, v: asked.append(v) or v == "va")
+    runner.run_replans(log=lambda m: None)
+    assert asked == ["va", "vd"]
+    assert [its[k]["status"] for k in "abcd"] == ["redo", "approved", "posted", "approved"]
+    assert its["a"]["youtube_id"] is None and its["d"]["youtube_id"] == "vd"

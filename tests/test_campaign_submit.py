@@ -52,3 +52,10 @@ def test_a_submitted_post_is_frozen(monkeypatch):
     monkeypatch.setattr("engine.publish.youtube_delete", lambda *a: deleted.append(a) or True)
     msg = autopilot.decide("t", "reject")
     assert not deleted and "stays as posted" in msg
+
+
+def test_the_briefs_platform_names_match_the_posted_links():
+    links = {"youtube": "yt", "instagram": "ig"}
+    assert cs.pick_link(links, ["tiktok", "instagram_reels", "youtube_shorts"]) == "yt"
+    assert cs.pick_link(links, ["instagram_reels"]) == "ig"
+    assert cs.pick_link(links, ["tiktok"]) is None

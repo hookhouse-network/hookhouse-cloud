@@ -16,7 +16,7 @@ import re
 import sys
 import time
 import traceback
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from ..config import ROOT
@@ -377,6 +377,15 @@ def run_replans(log=_log) -> int:
             s["used"] = [u for u in s["used"] if u not in again]
             weekly.save_clip_state(s)
             log(f"footage to cut again: {len(again)}")
+        for s, it in autopilot.items(7, 14) if r.get("replace_scheduled") else []:
+            from ..campaign_submit import is_frozen
+            from ..publish import youtube_delete
+            if (it["id"] in redo and it["status"] == "approved" and it.get("youtube_id") and not is_frozen(it)
+                    and datetime.fromisoformat(it["publish_at"]) > autopilot._now()):
+                gone = youtube_delete(it["channel"], it["youtube_id"])
+                log(f"scheduled upload of {it['id']}: {'taken back' if gone else 'could not be taken back, it stays'}")
+                if gone:
+                    autopilot.update_item(s, it["id"], youtube_id=None, auto_approved=None, approved_at=None)
         for s, it in autopilot.items(7, 14) if fields else []:
             if it["id"] in fields and not it.get("youtube_id"):
                 autopilot.update_item(s, it["id"], **fields[it["id"]])
