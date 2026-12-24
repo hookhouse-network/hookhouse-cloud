@@ -522,3 +522,16 @@ def test_googles_limit_page_is_told_apart_from_a_private_file(tmp_path, monkeypa
     Page.text = "Sign in"
     with pytest.raises(RuntimeError, match="opened a web page"):
         clips.fetch_source("https://drive.google.com/file/d/abc/view", tmp_path)
+
+
+def test_a_briefs_limit_of_clips_per_creator_is_never_passed(tmp_path, monkeypatch):
+    _two_sources(tmp_path, monkeypatch)
+    from engine import clips, db
+    monkeypatch.setattr(db, "get_campaign", lambda conn, cid: {"id": cid, "brief": "Keep it public.\nMaximum 3 clips per creator."})
+    monkeypatch.setattr(clips, "make_clips", lambda *a, **k: (
+        tmp_path, [{"file": f"clip_0{n}.mp4", "gate": {"problems": []}} for n in (1, 2, 3, 4)]))
+    assert weekly.clips_left("camp") == 3
+    weekly._make_clip({}, {"id": "s1"}, None, {"id": "stream_clips"}, None, lambda *a: None)
+    s = weekly.clip_state()
+    assert len(s["pool"]["stream_clips"]) == 2 and weekly.clips_left("camp") == 0
+    assert weekly.next_source("stream_clips", s["used"]) is None

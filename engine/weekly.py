@@ -810,12 +810,25 @@ def _source_channel(src: dict) -> str | None:
     return None
 
 
+MAX_CLIPS = re.compile(r"\bmax(?:imum|\.)?\s*(?:of\s*)?(\d+)\s+(?:clips|videos|posts|submissions)\s+per\s+(?:creator|clipper|person|user|account)", re.I)
+
+
+def clips_left(campaign_id: str | None) -> int:
+    """How many more clips the campaign's brief accepts from one creator (99 when it names no limit)."""
+    if not campaign_id:
+        return 99
+    from . import db
+    c = db.get_campaign(db.connect(), campaign_id) or {}
+    m = MAX_CLIPS.search(str(c.get("brief") or c.get("materials") or ""))
+    return max(0, int(m.group(1)) - (clip_state().get("cut") or {}).get(campaign_id, 0)) if m else 99
+
+
 def next_source(channel_id: str, used: list[str]) -> dict | None:
     """The first unused source for this channel (or one not tied to any channel)."""
     loose = None
     busy = clip_state().get("busy") or {}
     for s in _read_sources():
-        if s["source"] in used or busy.get(s["source"], 0) > time.time():
+        if s["source"] in used or busy.get(s["source"], 0) > time.time() or not clips_left(s.get("campaign")):
             continue
         owner = _source_channel(s)
         if owner == channel_id:
@@ -865,6 +878,7 @@ def _make_clip(plan: dict, item: dict, brain, ch: dict, memory, log) -> tuple[st
     pool = [] if again else _live_pool(s["pool"].get(ch["id"], []))   # a remake never takes a spare clip instead
     tries = 0
     while not pool:
+        remake = bool(again)
         src, again = (again, None) if again else (next_source(ch["id"], s["used"]), None)
         if not src:
             raise NeedsSource("No clip footage left for this channel. Send /source <link> in Telegram or add a "
@@ -905,6 +919,11 @@ def _make_clip(plan: dict, item: dict, brain, ch: dict, memory, log) -> tuple[st
                 raise RuntimeError(f"{tries} footage clips in a row were held by the campaign gate")
             s = clip_state()
             continue
+        if campaign and not remake:
+            good = good[:clips_left(src["campaign"])]
+            s = clip_state()
+            s.setdefault("cut", {})[src["campaign"]] = (s.get("cut") or {}).get(src["campaign"], 0) + len(good)
+            save_clip_state(s)
         item["clip_source"] = src["source"]                      # the PC's done marker reports it to the cloud
         asset = f"{item.get('id', 'clip')}.zip"                   # the cloud runner uploads this folder under the item's name
         pool = [{"out_dir": str(out), "file": m["file"], "at": time.time(), "asset": asset} for m in good]

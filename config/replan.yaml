@@ -68,3 +68,11 @@ requests:
     replace_scheduled: true
     redo: [1226_0100_hot_take_hq_clip]
     note: "remake: the brief on the campaign page is read; the person it is about is named"
+  - id: "2026-12-24-with-the-brief"
+    replace_scheduled: true
+    redo: [1224_2230_hot_take_hq_clip, 1225_0500_hot_take_hq_clip, 1225_0630_hot_take_hq_clip, 1225_2230_hot_take_hq_clip, 1226_0100_hot_take_hq_clip, 1226_0500_hot_take_hq_clip]
+    note: "remake: the campaign brief is known now; the hook names Coach RAC and what he really does"
+  - id: "2026-12-24-alvaro-footage-back"
+    reuse_footage:
+      - "https://drive.google.com/file/d/1O20nEgOoIiFb39J0v2DJlg4jNGLZlcY2/view"
+      - "https://drive.google.com/file/d/1DZL-sL4nsN-GEOvhlJ2WuiVIFwAiuo5j/view"
