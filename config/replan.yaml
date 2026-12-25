@@ -102,3 +102,10 @@ requests:
         topic: "Shrinkflation: how a family cereal box went from 19.3 ounces to 18.1 ounces and hardly anyone noticed"
         angle: "Follow one cereal box: it stands as tall as before but got thinner from the side. General Mills family boxes went from 19.3 to 18.1 ounces. Name no other company and no other figure."
     note: "remake: only figures the sources give; the scenes show the real groceries"
+  - id: "2026-12-25-shrinkflation-taller-skinnier"
+    replace_scheduled: true
+    redo: [1225_2230_money_cheat_codes_short]
+    set:
+      1225_2230_money_cheat_codes_short:
+        angle: "Follow one cereal box from the factory to the kitchen table: in 2021 General Mills family boxes went from 19.3 to 18.1 ounces while the average price stayed $2.99. The new box was taller and skinnier, so it looked like more. Never say it kept its height. Name no other company and no other figure."
+    note: "remake: the new box was taller and skinnier, not the same height; two people react in most scenes"

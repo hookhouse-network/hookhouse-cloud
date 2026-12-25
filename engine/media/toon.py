@@ -18,7 +18,7 @@ MOODS = ("calm", "happy", "sad", "angry", "shock")
 PROPS = ("money", "coin", "box", "phone", "laptop", "server", "robot", "bulb", "bolt", "bill", "house", "truck", "cart",
          "lock", "clock", "chart_up", "chart_down", "contract", "fan", "card", "bag", "pizza", "trophy", "cereal", "chips", "bottle",
          "cookies")
-EVENTS = ("", "money_rain", "sparks", "blackout", "shrink")
+EVENTS = ("", "money_rain", "sparks", "blackout", "shrink", "slim")
 TIMES = ("day", "sunset", "night")
 FPS = 20
 LOOKS = 6
@@ -37,7 +37,8 @@ time: day | sunset | night
 actors: 0 to 3, each {{"role": one of {roles}, "act": one of {acts}, "mood": one of {moods}, "look": 0-5, "say": ""}}
 props: 0 to 2 of {props}. An actor with act "carry" needs "hold": the prop the line is about.
 crowd: 0, or 4 to 8 people behind the actors; crowd_act: stand | cheer | shock | sad
-event: "" | money_rain | sparks | blackout | shrink (the first prop gets smaller while we watch)
+event: "" | money_rain | sparks | blackout | shrink (the first prop gets smaller while we watch) | slim (it
+gets narrower but not shorter)
 sign: a big sign of at most 4 words taken from the line, best its number; "" when the line has no strong words
 
 Rules:
@@ -77,6 +78,25 @@ def _said(words: str, narration: str) -> bool:
     return not own or sum(w[:5] in heard for w in own) * 2 >= len(own)
 
 
+def _priced(words: str, narration: str) -> str:
+    """A price on screen keeps the currency sign it is written with in the line."""
+    return re.sub(r"(?<![$€£₹\d.,])\d[\d.,]*", lambda m: next(
+        (c + m[0] for c in "$€£₹" if c + m[0].rstrip(".,") in narration), m[0]), words)
+
+
+def dull(scenes: list[dict]) -> list[str]:
+    """Why a scene plan would bore: people alone in most lines, or one place for four lines in a row."""
+    out = []
+    pairs = sum(len(s["actors"]) > 1 for s in scenes)
+    if len(scenes) >= 4 and pairs * 2 < len(scenes):
+        out.append(f"only {pairs} of {len(scenes)} lines have two people who react to each other; at least half must")
+    for i in range(len(scenes) - 3):
+        if len({s["place"] for s in scenes[i:i + 4]}) == 1:
+            out.append(f"lines {i} to {i + 3} all happen in the same place; move some of them")
+            break
+    return out
+
+
 def _one(value, allowed: tuple, default: str) -> str:
     return value if isinstance(value, str) and value in allowed else default
 
@@ -93,7 +113,9 @@ def check(scene, narration: str, seed: int = 0) -> dict | None:
                        "mood": _one(a.get("mood"), MOODS, "calm"), "flip": k > 0,
                        "look": look % LOOKS if isinstance(look, int) else k, "hold": hold,
                        "say": say if say and len(say.split()) <= 5 and _said(say, narration) else ""})
-    sign = str(scene.get("sign") or "").strip()
+    sign = _priced(str(scene.get("sign") or "").strip(), narration)
+    for a in actors:
+        a["say"] = "" if _tokens(a["say"]) == _tokens(sign) else _priced(a["say"], narration)
     crowd = scene.get("crowd")
     props = [p for p in (scene.get("props") or []) if isinstance(p, str) and p in PROPS][:2]
     if not actors and not props:
@@ -137,6 +159,22 @@ def plan(brain, script: dict, log=print) -> bool:
     if not beats or len(scenes) < len(beats):
         log(f"  cartoon: only {len(scenes)}/{len(beats)} lines have a scene; made with pictures instead")
         return False
+    why = dull([scenes[i] for i in range(len(beats))])
+    if why:
+        log(f"  cartoon: planned again: {'; '.join(why)}")
+        try:
+            data, _ = brain.ask_json("writer", PROMPT.format(
+                places=" | ".join(PLACES), roles=" | ".join(ROLES), acts=" | ".join(ACTS), moods=" | ".join(MOODS),
+                props=" | ".join(PROPS), title=script.get("title", ""),
+                lines="\n".join(f"{i}: {b.get('narration', '')}" for i, b in enumerate(beats)))
+                + f"\nYour last plan was refused: {'; '.join(why)}.", temperature=0.6)
+            new = {s["i"]: check(s, beats[s["i"]].get("narration", ""), seed=s["i"]) for s in data["scenes"]
+                   if isinstance(s.get("i"), int) and 0 <= s["i"] < len(beats)}
+            new = {i: s for i, s in new.items() if s}
+            if len(new) == len(beats) and len(dull([new[i] for i in range(len(beats))])) < len(why):
+                scenes = new
+        except Exception as e:  # noqa: BLE001
+            log(f"  cartoon: second plan failed ({type(e).__name__}); keeping the first")
     for i, b in enumerate(beats):
         b["toon"], b["see"] = scenes[i], describe(scenes[i])
         b["visual"], b["chart"] = "toon", None

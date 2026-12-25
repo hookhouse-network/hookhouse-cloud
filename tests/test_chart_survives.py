@@ -70,6 +70,10 @@ def test_toon_scene_shows_only_what_is_said():
     quote = dict(base, actors=[{"role": "boss", "act": "talk", "say": "We cheated everyone"}])
     assert toon.check(quote, line)["actors"][0]["say"] == ""
     assert toon.check(dict(base, place="moon base"), line) is None
+    priced = toon.check(dict(base, sign="2.99", actors=[{"role": "boss", "act": "talk", "say": "2.99"}]), "It costs $2.99.")
+    assert priced["sign"] == "$2.99" and priced["actors"][0]["say"] == ""
+    alone, pair = dict(ok, actors=ok["actors"][:1], place="shop"), dict(ok, actors=ok["actors"][:1] * 2, place="shop")
+    assert len(toon.dull([alone] * 4)) == 2 and not toon.dull([pair, dict(pair, place="home"), pair, alone])
     assert toon.check({"place": "city", "actors": [], "props": []}, line) is None
 
 
