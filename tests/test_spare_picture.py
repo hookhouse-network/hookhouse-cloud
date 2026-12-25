@@ -70,3 +70,18 @@ def test_only_ai_pictures_are_kept_as_spares():
     assert not story._spare_ok({"source": "pixabay", "kind": "video"}, v)      # a wrong library clip stays out
     assert not story._spare_ok({"source": "wikimedia", "kind": "image"}, v)
     assert storyboard.check_photo({"path": None}, {"see": "x"}, "") is True    # nothing to check: as before
+
+
+@pytest.mark.parametrize("score, kind", [(0, "reuse"), (4, "reuse"), (5, "image"), (-1, "image")])
+def test_a_drawing_of_something_else_is_never_the_last_resort(monkeypatch, tmp_path, score, kind):
+    from engine.media import local_sd
+    local_sd.DROPPED.clear()
+    monkeypatch.setattr(story, "_photo_candidates", lambda q: [])
+    monkeypatch.setattr(story, "_cached", lambda kind, query, fn: [])
+    monkeypatch.setattr(storyboard, "scene", lambda *a, **k: {
+        "kind": "image", "path": str(tmp_path / "k.jpg"), "source": "ai_scene_local_sd", "match": 0.5,
+        "eyes": {"score": score, "text": False, "ok": False}})
+    beat = {"visual": "ai", "_prompt": "a bronze votive eye", "see": "a bronze votive eye", "narration": "x", "query": "votive"}
+    got = story.find_beat_visual(beat, 3.0, ["#000000"], tmp_path, 1, "en", "", set(), (1080, 1920), log=lambda *a: None)
+    assert got["kind"] == kind and bool(local_sd.DROPPED) == (kind == "reuse")
+    local_sd.DROPPED.clear()

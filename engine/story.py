@@ -2188,6 +2188,13 @@ def find_beat_visual(beat: dict, seconds: float, palette: list[str], work: Path,
     if beat.get("_prompt") and (beat.get("visual") != "scene" or lib_first) and not capped:   # none fits: draw it
         from . import storyboard
         got = storyboard.scene(beat, beat.get("_era", ""), size, log, i, faceless=_faceless(channel))
+        score = float(((got or {}).get("eyes") or {}).get("score", -1))
+        if 0 <= score < SPARE_MIN:                 # 25 Dec: 14 of 20 redrawn PC pictures went in with 0-4 of 10
+            log(f"  beat {i + 1}: the drawing shows something else (eyes {score:g}/10); not used")
+            if got.get("source") == "ai_scene_local_sd":
+                from .media import local_sd
+                local_sd.DROPPED.append("drawings that missed the scene")
+            got = None
         if got:
             if str(got.get("source") or "").startswith("ai_"):
                 used.add(f"{AI_MARK}{i}")
