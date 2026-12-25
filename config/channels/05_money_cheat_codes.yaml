@@ -39,7 +39,7 @@ style:
   hook_box: {bg: "#00C853", text: "#0E1116"}
   mood: clean, modern, charts
 hashtags: ["#money", "#finance", "#personalfinance"]
-content_rules: {no_financial_advice_claims: true, disclaimer: "Education only, not financial, investment or tax advice.", fact_check: true}
+content_rules: {no_financial_advice_claims: true, disclaimer: "Education only, not financial, investment or tax advice.", fact_check: true, sourced_numbers: true}
 affiliate: {store: amazon_com, label: "Books about {subject}", query: "{subject} book"}   # off until AMAZON_*_TAG is in .env (owner's own Associate account)
 catchphrase: "Now you know the cheat code."   # signature sign-off, end of long videos only (brand recall)
 # Research targets (owner, 11 Nov: 'follow your research'). Source: money_tech_explainers.md: 42-58 s, 170-200 wpm, visual change ~2.0 s, long shots <= 5.5 s

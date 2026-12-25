@@ -94,3 +94,11 @@ requests:
     set:
       1225_0630_hot_take_hq_clip: {campaign_submitted_at: 1798161177}
     note: "submitted from the PC at 06:42 IST: frozen"
+  - id: "2026-12-25-shrinkflation-true-figures"
+    replace_scheduled: true
+    redo: [1225_2230_money_cheat_codes_short]
+    set:
+      1225_2230_money_cheat_codes_short:
+        topic: "Shrinkflation: how a family cereal box went from 19.3 ounces to 18.1 ounces and hardly anyone noticed"
+        angle: "Follow one cereal box: it stands as tall as before but got thinner from the side. General Mills family boxes went from 19.3 to 18.1 ounces. Name no other company and no other figure."
+    note: "remake: only figures the sources give; the scenes show the real groceries"

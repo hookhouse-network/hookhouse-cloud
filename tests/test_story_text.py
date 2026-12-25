@@ -132,3 +132,26 @@ def test_on_screen_numbers_follow_the_narration():
     b3 = {"narration": "Ten seconds left.", "big_text": "10 SECONDS", "label": ""}
     story._sync_numbers(b3)
     assert b3["big_text"] == "10 SECONDS"
+
+
+def test_figures_without_a_source_are_reworded_where_the_channel_asks(monkeypatch):
+    claim = "Oreo cut its family pack from 19 to 14 ounces"
+
+    def check(brain, script, deep=False, news="", known=None):
+        loose = [c for c in script["claims"] if c == claim]
+        known.update({story._claim_key(c): ("no source" if c in loose else "") for c in script["claims"]})
+        return {"checked": True, "ok": True, "problems": [], "warnings": loose}
+
+    class Brain:
+        def ask_json(self, role, prompt, **kw):
+            assert claim in prompt
+            return {"edits": [{"i": 0, "old": "Oreo went from 19 ounces to 14", "new": "The cookie pack got lighter"}],
+                    "claims": ["Cookie packs got lighter"]}, None
+    monkeypatch.setattr(story, "fact_check", check)
+    script = {"beats": [{"narration": "Oreo went from 19 ounces to 14."}], "claims": [claim]}
+    rules = {"content_rules": {"sourced_numbers": True}}
+    out = story.check_and_fix(Brain(), rules, script, "t", "short", log=lambda m: None)
+    assert out["beats"][0]["narration"] == "The cookie pack got lighter."
+    assert not out["_fact_check"]["warnings"] and claim not in out["claims"]
+    kept = story.check_and_fix(Brain(), {}, script, "t", "short", log=lambda m: None)
+    assert kept["beats"][0]["narration"] == "Oreo went from 19 ounces to 14."

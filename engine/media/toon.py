@@ -16,8 +16,9 @@ ROLES = ("boss", "worker", "engineer", "seller", "banker", "scientist", "custome
 ACTS = ("stand", "talk", "point", "think", "shock", "cheer", "sad", "wave", "walk", "run", "type", "phone", "carry")
 MOODS = ("calm", "happy", "sad", "angry", "shock")
 PROPS = ("money", "coin", "box", "phone", "laptop", "server", "robot", "bulb", "bolt", "bill", "house", "truck", "cart",
-         "lock", "clock", "chart_up", "chart_down", "contract", "fan", "card", "bag", "pizza", "trophy")
-EVENTS = ("", "money_rain", "sparks", "blackout")
+         "lock", "clock", "chart_up", "chart_down", "contract", "fan", "card", "bag", "pizza", "trophy", "cereal", "chips", "bottle",
+         "cookies")
+EVENTS = ("", "money_rain", "sparks", "blackout", "shrink")
 TIMES = ("day", "sunset", "night")
 FPS = 20
 LOOKS = 6
@@ -36,7 +37,7 @@ time: day | sunset | night
 actors: 0 to 3, each {{"role": one of {roles}, "act": one of {acts}, "mood": one of {moods}, "look": 0-5, "say": ""}}
 props: 0 to 2 of {props}. An actor with act "carry" needs "hold": the prop the line is about.
 crowd: 0, or 4 to 8 people behind the actors; crowd_act: stand | cheer | shock | sad
-event: "" | money_rain | sparks | blackout
+event: "" | money_rain | sparks | blackout | shrink (the first prop gets smaller while we watch)
 sign: a big sign of at most 4 words taken from the line, best its number; "" when the line has no strong words
 
 Rules:
@@ -44,6 +45,9 @@ Rules:
 - Something changes from each line to the next: the place, who is there, or what they do.
 - At least half of the lines have 2 or 3 actors who react to each other: one wins, one loses; one asks, one refuses.
 - An actor's act and mood show the feeling of the line. Use "stand" at most twice in the video.
+- The first prop is the very thing the line talks about: a cereal box is cereal, a drink is bottle. Use the plain box
+  only for parcels.
+- A line where something gets smaller or is cut has the event shrink, with that thing as the first prop.
 - A sign on about half of the lines. A number on a sign must be spoken in that line.
 - "say" is a speech bubble of at most 5 words taken from the line, on at most 3 lines. Never put words in the mouth of
   a real person or company.

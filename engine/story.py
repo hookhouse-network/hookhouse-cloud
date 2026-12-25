@@ -871,8 +871,32 @@ def check_and_fix(brain, channel: dict, script: dict, topic: str, fmt: str, memo
         script, verdict = best
     if verdict.get("checked") and verdict.get("problems"):
         script, verdict = _delete_wrong(brain, script, verdict, deep, log, news=news, known=known)
+    if verdict.get("checked") and (channel.get("content_rules") or {}).get("sourced_numbers"):
+        script, verdict = _soften_numbers(brain, script, verdict, deep, log, news=news, known=known)
     script["_fact_check"] = verdict
     return script
+
+
+def _soften_numbers(brain, script: dict, verdict: dict, deep: bool, log=print, news: str = "",
+                    known: dict | None = None) -> tuple[dict, dict]:
+    """A figure the sources do not mention is not spoken as a fact: its line keeps the point without the figure and
+    the company. Kept only when the new check is better."""
+    known = {} if known is None else known
+    loose = [str(c) for c in script.get("claims") or [] if known.get(_claim_key(c)) and re.search(r"\d", str(c))]
+    if not loose:
+        return script, verdict
+    log(f"Fact-check: figures without a source, reworded: {loose}")
+    try:
+        soft, applied = fix_script(brain, copy.deepcopy(script), loose, prompt=SOFTEN_PROMPT, bad=loose)
+        after = fact_check(brain, soft, deep=deep, news=news, known=known) if applied else verdict
+    except Exception as e:  # noqa: BLE001
+        log(f"Fact-check: rewording failed ({type(e).__name__}: {str(e)[:80]})")
+        return script, verdict
+    if applied and _fc_better(after, verdict):
+        log(f"Fact-check: {applied} line(s) reworded")
+        return soft, after
+    log("Fact-check: rewording did not help; keeping the draft")
+    return script, verdict
 
 
 def _say_known(script: dict, known: dict, log=print) -> None:
@@ -1324,6 +1348,16 @@ Fix each wrong detail with the smallest change that makes it match the sources, 
 If the sources disagree with each other (different numbers, dates or names for the same thing), do NOT pick one:
 replace it with a safe statement every source supports (e.g. "over 1,000 times the pressure at the surface").
 Keep the same language and style. Return ONLY JSON:
+{{"edits": [{{"i": 0, "old": "exact words copied from that line", "new": "replacement words"}}],
+"claims": ["{claims_rule}"]}}"""
+SOFTEN_PROMPT = """The sources do not mention these details of a video script, so it may not state them as facts:
+{problems}
+Script lines (index: narration):
+{lines}
+Reword every line that states one of them: take out the figure, the year and the company or brand name, and keep the
+point as something the viewer can see for themselves (e.g. "the bag looks the same but holds fewer chips"). Never
+bring in another figure, year, company or motive. Keep each line about as long as it was, same language and style.
+Return ONLY JSON:
 {{"edits": [{{"i": 0, "old": "exact words copied from that line", "new": "replacement words"}}],
 "claims": ["{claims_rule}"]}}"""
 CLAIMS_ALL = "the corrected full list of factual claims, one per line"
