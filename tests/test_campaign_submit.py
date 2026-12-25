@@ -121,3 +121,26 @@ def test_the_brands_note_is_read_against_the_clip_before_it_is_confirmed(monkeyp
     assert not cs.note_followed("n", "yt", "i1", Brain({"followed": False, "why": "no tag"}))[0]
     assert not cs.note_followed("n", "yt", "i1", Brain(RuntimeError("no model")))[0]
     assert not cs.note_followed("n", "yt", "gone", Brain({"followed": True}))[0]
+
+
+def test_a_rehearsal_stops_before_submit_and_reports_a_problem_early(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from engine import autopilot
+    at = lambda h: (datetime.now(timezone.utc) + timedelta(hours=h)).isoformat()   # noqa: E731
+    base = {"status": "approved", "youtube_id": "y", "channel": "hot_take_hq"}
+    plan = [{**base, "id": "soon", "publish_at": at(3)}, {**base, "id": "same_camp", "publish_at": at(5)},
+            {**base, "id": "past", "publish_at": at(-1)}]
+    state, calls, told = {}, [], []
+    monkeypatch.setattr(autopilot, "items", lambda *a: [("w", it) for it in plan])
+    monkeypatch.setattr(autopilot, "_load", lambda: state)
+    monkeypatch.setattr(autopilot, "_update_state", lambda fn: fn(state))
+    monkeypatch.setattr("engine.publish.item_meta", lambda it: {"campaign": "rac"})
+    monkeypatch.setattr("engine.db.connect", lambda *a: None)
+    monkeypatch.setattr("engine.db.get_campaign", lambda c, i: {"url": "https://contentrewards.com/c/campaigns/1"})
+    monkeypatch.setattr("engine.heal.report", lambda *a, **k: told.append(a))
+
+    def fake(url, post, item, press=True):
+        calls.append((item, press))
+        return {"ok": False, "message": "the submit form did not open"}
+    assert cs.rehearse(lambda m: None, fake) == 1 and calls == [("soon", False)] and "did not open" in told[0][1]
+    assert cs.rehearse(lambda m: None, fake) == 0

@@ -90,3 +90,7 @@ requests:
     set:
       1224_2230_hot_take_hq_clip: {campaign_submitted_at: 1798132393}
     note: "submitted from the PC at 22:43 IST: frozen"
+  - id: "2026-12-25-rac-submitted"
+    set:
+      1225_0630_hot_take_hq_clip: {campaign_submitted_at: 1798161177}
+    note: "submitted from the PC at 06:42 IST: frozen"

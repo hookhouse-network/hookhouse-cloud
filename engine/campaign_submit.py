@@ -47,15 +47,17 @@ def pick_link(links: dict[str, str], platforms: list[str] | None) -> str | None:
     return None
 
 
-async def _submit(campaign_url: str, post_url: str, item_id: str) -> dict:
+async def _submit(campaign_url: str, post_url: str, item_id: str, press: bool = True) -> dict:
     from . import kick
     async with kick._Tab(campaign_url) as tab:
         await asyncio.sleep(12)
         if not await tab.js("document.body.innerText.includes('Submit clip')"):
             return {"ok": False, "message": "the campaign page shows no 'Submit clip' (not joined or signed out)"}
-        await tab.click_text("Submit clip")
         filled, note = False, ""
-        for _ in range(12):
+        for n in range(12):
+            if n % 4 == 0:
+                await kick._dismiss(tab)
+                await tab.click_text("Submit clip")
             await asyncio.sleep(2)
             hold = await tab.js("""(() => { const b = [...document.querySelectorAll('[role=dialog] button')]
               .find(e => e.offsetParent !== null && /hold to confirm/i.test(e.innerText || '')); if (!b) return null;
@@ -85,7 +87,10 @@ async def _submit(campaign_url: str, post_url: str, item_id: str) -> dict:
             if filled:
                 break
         if not filled:
-            return {"ok": False, "message": "the submit form has no clip link field", "proof": await _proof(tab, item_id)}
+            shows = await tab.js("""[...document.querySelectorAll('[role=dialog]')].map(d => d.innerText).join(' / ')
+              || document.body.innerText""") or ""
+            return {"ok": False, "message": "the submit form did not open; the page shows: " + " ".join(shows.split())[:300],
+                    "proof": await _proof(tab, item_id)}
         await asyncio.sleep(4)
         await tab.js("""(() => { const c = [...document.querySelectorAll('input[type=checkbox]')]
           .find(e => e.offsetParent !== null && /requirements/i.test((e.labels && e.labels[0] && e.labels[0].innerText) || ''));
@@ -103,6 +108,8 @@ async def _submit(campaign_url: str, post_url: str, item_id: str) -> dict:
         if not btn:
             return {"ok": False, "message": "Submit stayed disabled (the link was not accepted)", "form": state[:400],
                     "proof": await _proof(tab, item_id)}
+        if not press:
+            return {"ok": True, "message": "ready: only Submit is left to press", "proof": await _proof(tab, item_id)}
         for k in ("mouseMoved", "mousePressed", "mouseReleased"):
             await tab.cmd("Input.dispatchMouseEvent", {"type": k, "x": btn[0], "y": btn[1], "button": "left",
                                                        "clickCount": 1})
@@ -188,21 +195,59 @@ async def _proof(tab, item_id: str) -> str:
         return ""
 
 
-def submit(campaign_url: str, post_url: str, item_id: str = "", runner=None) -> dict:
+def submit(campaign_url: str, post_url: str, item_id: str = "", runner=None, press: bool = True) -> dict:
     if not supported(campaign_url):
         return {"ok": False, "message": "no submit adapter for this marketplace yet"}
     from .core.where import in_runner
     from .kick import _run_hard
-    run = runner or (lambda: _submit(campaign_url, post_url, item_id))
+    run = runner or (lambda: _submit(campaign_url, post_url, item_id, press))
     try:
         if runner is None and in_runner():
             from .cloud.browser_session import start_cloud_chrome
             from .cloud.store import Store
             if not start_cloud_chrome(Store()):
                 return {"ok": False, "message": "the cloud browser did not start"}
-        return _run_hard(run, 120)
+        res = _run_hard(run, 120)
+        if in_runner() and res.get("proof") and not res.get("ok"):
+            _keep_proof(res["proof"], item_id)
+        return res
     except Exception as e:  # noqa: BLE001 - reported to the owner by after_post
         return {"ok": False, "message": f"{type(e).__name__}: {str(e)[:160]}"}
+
+
+def _keep_proof(path: str, item_id: str) -> None:
+    """A cloud run's disk is gone after it: a failure's screenshot goes to the private store."""
+    try:
+        from .cloud import media
+        from .cloud.store import Store
+        Store().put(media.TAG, f"proof-{item_id or 'clip'}.png", Path(path).read_bytes())
+    except Exception as e:  # noqa: BLE001 - the submission result matters more than its picture
+        print(f"campaign submit: screenshot not kept ({type(e).__name__})")
+
+
+def rehearse(log=print, submitter=None) -> int:
+    """Once a day per campaign with a clip due in the next 24 h: everything up to pressing Submit, so a changed form or
+    a new note is known before the 30 minutes start."""
+    from . import autopilot, db, heal
+    from .publish import item_meta
+    now, done, n = time.time(), autopilot._load().get("submit_rehearsed", {}), 0
+    for _, it in sorted(autopilot.items(1, 1), key=lambda x: x[1].get("publish_at") or ""):
+        if it.get("status") != "approved" or not it.get("youtube_id") or not 0 < autopilot._when(it).timestamp() - now < 86400:
+            continue
+        camp = item_meta(it).get("campaign")
+        if not camp or now - float(done.get(camp) or 0) < 20 * 3600:
+            continue
+        url = (db.get_campaign(db.connect(), camp) or {}).get("url") or ""
+        if not supported(url):
+            continue
+        done[camp] = now
+        autopilot._update_state(lambda st, c=camp: st.setdefault("submit_rehearsed", {}).__setitem__(c, now))
+        res = (submitter or submit)(url, f"https://www.youtube.com/shorts/{it['youtube_id']}", it["id"], press=False)
+        log(f"submit rehearsal {it['id']}: {res.get('message')}")
+        if not res.get("ok"):
+            heal.report("campaign_submit", f"rehearsal: {res.get('message')}", channel=it.get("channel") or "")
+        n += 1
+    return n
 
 
 def after_post(it: dict, links: dict[str, str], campaign: dict, posted_at: float | None = None, submitter=None,
