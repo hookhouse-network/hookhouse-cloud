@@ -32,7 +32,13 @@ jobs:
       models: read
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup       # normally 30 s; 25 Dec: it hung for 30 min and held every run behind it
+        id: setup
+        timeout-minutes: 4
+        continue-on-error: true
       - uses: ./.github/actions/setup
+        if: steps.setup.outcome != 'success'
+        timeout-minutes: 12
       - name: Run
         # a message/tap only needs the inbox (18 Nov: full ticks for every tap used ~1,500 of the 2,000 free minutes)
         run: python cli.py cloud tick ${{ github.event.action == 'inbox' && '--light' || '' }}
