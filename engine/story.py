@@ -11,6 +11,7 @@ import copy
 import json
 import math
 import re
+import shutil
 import time
 from pathlib import Path
 
@@ -2540,6 +2541,8 @@ def rank_heroes(script: dict) -> list[Path]:
     for bi, b in enumerate(script.get("beats", [])):
         vis = b.get("_visual", {})
         path = vis.get("path")
+        if vis.get("source") == "toon" and path and Path(path).with_suffix(".jpg").exists():
+            vis, path = dict(vis, kind="image"), str(Path(path).with_suffix(".jpg"))
         if vis.get("kind") != "image" or not path or not Path(path).exists() or "graphic_" in Path(path).name:
             continue
         meta = f"{vis.get('credit', '')} {vis.get('text', '')} {b.get('query', '')}"
@@ -2604,6 +2607,19 @@ def _v3_frame(vis: dict) -> str:
     if DOCUMENT_HINT.search(text) or min(w, h) < 650 or w / max(h, 1) > 2.3 or h / max(w, 1) > 2.6:
         return "card"
     return "parallax"
+
+
+def _toon_clips(channel: dict, script: dict, beats: list, starts: list, durations: list, total: float, size, work: Path,
+                log=print) -> list:
+    """One cartoon clip per beat (media/toon.py), or [] for a video told with pictures. The first sign is the hook."""
+    if not beats or not all(b.get("toon") for b in beats):
+        return []
+    from .media import toon
+    if script.get("hook_text"):
+        beats[0]["toon"] = dict(beats[0]["toon"], sign=str(script["hook_text"]).upper())
+    ends = [starts[i + 1] if i + 1 < len(beats) else total for i in range(len(beats))]
+    clips = toon.record(channel, [(b["toon"], e - s + 0.3) for b, s, e in zip(beats, starts, ends)], size, work, log)
+    return clips
 
 
 def _picture_stop(beats: list[dict], out_dir: Path) -> None:
@@ -2849,12 +2865,19 @@ def render(channel: dict, script: dict, out_dir: Path, fmt: str = "short", log=p
     last_visual, found, reuse_count = None, [], {}
     shot_uses: dict[str, int] = {}                  # v3: how many shots each picture has filled (max 2)
     graphics_used, max_graphics = 0, max(2, round(0.3 * len(beats)))
-    pool = topic_pool(script)
+    toons = _toon_clips(channel, script, beats, starts, durations, total, size, work, log) if fmt == "short" else []
+    hook_in_card = bool(toons and script.get("hook_text"))
+    if toons:
+        import dataclasses
+        look = dataclasses.replace(look, vignette=0.0, grain=0.0, contrast=1.0, saturation=1.0, teal_orange=0.0,
+                                   warmth=0.0, tint=(0.0, 0.0, 0.0))
+    pool = [] if toons else topic_pool(script)
     for i, (b, st, d) in enumerate(zip(beats, starts, durations)):
         end = st + d if i + 1 < len(beats) else total
         t_beat = time.time()
-        vis = None
-        names0 = _subject_names(script) if (i == 0 and v3 and channel["id"] not in NO_FACES
+        vis = {"kind": "video", "path": toons[i], "frame": "whole", "credit": "", "source": "toon", "graphic": True,
+               "match": 1.0} if toons else None
+        names0 = _subject_names(script) if (vis is None and i == 0 and v3 and channel["id"] not in NO_FACES
                                             and b.get("shot", "real") == "real") else []
         if names0:
             # MrBeast/first-frame rule: the opening shot shows the named subject (a generic "old film reel" query
@@ -2990,7 +3013,7 @@ def render(channel: dict, script: dict, out_dir: Path, fmt: str = "short", log=p
             n_sub = min(n_sub, 4) if v3 else 1     # a long clip is cut into re-framed parts (research cut pace)
         if vis.get("graphic"):                     # a graphic: re-frame cuts at the channel's pace (max 3)
             n_sub = max(1, min(3, round((end - st) / shot_s)))
-            if channel["id"] == "money_cheat_codes" and fmt == "short":
+            if channel["id"] == "money_cheat_codes" and fmt == "short" and not toons:
                 quiet.append((st, end))            # money spec: no captions while a number card is on screen
         if vis.get("source") == "chart":           # an animated chart plays once, whole: it has its own motion, and
             n_sub = 1                              # its labels carry the words (captions would sit on the bars)
@@ -3112,7 +3135,7 @@ def render(channel: dict, script: dict, out_dir: Path, fmt: str = "short", log=p
     # 4. Sound: voice + effects + our own music bed (ducked under the voice)
     log("Audio: voice, sound effects, music")
     voice48 = to_48k(narration, work / "narration_48k.wav")
-    if v3 and fmt == "short" and channel["id"] == "money_cheat_codes" and len(shots) > 3:
+    if v3 and fmt == "short" and channel["id"] == "money_cheat_codes" and len(shots) > 3 and not toons:
         import dataclasses                         # money spec B: the last shot returns to the opening card (loop)
         shots[-1] = dataclasses.replace(shots[-1], kind=shots[0].kind, path=shots[0].path, frame=shots[0].frame,
                                         crop_zoom=1.0, offset=0.0, punches=[])
@@ -3225,7 +3248,7 @@ def render(channel: dict, script: dict, out_dir: Path, fmt: str = "short", log=p
                     max_words=2 if fmt == "short" else 4, max_chars=16 if fmt == "short" else 30)
     final = out_dir / "video.mp4"
     mascot = None
-    if v3 and style.get("mascot"):                 # recurring channel character (e.g. Penny on Money Cheat Codes)
+    if v3 and style.get("mascot") and not toons:                 # recurring channel character (e.g. Penny on Money Cheat Codes)
         from .media.mascot import Mascot, mouth_track
         mc = style["mascot"]
         portrait = size[1] > size[0]
@@ -3270,6 +3293,9 @@ def render(channel: dict, script: dict, out_dir: Path, fmt: str = "short", log=p
     log("Thumbnails")
     try:
         meta["thumbnails"] = [str(p) for p in make_thumbnails(channel, script, out_dir, fmt=fmt)]
+        if toons:
+            for name in ("cover_vertical.jpg", "reel_cover.jpg"):
+                shutil.copyfile(Path(toons[0]).with_suffix(".jpg"), out_dir / name)
     except Exception as e:          # a thumbnail problem must not lose the finished video
         log(f"  thumbnail error: {e}")
     (out_dir / "upload.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
@@ -3375,6 +3401,9 @@ def _writing_plan(channel: dict, topic: str | None, fmt: str, log=print) -> dict
             log(f"Script: reference notes skipped ({type(e).__name__})")
         if ref["rule"]:
             extra = "\n".join(x for x in (extra, ref["rule"]) if x)
+    if fmt == "short" and channel.get("toon"):
+        from .media.toon import WRITER_RULE
+        extra = "\n".join(x for x in (extra, WRITER_RULE) if x)
     if fmt == "short" and _photos_only_now(channel):
         extra = "\n".join(x for x in (extra, PHOTOS_ONLY_RULE) if x)
         log("Script: no AI pictures right now; written for real photos (no charts, no text-only lines)")
@@ -3408,6 +3437,8 @@ def kept_needs_photo_rewrite(channel: dict, script: dict | None, fmt: str = "sho
 def _photos_only_now(channel: dict) -> bool:
     """A photo-library channel (settings outage_library_channels) while no AI picture source can draw."""
     from .config import settings
+    if channel.get("toon"):
+        return False
     try:
         if channel.get("id") not in (settings().get("outage_library_channels") or []):
             return False
@@ -3775,6 +3806,12 @@ def make(brain, channel: dict, topic: str | None = None, fmt: str = "short", scr
             for k in ("see", "see2", "_prompt", "_prompt2", "shot", "cast", "action", "_era"):     # plan) is planned again as photos
                 b.pop(k, None)
         log("  storyboard: the kept shots were planned for drawings or by an older photo plan; planning real photos")
+    if channel.get("toon") and fmt == "short" and not all(b.get("toon") for b in script.get("beats") or []):
+        from .media import toon
+        if brain is None:
+            from .brain import Brain
+            brain = Brain()
+        toon.plan(brain, script, log)
     if storyboard.enabled(channel) and not all(b.get("see") for b in script.get("beats") or []):
         if brain is None:
             from .brain import Brain

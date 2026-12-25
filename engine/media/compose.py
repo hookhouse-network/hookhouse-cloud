@@ -334,6 +334,8 @@ class ShotRenderer:
             raw = self.grade(self._video_frame(t))
             if s.frame == "card":
                 return self._card_frame(t, raw)
+            if s.frame == "whole":
+                return cv2.resize(raw, (self.W, self.H), interpolation=cv2.INTER_AREA)
             if s.frame == "graphic":
                 return self._gentle(cv2.resize(raw, (self.W, self.H), interpolation=cv2.INTER_AREA), t)
             src = _cover(raw, int(self.W * 1.12) // 2 * 2, int(self.H * 1.12) // 2 * 2)

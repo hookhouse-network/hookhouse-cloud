@@ -39,3 +39,8 @@ manual:
     kind: topics
     what: "topics moved from box office, budgets and industry debates to 3 documented behind-the-scenes facts about famous Hindi films and web series (topic_style + hints)"
     since: "2026-12-05 22:30"
+  - id: money_acted_cartoons
+    channel: money_cheat_codes
+    kind: format
+    what: "Shorts are acted cartoons (engine/media/toon.py): bright scenes where characters act out every line, instead of AI pictures and stock clips"
+    since: "2026-12-25 14:23"

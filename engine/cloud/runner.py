@@ -664,7 +664,8 @@ def _storyboarded(channel_id: str) -> bool:
     from .. import storyboard
     from ..config import channel
     try:
-        return storyboard.enabled(channel(channel_id))
+        ch = channel(channel_id)
+        return storyboard.enabled(ch) and not ch.get("toon")
     except Exception as _swallowed:  # noqa: BLE001
         noted("cloud/runner.py:553", _swallowed)
         return False

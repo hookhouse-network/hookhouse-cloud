@@ -58,3 +58,36 @@ def test_up_to_three_charts_each_of_its_own_type(tmp_path, monkeypatch):
 def test_the_writer_may_plan_up_to_three_charts():
     src = Path(story.__file__).read_text(encoding="utf-8")
     assert '"chart" up to 3 times' in src and '"chart" at most once' not in src
+
+
+def test_toon_scene_shows_only_what_is_said():
+    from engine.media import toon
+    line = "Amazon is spending one hundred billion dollars on data centers."
+    base = {"place": "factory", "actors": [{"role": "boss", "act": "cheer", "mood": "happy", "look": 9}], "props": ["money", "dragon"]}
+    ok = toon.check(dict(base, sign="100 billion"), line)
+    assert ok["sign"] == "100 BILLION" and ok["props"] == ["money"] and 0 <= ok["actors"][0]["look"] < toon.LOOKS
+    assert toon.check(dict(base, sign="500 billion"), line)["sign"] == ""
+    quote = dict(base, actors=[{"role": "boss", "act": "talk", "say": "We cheated everyone"}])
+    assert toon.check(quote, line)["actors"][0]["say"] == ""
+    assert toon.check(dict(base, place="moon base"), line) is None
+    assert toon.check({"place": "city", "actors": [], "props": []}, line) is None
+
+
+def test_toon_plan_needs_a_scene_for_every_line():
+    from engine.media import toon
+    scene = {"place": "shop", "actors": [{"role": "seller", "act": "sad", "mood": "sad", "look": 1}]}
+
+    class Brain:
+        def __init__(self, known):
+            self.known = known
+
+        def ask_json(self, *_a, **_k):
+            return {"scenes": [dict(scene, i=i) for i in self.known]}, None
+
+    beats = lambda: [{"narration": "The shop is empty.", "visual": "photo"}, {"narration": "Nobody buys.", "visual": "chart"}]
+    script = {"beats": beats()}
+    assert toon.plan(Brain([0, 1]), script, log=lambda *_: None)
+    assert all(b["visual"] == "toon" and b["toon"] and b["see"] for b in script["beats"])
+    script = {"beats": beats()}
+    assert not toon.plan(Brain([0]), script, log=lambda *_: None)
+    assert [b["visual"] for b in script["beats"]] == ["photo", "chart"]
