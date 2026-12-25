@@ -113,3 +113,10 @@ requests:
     set:
       1225_2230_hot_take_hq_clip: {campaign_submitted_at: 1798218823, status: posted, posted_at: 1798218000, campaign_post_url: "https://www.youtube.com/shorts/GxW4Ix9lLss"}
     note: "submitted from the PC at 22:43 IST: frozen"
+  - id: "2026-12-25-rac-3-submitted-step-1"
+    set:
+      1225_2230_hot_take_hq_clip: {campaign_submitted_at: 1798218823, status: made}
+  - id: "2026-12-25-rac-3-submitted-step-2"
+    set:
+      1225_2230_hot_take_hq_clip: {campaign_submitted_at: 1798218823, status: posted, posted_at: 1798218000, campaign_post_url: "https://www.youtube.com/shorts/GxW4Ix9lLss"}
+    note: "submitted from the PC at 22:43 IST: frozen"
