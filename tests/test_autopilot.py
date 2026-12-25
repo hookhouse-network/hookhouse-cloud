@@ -135,3 +135,19 @@ def test_a_video_out_of_remakes_is_set_aside_not_retried_forever(env, monkeypatc
     got = _item()
     assert got["status"] == "missed" and "after 1 remake" in got["gate_note"]
     assert any("set aside" in t for t in env["sent"])
+
+
+def test_a_video_finished_days_after_its_slot_gets_a_new_one(env, monkeypatch):
+    import time
+    monkeypatch.setenv("TELEGRAM_CHAT_ID", "42")
+    old, new = (env["now"] - timedelta(days=4)).isoformat(), (env["now"] + timedelta(hours=6)).isoformat()
+    plan = weekly.load_plan("2099-01-05")
+    base = dict(plan["items"][0], publish_at=old)
+    plan["items"] = [dict(base, id="late", made_at=time.time() - 3600), dict(base, id="ancient", made_at=time.time() - 20 * 86400),
+                     dict(base, id="asked", made_at=time.time() - 3600), dict(base, id="redo", status="redo", made_at=time.time())]
+    (weekly.WEEKS_DIR / "2099-01-05" / "plan.json").write_text(json.dumps(plan))
+    monkeypatch.setattr(autopilot, "next_free_slot", lambda start, it: new)
+    monkeypatch.setattr(autopilot, "asked_current", lambda s, it: it["id"] == "asked")
+    autopilot._missed(print)
+    assert {x["id"]: x["publish_at"] for x in weekly.load_plan("2099-01-05")["items"]} == {
+        "late": new, "ancient": old, "asked": old, "redo": old}

@@ -38,7 +38,7 @@ def test_a_paused_channels_long_remake_is_dropped_quietly(monkeypatch):
     redo = {"id": "1203_0630_deep_blue_files_long", "channel": "deep_blue_files", "kind": "long", "status": "redo",
             "publish_at": past, "channel_name": "Deep Blue Files"}
     updates, sent = [], []
-    monkeypatch.setattr(autopilot, "items", lambda a, b: [("w", redo)] if (a, b) == (2, 0) else [])
+    monkeypatch.setattr(autopilot, "items", lambda a, b: [("w", redo)] if (a, b) == (9, 0) else [])
     monkeypatch.setattr(autopilot, "_load", lambda: {})
     monkeypatch.setattr(autopilot, "update_item", lambda start, iid, **kw: updates.append((iid, kw)))
     monkeypatch.setattr("engine.telegram_bot.notify", lambda text, *a, **k: sent.append(text))

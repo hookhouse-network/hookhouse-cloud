@@ -1193,7 +1193,7 @@ def _missed(log) -> None:
                     _redo_if_blocked(start, it, res, log)
             except Exception as e:  # noqa: BLE001 - the posting step still uploads it at its slot
                 log(f"{it['id']}: late YouTube scheduling failed ({str(e)[:120]})")
-    for start, it in items(2, 0):
+    for start, it in items(9, 0):
         if it["status"] not in ("made", "redo") or _when(it) >= now - timedelta(minutes=5):
             continue
         from .telegram_bot import _chat
@@ -1203,6 +1203,9 @@ def _missed(log) -> None:
                 update_item(start, it["id"], status="missed")
                 log(f"{it['id']}: long videos are paused for this channel; its remake is dropped")
                 continue
+        if _when(it) < now - timedelta(days=2) and (                  # 25 Dec: 9 videos finished 3 days after their slot
+                it["status"] == "redo" or time.time() - float(it.get("made_at") or 0) > 7 * 86400 or asked_current(s, it)):
+            continue                                                  # were never looked at again
         if (it["status"] == "redo" or not asked_current(s, it)) and _chat() and (it.get("moves") or 0) < 3:
             # the owner never had a chance (remake still waiting, or finished too late to ask): new slot, no loss
             new = _later_slot(start, it, 6 if it.get("kind") == "long" else 1.5) if it["status"] == "redo" \
