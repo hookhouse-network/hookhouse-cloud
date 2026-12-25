@@ -81,10 +81,10 @@ def test_a_video_starts_only_while_the_pc_is_idle_but_finishes_its_pictures(pc, 
     monkeypatch.setattr(local_sd, "idle_s", lambda: 30.0)                # the owner is typing
     assert not local_sd.available() and "in use" in local_sd.why_not(start=True)
     assert local_sd.draw("p", 1)                                         # a started video still gets its picture
-    args, k = pc[1][0]                                                   # gently: two threads, idle priority, more time
-    assert args[args.index("-t") + 1] == "2" and k["timeout"] == 1800
-    if hasattr(subprocess, "IDLE_PRIORITY_CLASS"):
-        assert k["creationflags"] & subprocess.IDLE_PRIORITY_CLASS
+    args, k = pc[1][0]                                                   # gently: three threads, below-normal priority, more time
+    assert args[args.index("-t") + 1] == "3" and k["timeout"] == 1200
+    if hasattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS"):
+        assert k["creationflags"] & subprocess.BELOW_NORMAL_PRIORITY_CLASS
 
 
 def test_a_failed_drawing_returns_none_and_is_not_counted(pc, monkeypatch):

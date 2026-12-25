@@ -10,7 +10,7 @@ The rules, all from settings `local_pictures`:
 - only on the PC (never on GitHub Actions: no model inference there) and only when switched on;
 - a video STARTS on local pictures only while the PC is idle (no keyboard/mouse for `idle_min` minutes) and plugged
   in; once started, its pictures finish at below-normal priority (a half-drawn video would only become word cards);
-- while someone uses the PC, a started video goes on drawing with IN_USE_THREADS threads at idle priority, so the
+- while someone uses the PC, a started video goes on drawing with IN_USE_THREADS threads at below-normal priority, so the
   person's own programs keep the processor;
 - at most `max_day` pictures a day; `threads` CPU threads, one picture at a time.
 
@@ -42,7 +42,7 @@ COUNT = ROOT / "data" / "pc" / "local_sd_count.json"
 SOURCE = "ai_sd15_local"
 CREDIT = "Own (DreamShaper 8 LCM, CreativeML OpenRAIL-M; drawn on our PC)"
 DEFAULTS = {"enabled": False, "max_day": 60, "idle_min": 3, "threads": 6, "steps": 4, "timeout_s": 600}
-IN_USE_THREADS = 2
+IN_USE_THREADS = 3
 _LOCK = threading.Lock()                     # one picture at a time: two would only fight for the same CPU cores
 _SAID: set[str] = set()                      # reasons already written to the log (once each until it draws again)
 DROPPED: list[str] = []                      # 25 Nov: why local drawing dropped out during the current video (the
@@ -192,7 +192,7 @@ def draw(prompt: str, seed: int, size: tuple[int, int] = (1080, 1920)) -> bytes 
     in_use = idle_s() < float(c["idle_min"]) * 60
     threads, limit_s = int(c["threads"]), int(c["timeout_s"])
     if in_use:
-        threads, limit_s = min(threads, IN_USE_THREADS), limit_s * 3
+        threads, limit_s = min(threads, IN_USE_THREADS), limit_s * 2
     with _LOCK, tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "pic.png"
         args = [str(EXE), "-m", str(MODEL), "-p", for_clip(prompt)[:1500], "--sampling-method", "lcm",
@@ -203,7 +203,7 @@ def draw(prompt: str, seed: int, size: tuple[int, int] = (1080, 1920)) -> bytes 
             args += ["--taesd", str(TAESD)]                           # decode in 9 s instead of 124 s
         else:
             print("local pictures: TAESD missing; using the full decoder (about two minutes slower)", flush=True)
-        flags = getattr(subprocess, "IDLE_PRIORITY_CLASS" if in_use else "BELOW_NORMAL_PRIORITY_CLASS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        flags = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0) | getattr(subprocess, "CREATE_NO_WINDOW", 0)
         t = time.time()
         try:
             p = subprocess.run(args, capture_output=True, text=True, errors="replace", cwd=str(EXE.parent),
