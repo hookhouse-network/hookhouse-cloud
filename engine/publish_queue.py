@@ -249,6 +249,8 @@ def _post_one(item_id, js, found, led, gov, worker, counts, log) -> None:
         try_now.append(p)
         jobs_for[p] = j
     if not try_now:
+        if it.get("status") == "approved" and it.get("youtube_id") and autopilot._when(it) <= autopilot._now():
+            _settle(start, it, [], [], [], [], led, log, notify)
         return
     it = autopilot._with_local_media(start, it)
     for p in try_now:                             # P4 chaos: intent first, so a crash after the answer is never a repost

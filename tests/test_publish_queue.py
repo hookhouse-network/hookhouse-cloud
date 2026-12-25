@@ -260,3 +260,20 @@ def test_a_normal_run_settles_its_intents_and_an_error_retries(env, monkeypatch)
     assert publish.unresolved_intents(it2) == ["facebook"]
     publish._log(publish.Action("facebook", "unsolved_after_dark", "a", "intent settled", details={"settled": True}))
     assert publish.unresolved_intents(it2) == []      # a raised error settles: the retry posts normally
+
+
+def test_a_public_campaign_clip_is_submitted_whatever_the_other_checks_say(env, monkeypatch):
+    from engine import campaign_submit
+    calls, links = [], []
+    _uploader(monkeypatch, {}, calls)
+    monkeypatch.setattr(autopilot, "preflight", lambda it: ["caption is missing @Coach.RAC"])
+    monkeypatch.setattr("engine.links.hold_note", lambda ch, p: "on hold")
+    monkeypatch.setattr(publish, "item_meta", lambda it: {"campaign": "rac"})
+    monkeypatch.setattr(campaign_submit, "after_post", lambda it, ls, c, **k: links.append(ls) or {"ok": True})
+    monkeypatch.setattr("engine.share_packs.send_now", lambda *a, **k: None)
+    autopilot._post_due(lambda m: None)
+    it = _it()
+    assert calls == [] and links == [{"youtube": "https://www.youtube.com/shorts/YT1"}]
+    assert it["status"] == "posted" and it["campaign_submitted_at"]
+    autopilot._post_due(lambda m: None)
+    assert len(links) == 1

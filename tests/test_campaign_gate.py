@@ -134,3 +134,15 @@ def test_gate_item_rechecks_fresh_campaign_and_saves(tmp_path, monkeypatch):
     saved = json.loads((tmp_path / "clips.json").read_text(encoding="utf-8"))[0]
     assert saved["gate"]["passed"] is False and saved["rule_check"]["passed"] is False
     assert time.time() - saved["gate"]["at"] < 60
+
+
+def test_a_tag_added_after_the_clip_was_made_does_not_hold_it(tmp_path, monkeypatch):
+    from engine import db
+    conn = db.connect(tmp_path / "s.db")
+    db.save_campaign(conn, dict(SEGA, required_tags=["@sega_west", "@new.tag"]))
+    monkeypatch.setattr(db, "connect", lambda *a, **k: conn)
+    (tmp_path / "clips.json").write_text(json.dumps([dict(good_meta(), file="c.mp4")]))
+    assert g.gate_item({"id": "x", "out_dir": str(tmp_path), "file": "c.mp4", "kind": "clip"}) == []
+    conn = db.connect(tmp_path / "s.db")
+    db.save_campaign(conn, dict(SEGA, status="ended"))
+    assert g.gate_item({"id": "x", "out_dir": str(tmp_path), "file": "c.mp4", "kind": "clip"})

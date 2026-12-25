@@ -309,14 +309,16 @@ def gate_item(it: dict, brain_fn=None) -> list[str]:
     cache = meta.setdefault("gate_cache", {})
     before = json.dumps(cache, sort_keys=True)
     brain = None
+    caption = str(meta.get("caption") or meta.get("description") or "")
+    posted = dict(meta, caption=fix_caption(caption, campaign) if campaign else caption)
     if brain_fn is not None and rules(campaign or {}).get("soft"):
-        key = hashlib.sha1(json.dumps([str(meta.get("caption") or ""), rules(campaign)["soft"]]).encode()).hexdigest()[:16]
+        key = hashlib.sha1(json.dumps([posted["caption"], rules(campaign)["soft"]]).encode()).hexdigest()[:16]
         if key not in cache:
             try:
                 brain = brain_fn()
             except Exception:  # noqa: BLE001 - check() then reports "not checked yet"
                 brain = None
-    probs = check(meta, campaign, conn=conn, brain=brain, transcript=str(meta.get("transcript") or ""), cache=cache)
+    probs = check(posted, campaign, conn=conn, brain=brain, transcript=str(meta.get("transcript") or ""), cache=cache)
     old = (meta.get("gate") or {}).get("problems")
     if json.dumps(cache, sort_keys=True) != before or old != probs:
         stamp(meta, probs)

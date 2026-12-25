@@ -109,3 +109,7 @@ requests:
       1225_2230_money_cheat_codes_short:
         angle: "Follow one cereal box from the factory to the kitchen table: in 2021 General Mills family boxes went from 19.3 to 18.1 ounces while the average price stayed $2.99. The new box was taller and skinnier, so it looked like more. Never say it kept its height. Name no other company and no other figure."
     note: "remake: the new box was taller and skinnier, not the same height; two people react in most scenes"
+  - id: "2026-12-25-rac-3-submitted"
+    set:
+      1225_2230_hot_take_hq_clip: {campaign_submitted_at: 1798218823, status: posted, posted_at: 1798218000, campaign_post_url: "https://www.youtube.com/shorts/GxW4Ix9lLss"}
+    note: "submitted from the PC at 22:43 IST: frozen"

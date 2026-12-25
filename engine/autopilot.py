@@ -1087,7 +1087,9 @@ def _post_due(log, allow=None) -> None:
             notify(f"⏭ {it['channel_name']}: the PC was off at posting time, moved to {datetime.fromisoformat(new):%a %H:%M}.")
             continue
         probs = preflight(it)                    # its own scheduled YouTube upload doesn't count as a double post
-        if probs:
+        if probs and it.get("youtube_id"):
+            log(f"{it['id']} is already public on YouTube; the other platforms check it again: {'; '.join(probs)[:200]}")
+        elif probs:
             update_item(start, it["id"], status="made")
             notify(f"🛑 Not posted {it['channel_name']}: {'; '.join(probs)}. Fix with Change, then approve again.")
             continue
