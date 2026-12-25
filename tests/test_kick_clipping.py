@@ -549,3 +549,9 @@ def test_a_phone_recordings_controls_are_cut_from_the_end(tmp_path):
         out.release()
         got = clips.without_phone_controls(p, log=lambda m: None)
         assert abs(clips.ffmpeg.duration(got) - end) < 0.4 and (got == p) == (name == "video")
+
+
+def test_the_people_of_a_campaign_are_told_to_the_speech_to_text():
+    from engine import clips
+    rac = {"name": "Coach RAC edits", "other_rules": ["Coach RAC is Robert Anthony Cruz, an outfielder", "Use only the brand's footage"]}
+    assert clips.spoken_names(rac) == "Robert Anthony Cruz" and clips.spoken_names(None) == ""

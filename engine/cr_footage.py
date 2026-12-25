@@ -491,7 +491,8 @@ def ensure_config_campaigns(conn=None, log=print) -> int:
             new["joined_at"] = old["joined_at"]
         new.pop("joined", None)
         if c.get("rules"):
-            new["other_rules"] = list(dict.fromkeys((old.get("other_rules") or []) + [c["rules"]]))
+            new["other_rules"] = list(dict.fromkeys(
+                [r for r in old.get("other_rules") or [] if r != old.get("rules")] + [c["rules"]]))
         if new != old:
             db.save_campaign(conn, new)
             n += 1

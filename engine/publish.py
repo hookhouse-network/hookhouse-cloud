@@ -1016,6 +1016,19 @@ def dailymotion_upload(channel_id: str, video: Path, meta: dict, item_id: str = 
 
 # ---------- the approved week ----------
 
+def _with_campaign_tags(caption: str, campaign_id) -> str:
+    """A tag the brand asked for after the clip was made is still in the post."""
+    if not campaign_id:
+        return caption
+    try:
+        from . import campaign_gate, db
+        campaign = db.get_campaign(db.connect(), campaign_id)
+        return campaign_gate.fix_caption(caption, campaign) if campaign else caption
+    except Exception as e:  # noqa: BLE001 - the campaign gate still checks the caption before posting
+        print(f"campaign tags not checked: {type(e).__name__}: {e}")
+        return caption
+
+
 def item_meta(it: dict) -> dict:
     """Upload metadata for a plan item. Clips have no upload.json: their title, caption (credit + campaign tags)
     and permission live in clips.json."""
@@ -1036,6 +1049,7 @@ def item_meta(it: dict) -> dict:
         for c in json.loads(cj.read_text(encoding="utf-8")):
             if c.get("file") == it.get("file"):
                 hooks = [h for h in (c.get("hook_options") or []) if h]
+                c["caption"] = _with_campaign_tags(c.get("caption") or "", c.get("campaign"))
                 return {"title": c.get("title") or (hooks[0] if hooks else it.get("channel_name")),
                         "title_options": hooks, "description": c.get("caption", ""), "format": "short",
                         "hashtags": [t for t in c.get("caption", "").split() if t.startswith("#")][:8],

@@ -61,10 +61,11 @@ def steady(words: list[Word]) -> list[Word]:
     return out
 
 
-def transcribe(audio_or_video: Path, language: str | None = None, size: str = "small") -> list[Word]:
+def transcribe(audio_or_video: Path, language: str | None = None, size: str = "small", names: str = "") -> list[Word]:
     import json
+    import zlib
     from ..core.quiet import noted
-    key = _heard_key(Path(audio_or_video), language, size)
+    key = _heard_key(Path(audio_or_video), language, size + (f"_{zlib.crc32(names.encode()):x}" if names else ""))
     hit = HEARD / f"{key}.json" if key else None
     if hit is not None and hit.exists():
         try:
@@ -72,7 +73,7 @@ def transcribe(audio_or_video: Path, language: str | None = None, size: str = "s
         except (OSError, ValueError, TypeError) as e:     # a damaged file: listen again
             noted("media/transcribe.py:cache-read", e)
     segments, _info = _model(size).transcribe(load_16k(audio_or_video), language=language,
-                                              word_timestamps=True, vad_filter=True)
+                                              word_timestamps=True, vad_filter=True, hotwords=names or None)
     words = []
     for seg in segments:
         for w in seg.words or []:

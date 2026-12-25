@@ -144,3 +144,24 @@ def test_a_rehearsal_stops_before_submit_and_reports_a_problem_early(monkeypatch
         return {"ok": False, "message": "the submit form did not open"}
     assert cs.rehearse(lambda m: None, fake) == 1 and calls == [("soon", False)] and "did not open" in told[0][1]
     assert cs.rehearse(lambda m: None, fake) == 0
+
+
+def test_a_tag_asked_for_later_reaches_a_clip_that_was_already_made(monkeypatch, tmp_path):
+    import json
+    from engine import publish
+    (tmp_path / "clips.json").write_text(json.dumps([{"file": "a.mp4", "title": "T", "campaign": "rac", "caption": "#ad Go.\n@CoachRAC"}]))
+    monkeypatch.setattr("engine.db.connect", lambda *a: None)
+    monkeypatch.setattr("engine.db.get_campaign", lambda c, i: {"required_tags": ["@CoachRAC", "@Coach.RAC"]})
+    said = publish.item_meta({"out_dir": str(tmp_path), "file": "a.mp4", "channel_name": "x"})["description"]
+    assert said.split() == ["#ad", "Go.", "@CoachRAC", "@Coach.RAC"]
+
+
+def test_an_edited_campaign_rule_replaces_its_old_version(monkeypatch):
+    from engine import cr_footage
+    kept = {"id": "c", "rules": "old rule", "other_rules": ["brand rule", "old rule"], "status": "joined"}
+    saved = []
+    monkeypatch.setattr(cr_footage, "config_campaigns", lambda: [{"id": "c", "status": "joined", "rules": "new rule"}])
+    monkeypatch.setattr("engine.db.get_campaign", lambda conn, i: kept)
+    monkeypatch.setattr("engine.db.save_campaign", lambda conn, c: saved.append(c))
+    cr_footage.ensure_config_campaigns(conn=object(), log=lambda m: None)
+    assert saved[0]["other_rules"] == ["brand rule", "new rule"]

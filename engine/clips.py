@@ -250,6 +250,14 @@ def keep_words(source, mode: str, duration: float, words: list[Word]) -> None:
         noted("clips.keep_words", _swallowed)
 
 
+def spoken_names(campaign: dict | None) -> str:
+    """The people a campaign is about, spelled right, for the speech-to-text (25 Dec: "Anthony Crews" for Cruz made the
+    clip judge take Coach RAC for another player)."""
+    c = campaign or {}
+    text = "\n".join([str(c.get("name") or ""), *map(str, c.get("other_rules") or [])])
+    return ", ".join(dict.fromkeys(re.findall(r"\b[A-Z][a-z]+(?: [A-Z][a-z]+){1,2}\b", text)))[:200]
+
+
 def transcribe_hotspots(video: Path, language: str = "en", log=print, window: int = 300,
                         top: int = 6) -> list[Word]:
     """Transcribe only the hot windows of a long source; word times stay absolute (seconds in the full video)."""
@@ -983,11 +991,11 @@ def make_clips(brain, source: str, channel: dict, campaign: dict | None = None, 
                 words = transcribe_hotspots(video, language="en", log=log, top=top)
                 keep_words(source, f"hotspots{top}", src_dur, words)
         else:
-            words = kept_words(source, "whole", src_dur)
+            words = kept_words(source, f"whole{spoken_names(campaign)}", src_dur)
             if words is None:
                 log("Transcribing (Whisper)…")
-                words = transcribe(video, language="en")
-                keep_words(source, "whole", src_dur, words)
+                words = transcribe(video, language="en", names=spoken_names(campaign))
+                keep_words(source, f"whole{spoken_names(campaign)}", src_dur, words)
             else:
                 log("   Reusing this footage's transcript from the last try")
     mutes = []
