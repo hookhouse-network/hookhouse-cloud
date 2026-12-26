@@ -881,6 +881,7 @@ def check_and_fix(brain, channel: dict, script: dict, topic: str, fmt: str, memo
     if sourced:
         spoken = set(script.pop("_spoken", None) or [])
         script["claims"] = [c for c in script.get("claims") or [] if c not in spoken]
+    _drop_repeats(script, log)
     script["_fact_check"] = verdict
     return script
 
@@ -920,6 +921,8 @@ def _soften_numbers(brain, script: dict, verdict: dict, deep: bool, log=print, n
             draft = copy.deepcopy(script)
             soft, applied = fix_script(brain, draft, loose, prompt=prompt, bad=loose) if prompt \
                 else drop_wrong(brain, draft, loose, bad=loose)
+            if prompt and applied:
+                applied = _keep_other_lines(script, soft, loose)
             if not applied:
                 log(f"Fact-check: no line could be {step}")
                 continue
@@ -935,6 +938,29 @@ def _soften_numbers(brain, script: dict, verdict: dict, deep: bool, log=print, n
         else:
             log(f"Fact-check: the {step} draft is not better; keeping the one before")
     return script, verdict
+
+
+def _keep_other_lines(before: dict, after: dict, allowed: list[str]) -> int:
+    """Only the lines in `allowed` may change (the fixer also rewords lines whose figures have a source); returns how many did."""
+    changed = 0
+    for old, new in zip(before["beats"], after["beats"]):
+        if " ".join(str(old.get("narration") or "").split()) not in allowed:
+            new.update(old)
+        changed += new != old
+    return changed
+
+
+def _drop_repeats(script: dict, log=print) -> None:
+    """A line that says an earlier one again, with no new word in it, is cut; the last line may echo the opening."""
+    beats, kept, said = script.get("beats") or [], [], []
+    for n, beat in enumerate(beats, 1):
+        words = set(re.findall(r"\w+", str(beat.get("narration") or "").casefold()))
+        if n < len(beats) and len(words) >= 5 and any(words <= s and len(words) >= 0.8 * len(s) for s in said):
+            log(f"Script: a line said twice is cut: {beat['narration']}")
+            continue
+        said.append(words)
+        kept.append(beat)
+    script["beats"] = kept
 
 
 def _say_known(script: dict, known: dict, log=print) -> None:
@@ -1395,7 +1421,8 @@ Script lines (index: narration):
 Reword every line that states one of them: take out the figure, the year and the company or brand name, and keep the
 point as something the viewer can see for themselves (e.g. "the bag looks the same but holds fewer chips"). Never
 bring in another figure, year, company or motive. Keep each line about as long as it was, same language and style.
-A line whose whole point is the figure gets no edit: never write an empty line such as "it is worth a significant sum".
+A line whose whole point is the figure gets no edit: never write an empty line such as "it is worth a significant sum" or
+"some amount vanished".
 Return ONLY JSON:
 {{"edits": [{{"i": 0, "old": "exact words copied from that line", "new": "replacement words"}}],
 "claims": ["{claims_rule}"]}}"""

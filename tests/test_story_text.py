@@ -146,15 +146,16 @@ def test_spoken_figures_without_a_source_are_reworded_or_deleted(monkeypatch):
         def ask_json(self, role, prompt, **kw):
             assert extra in prompt
             if "Two attempts" in prompt:
-                return {"edits": [{"i": 1, "old": extra, "new": ""}]}, None
-            return {"edits": [{"i": 0, "old": "Oreo went from 19 ounces to 14", "new": "The cookie pack got lighter"}],
+                return {"edits": [{"i": 2, "old": extra, "new": ""}]}, None
+            return {"edits": [{"i": 0, "old": "Oreo went from 19 ounces to 14", "new": "The cookie pack got much lighter"},
+                              {"i": 3, "old": "Look at your own shelf", "new": "Some amount vanished"}],
                     "claims": ["Cookie packs got lighter"]}, None
     monkeypatch.setattr(story, "fact_check", check)
-    script = {"beats": [{"narration": told}, {"narration": extra}, {"narration": "Look at your own shelf."}],
-              "claims": ["Shelves fill up"]}
+    script = {"beats": [{"narration": told}, {"narration": "The cookie pack got much lighter!"}, {"narration": extra},
+                        {"narration": "Look at your own shelf."}], "claims": ["Shelves fill up"]}
     rules = {"content_rules": {"sourced_numbers": True}}
     out = story.check_and_fix(Brain(), rules, dict(script), "t", "short", log=lambda m: None)
-    assert [b["narration"] for b in out["beats"]] == ["The cookie pack got lighter.", "Look at your own shelf."]
+    assert [b["narration"] for b in out["beats"]] == ["The cookie pack got much lighter.", "Look at your own shelf."]
     assert not out["_fact_check"]["warnings"] and out["claims"] == ["Shelves fill up", "Cookie packs got lighter"]
     assert "_spoken" not in out
     kept = story.check_and_fix(Brain(), {}, dict(script), "t", "short", log=lambda m: None)
