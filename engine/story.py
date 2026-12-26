@@ -849,8 +849,11 @@ def check_and_fix(brain, channel: dict, script: dict, topic: str, fmt: str, memo
     log("Fact-check: comparing claims with Wikipedia")
     deep = fmt == "long"
     news = news_in_brief(topic)                         # a news topic: its headline is a source too
+    sourced = bool((channel.get("content_rules") or {}).get("sourced_numbers"))
+    if sourced:
+        script["_spoken"] = []
     known: dict[str, str] = {}                          # 5 Dec: claims that passed in these words (see fact_check)
-    verdict = fact_check(brain, script, deep=deep, news=news, known=known)
+    verdict = _check_spoken(brain, script, deep=deep, news=news, known=known)
     best = (copy.deepcopy(script), verdict)
     for attempt in range(2):
         wrong = verdict.get("problems") or []
@@ -862,8 +865,10 @@ def check_and_fix(brain, channel: dict, script: dict, topic: str, fmt: str, memo
         if applied == 0 and not deep:
             script = write_script(brain, channel, f"{topic}\nFix these factual problems exactly, change nothing else "
                                   f"that is true: {wrong}", fmt, memory)
+            if sourced:
+                script.setdefault("_spoken", [])
         _say_known(script, known, log)
-        verdict = fact_check(brain, script, deep=deep, news=news, known=known)
+        verdict = _check_spoken(brain, script, deep=deep, news=news, known=known)
         if _fc_better(verdict, best[1]):
             best = (copy.deepcopy(script), verdict)
     if _fc_better(best[1], verdict):
@@ -871,31 +876,64 @@ def check_and_fix(brain, channel: dict, script: dict, topic: str, fmt: str, memo
         script, verdict = best
     if verdict.get("checked") and verdict.get("problems"):
         script, verdict = _delete_wrong(brain, script, verdict, deep, log, news=news, known=known)
-    if verdict.get("checked") and (channel.get("content_rules") or {}).get("sourced_numbers"):
+    if verdict.get("checked") and sourced:
         script, verdict = _soften_numbers(brain, script, verdict, deep, log, news=news, known=known)
+    if sourced:
+        spoken = set(script.pop("_spoken", None) or [])
+        script["claims"] = [c for c in script.get("claims") or [] if c not in spoken]
     script["_fact_check"] = verdict
     return script
+
+
+SPOKEN_FIGURE = re.compile(r"\d|\b(?:ten|eleven|twelve|\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|"
+                           r"hundreds?|thousands?|millions?|billions?|trillions?|percent)\b", re.I)
+
+
+def _check_spoken(brain, script: dict, **kw) -> dict:
+    """fact_check, with every spoken line that holds a figure read as a claim of its own when the script asks for it
+    (the writer's claims list leaves figures out: 'Thirty million dollars lands every December' was never checked)."""
+    if "_spoken" in script:
+        old = set(script["_spoken"])
+        claims = [str(c) for c in script.get("claims") or [] if c not in old]
+        lines = [" ".join(str(b.get("narration") or "").split()) for b in script.get("beats") or []]
+        script["_spoken"] = [x for x in dict.fromkeys(lines) if SPOKEN_FIGURE.search(x) and x not in claims]
+        script["claims"] = claims + script["_spoken"]
+    return fact_check(brain, script, **kw)
 
 
 def _soften_numbers(brain, script: dict, verdict: dict, deep: bool, log=print, news: str = "",
                     known: dict | None = None) -> tuple[dict, dict]:
     """A figure the sources do not mention is not spoken as a fact: its line keeps the point without the figure and
-    the company. Kept only when the new check is better."""
+    the company; a figure that survives the rewording is deleted. Each step is kept only when fewer such lines are
+    left and nothing new is wrong."""
     known = {} if known is None else known
-    loose = [str(c) for c in script.get("claims") or [] if known.get(_claim_key(c)) and re.search(r"\d", str(c))]
-    if not loose:
-        return script, verdict
-    log(f"Fact-check: figures without a source, reworded: {loose}")
-    try:
-        soft, applied = fix_script(brain, copy.deepcopy(script), loose, prompt=SOFTEN_PROMPT, bad=loose)
-        after = fact_check(brain, soft, deep=deep, news=news, known=known) if applied else verdict
-    except Exception as e:  # noqa: BLE001
-        log(f"Fact-check: rewording failed ({type(e).__name__}: {str(e)[:80]})")
-        return script, verdict
-    if applied and _fc_better(after, verdict):
-        log(f"Fact-check: {applied} line(s) reworded")
-        return soft, after
-    log("Fact-check: rewording did not help; keeping the draft")
+
+    def loose_in(sc: dict) -> list[str]:
+        return [c for c in sc.get("_spoken") or [] if known.get(_claim_key(c))]
+
+    for step, prompt in (("reworded", SOFTEN_PROMPT), ("deleted", "")):
+        loose = loose_in(script)
+        if not loose:
+            break
+        log(f"Fact-check: spoken figures without a source, to be {step}: {loose}")
+        try:
+            draft = copy.deepcopy(script)
+            soft, applied = fix_script(brain, draft, loose, prompt=prompt, bad=loose) if prompt \
+                else drop_wrong(brain, draft, loose, bad=loose)
+            if not applied:
+                log(f"Fact-check: no line could be {step}")
+                continue
+            after = _check_spoken(brain, soft, deep=deep, news=news, known=known)
+        except Exception as e:  # noqa: BLE001
+            log(f"Fact-check: this step failed ({type(e).__name__}: {str(e)[:80]})")
+            continue
+        left = loose_in(soft)
+        if after.get("checked") and len(left) < len(loose) \
+                and len(after.get("problems") or []) <= len(verdict.get("problems") or []):
+            log(f"Fact-check: {applied} line(s) {step}; {len(left)} figure line(s) without a source left")
+            script, verdict = soft, after
+        else:
+            log(f"Fact-check: the {step} draft is not better; keeping the one before")
     return script, verdict
 
 
@@ -923,7 +961,7 @@ def _delete_wrong(brain, script: dict, verdict: dict, deep: bool, log=print, new
             return script, verdict
         if known is not None:
             _say_known(cut, known, log)
-        after = fact_check(brain, cut, deep=deep, news=news, known=known)
+        after = _check_spoken(brain, cut, deep=deep, news=news, known=known)
     except Exception as e:  # noqa: BLE001 - keep the best draft; the video gate still checks it
         log(f"Fact-check: deleting failed ({type(e).__name__}: {str(e)[:80]})")
         return script, verdict
@@ -1357,6 +1395,7 @@ Script lines (index: narration):
 Reword every line that states one of them: take out the figure, the year and the company or brand name, and keep the
 point as something the viewer can see for themselves (e.g. "the bag looks the same but holds fewer chips"). Never
 bring in another figure, year, company or motive. Keep each line about as long as it was, same language and style.
+A line whose whole point is the figure gets no edit: never write an empty line such as "it is worth a significant sum".
 Return ONLY JSON:
 {{"edits": [{{"i": 0, "old": "exact words copied from that line", "new": "replacement words"}}],
 "claims": ["{claims_rule}"]}}"""

@@ -134,24 +134,28 @@ def test_on_screen_numbers_follow_the_narration():
     assert b3["big_text"] == "10 SECONDS"
 
 
-def test_figures_without_a_source_are_reworded_where_the_channel_asks(monkeypatch):
-    claim = "Oreo cut its family pack from 19 to 14 ounces"
+def test_spoken_figures_without_a_source_are_reworded_or_deleted(monkeypatch):
+    told, extra = "Oreo went from 19 ounces to 14.", "Thirty million dollars lands every December."
 
     def check(brain, script, deep=False, news="", known=None):
-        loose = [c for c in script["claims"] if c == claim]
+        loose = [c for c in script["claims"] if c in (told, extra)]
         known.update({story._claim_key(c): ("no source" if c in loose else "") for c in script["claims"]})
         return {"checked": True, "ok": True, "problems": [], "warnings": loose}
 
     class Brain:
         def ask_json(self, role, prompt, **kw):
-            assert claim in prompt
+            assert extra in prompt
+            if "Two attempts" in prompt:
+                return {"edits": [{"i": 1, "old": extra, "new": ""}]}, None
             return {"edits": [{"i": 0, "old": "Oreo went from 19 ounces to 14", "new": "The cookie pack got lighter"}],
                     "claims": ["Cookie packs got lighter"]}, None
     monkeypatch.setattr(story, "fact_check", check)
-    script = {"beats": [{"narration": "Oreo went from 19 ounces to 14."}], "claims": [claim]}
+    script = {"beats": [{"narration": told}, {"narration": extra}, {"narration": "Look at your own shelf."}],
+              "claims": ["Shelves fill up"]}
     rules = {"content_rules": {"sourced_numbers": True}}
-    out = story.check_and_fix(Brain(), rules, script, "t", "short", log=lambda m: None)
-    assert out["beats"][0]["narration"] == "The cookie pack got lighter."
-    assert not out["_fact_check"]["warnings"] and claim not in out["claims"]
-    kept = story.check_and_fix(Brain(), {}, script, "t", "short", log=lambda m: None)
-    assert kept["beats"][0]["narration"] == "Oreo went from 19 ounces to 14."
+    out = story.check_and_fix(Brain(), rules, dict(script), "t", "short", log=lambda m: None)
+    assert [b["narration"] for b in out["beats"]] == ["The cookie pack got lighter.", "Look at your own shelf."]
+    assert not out["_fact_check"]["warnings"] and out["claims"] == ["Shelves fill up", "Cookie packs got lighter"]
+    assert "_spoken" not in out
+    kept = story.check_and_fix(Brain(), {}, dict(script), "t", "short", log=lambda m: None)
+    assert kept["beats"][0]["narration"] == told

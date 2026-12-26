@@ -251,7 +251,7 @@ def base_problems(it: dict, ch: dict | None = None, meta: dict | None = None, qu
         p.append("AI disclosure (ai_label) not set")
     from . import clip_gate
     if r.get("clip_gate") == "required" or clip_gate.is_clip(it, meta, ch):
-        p += clip_gate.verify(it, ch=ch)
+        p += clip_gate.verify(it, brain_fn=_default_brain, ch=ch)
     # 3. file, measured
     video = _video(it)
     if not video.exists() or video.stat().st_size < 1024:
@@ -410,7 +410,7 @@ def verify(it: dict, platform: str | None = None, quality: bool = True, _base: l
         p += platform_problems(it, platform, ch, meta)
         if meta.get("campaign") or meta.get("clip"):
             from . import clip_gate
-            p += [x for x in clip_gate.verify(it, platform=platform, ch=ch, check_file=False) if x not in p]
+            p += [x for x in clip_gate.verify(it, platform=platform, brain_fn=_default_brain, ch=ch, check_file=False) if x not in p]
     return list(dict.fromkeys(p))
 
 
