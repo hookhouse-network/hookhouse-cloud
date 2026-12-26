@@ -671,6 +671,16 @@ def _storyboarded(channel_id: str) -> bool:
         return False
 
 
+def _toon(it: dict) -> bool:
+    """A Short our own code draws (media/toon.py): no AI pictures, about 6 minutes in the cloud."""
+    from ..config import channel
+    try:
+        return it.get("kind") == "short" and bool(channel(it["channel"]).get("toon"))
+    except Exception as _swallowed:  # noqa: BLE001
+        noted("cloud/runner.py:toon", _swallowed)
+        return False
+
+
 def _share(channel_id: str) -> int:
     """The channel's Shorts a day in this week's allocation (engine/allocator.py), at least 1: the fair turn order
     counts a channel's recent videos per allocated daily slot."""
@@ -939,8 +949,8 @@ def render(budget_min: float = 40, log=_log) -> int:
         if not due:
             break
         job = None
-        clip = next((d for d in due if d[1].get("kind") == "clip"), None)
-        if gh is not None and not clip:
+        own = next((d for d in due if _toon(d[1])), None) or next((d for d in due if d[1].get("kind") == "clip"), None)
+        if gh is not None and not own:
             from . import sched as _sched
             pick = _sched.next_job(gh, {x["id"]: (s, x) for s, x in due}, log)
             if pick is None:
@@ -949,7 +959,7 @@ def render(budget_min: float = 40, log=_log) -> int:
             if pick != "fallback":
                 start, it, job = pick
         if job is None:
-            start, it = clip or due[0]
+            start, it = own or due[0]
         autopilot.update_item(start, it["id"], status="making", making_by="cloud")
         state.push(store)                                  # the PC sees it's taken
         try:
