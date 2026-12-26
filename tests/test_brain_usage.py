@@ -56,3 +56,15 @@ def test_the_pc_and_the_cloud_keep_their_own_file(monkeypatch):
     assert router.usage_path().parts[-2:] == ("pc", "brain_usage.json")
     monkeypatch.setenv("GITHUB_ACTIONS", "true")
     assert router.usage_path().parts[-2:] == ("state", "brain_usage.json")
+
+
+def test_a_reply_that_is_not_json_moves_on_to_the_next_model(monkeypatch, tmp_path):
+    from engine.brain import providers
+    empty = type("R", (), {"status_code": 200, "text": "", "json": lambda self: json.loads("")})()
+    monkeypatch.setenv("SOME_KEY", "k")
+    monkeypatch.setattr(providers.requests, "post", lambda url, **k: empty)
+    groq = providers.build("groq", {"kind": "openai_compatible", "base_url": "https://x.test", "model": "m",
+                                    "key_env": "SOME_KEY"})
+    b = Brain(providers={"groq": groq, "lite": P("lite", '{"ok": 1}')}, routes={"writer": ["groq", "lite"]},
+              cooldown_minutes={"error": 5}, cooldown_file=tmp_path / "cool.json")
+    assert b.ask_json("writer", "x")[0] == {"ok": 1}

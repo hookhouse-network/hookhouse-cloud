@@ -110,6 +110,7 @@ def test_approval_page_needs_the_key_and_records_decisions(tmp_weeks):
 def test_never_topics_are_dropped_and_replaced(tmp_path, monkeypatch):
     monkeypatch.setattr(weekly, "WEEKS_DIR", tmp_path)
     monkeypatch.setattr("engine.trends.trend_hints", lambda brain, log=print: {})     # offline
+    monkeypatch.setattr(weekly, "source_gap", lambda t: "")
     calls = []
 
     class R:

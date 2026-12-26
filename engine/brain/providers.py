@@ -100,14 +100,21 @@ class GeminiProvider(Provider):
                                  headers={"x-goog-api-key": os.environ[self.key_env]})
         except requests.RequestException as e:
             raise ProviderError("error", f"{self.name}: {e}") from e
-        _raise_for_status(resp, self.name)
-        data = resp.json()
+        data = _reply(resp, self.name)
         _cut_off(((data.get("candidates") or [{}])[0] or {}).get("finishReason"), self.name)
         try:
             parts = data["candidates"][0]["content"]["parts"]
             return "".join(p.get("text", "") for p in parts).strip()
         except (KeyError, IndexError) as e:
             raise ProviderError("error", f"{self.name}: unexpected reply {str(data)[:300]}") from e
+
+
+def _reply(resp: requests.Response, name: str) -> dict:
+    _raise_for_status(resp, name)
+    try:
+        return resp.json()
+    except ValueError as e:
+        raise ProviderError("error", f"{name}: reply is not JSON: {resp.text[:200]!r}") from e
 
 
 def _cut_off(reason, name: str) -> None:
@@ -144,8 +151,7 @@ class OpenAICompatibleProvider(Provider):
             )
         except requests.RequestException as e:
             raise ProviderError("error", f"{self.name}: {e}") from e
-        _raise_for_status(resp, self.name)
-        data = resp.json()
+        data = _reply(resp, self.name)
         _cut_off(((data.get("choices") or [{}])[0] or {}).get("finish_reason"), self.name)
         try:
             return (data["choices"][0]["message"]["content"] or "").strip()

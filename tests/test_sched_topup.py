@@ -220,3 +220,10 @@ def test_the_cloud_makes_campaign_clips_itself_while_the_pc_is_online(monkeypatc
     monkeypatch.setattr(runner, "_due_to_make", lambda *a, **k: [] if done else [("s", clip), ("s", cartoon)])
     assert runner.render(log=lambda *_: None) == 1
     assert done == ["m"] and updates[-1] == ("m", "made")
+    done.clear()
+
+    def broken(s, it, log):
+        done.append(it["id"])
+        raise ValueError("empty reply")
+    monkeypatch.setattr(runner, "make_one", broken)
+    assert runner.render(log=lambda *_: None) == 0 and updates[-1] == ("m", "redo")

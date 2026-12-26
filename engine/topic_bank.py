@@ -34,4 +34,4 @@ def hints(channel_id: str, avoid: list[str] | None = None, k: int = 8, top: int 
     rng = random.Random(seed)
     pick = rng.sample(fresh, min(k, len(fresh))) if fresh else []
     pick.sort(key=lambda r: r[1], reverse=True)
-    return [f"{_key(t).title()} (high search demand: {v / 1e6:.1f}M Wikipedia views in the last year)" for t, v in pick]
+    return [f"{t} ({v:,} Wikipedia views in the last year)" for t, v in pick]

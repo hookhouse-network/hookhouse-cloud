@@ -83,7 +83,7 @@ def test_topic_bank_skips_covered_subjects(tmp_path, monkeypatch):
     bank.write_text(json.dumps({"space": [["Black hole", 2200000], ["Apollo 13", 1600000], ["Mars", 1300000]]}))
     monkeypatch.setattr(topic_bank, "BANK", bank)
     out = topic_bank.hints("cosmos_unboxed", avoid=["Apollo 13: the oxygen tank"], k=5, seed=1)
-    assert len(out) == 2 and out[0].startswith("Black Hole") and not any("Apollo" in h for h in out)
+    assert len(out) == 2 and out[0].startswith("Black hole (2,200,000 ") and not any("Apollo" in h for h in out)
 
 
 def test_a_channel_can_opt_out_of_news_trends(monkeypatch, tmp_path):
@@ -113,4 +113,6 @@ def test_money_never_gets_stock_moves_as_trends_or_topics(monkeypatch, tmp_path)
         '{"money_cheat_codes": [{"title": "Salesforce Tumbles 11% After Earnings"}, {"title": "Egg prices"}]}',
         encoding="utf-8")
     monkeypatch.setattr(trends, "hint_text", lambda it: it["title"])
+    assert trends.trend_hints(log=lambda *a: None) == {}
+    monkeypatch.setattr(trends, "channel_profiles", lambda: [{"id": "money_cheat_codes"}])
     assert trends.trend_hints(log=lambda *a: None) == {"money_cheat_codes": ["Egg prices"]}

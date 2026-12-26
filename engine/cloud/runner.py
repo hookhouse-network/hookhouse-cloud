@@ -980,6 +980,7 @@ def render(budget_min: float = 40, log=_log) -> int:
             if job is not None:
                 _sched.finish_job(gh, job, error=e, log=log)
             wait = autopilot.free_limit_wait(e)
+            again = "redo" if it["status"] == "redo" else "failed"
             from .. import weekly as _wk
             if isinstance(e, _wk.NeedsSource):             # 27 Nov heal: no footage is not a failure to retry hourly
                 autopilot.update_item(start, it["id"], status="needs_source", error=str(e))   # (Hot Take HQ: 11
@@ -987,14 +988,14 @@ def render(budget_min: float = 40, log=_log) -> int:
                 state.push(store)
                 continue
             if wait:                                       # a daily free limit: wait for the reset, keep the tries
-                autopilot.update_item(start, it["id"], status="failed", error=f"{type(e).__name__}: {e}", retry_at=wait)
+                autopilot.update_item(start, it["id"], status=again, error=f"{type(e).__name__}: {e}", retry_at=wait)
                 log(f"{it.get('channel_name')}: free limit reached; waits until the reset")
                 if type(e).__name__ == "NoPictures":
                     state.push(store)
                     continue                               # other kinds (Brain Snack, kids, clips) need no pictures
             else:
                 n = (it.get("attempts") or 0) + 1
-                autopilot.update_item(start, it["id"], status="failed", error=f"{type(e).__name__}: {e}", attempts=n,
+                autopilot.update_item(start, it["id"], status=again, error=f"{type(e).__name__}: {e}", attempts=n,
                                       retry_at=time.time() + 3600)
             traceback.print_exc()
         _inbox_between(store, log)

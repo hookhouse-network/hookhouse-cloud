@@ -452,6 +452,21 @@ def topic_blocked(item: dict, ch: dict) -> str:
     return f"is about '{hit}', which {ch.get('name') or 'this channel'} never makes" if hit else ""
 
 
+TOPIC_FIGURE = re.compile(r"[$£€]\s?\d[\d,.]*|\d[\d,.]*\s?%|\d[\d,]{2,}")
+
+
+def source_gap(t: dict) -> str:
+    from .story import reference_notes
+    topic, angle = str(t.get("topic") or ""), str(t.get("angle") or "")
+    notes = reference_notes(f"{topic} (angle: {angle})", chars=30000)
+    if not notes["titles"]:
+        return "no Wikipedia article tells this story"
+    given = notes["text"].replace(",", "")
+    figures = {f: re.sub(r"[^\d.]", "", f).rstrip(".") for f in TOPIC_FIGURE.findall(f"{topic} {angle}")}
+    missing = [f.strip(" ,.") for f, bare in figures.items() if not re.search(rf"(?<!\d){re.escape(bare)}(?!\d)", given)]
+    return f"its article '{notes['titles'][0]}' does not give {', '.join(missing)}" if missing else ""
+
+
 def pick_topics(brain, ch: dict, n: int, memory=None, hints: list[str] | None = None,
                 taken: list[str] | None = None, log=print, cluster_out: dict | None = None) -> list[dict]:
     """cluster_out (a dict) asks for a hub topic (index, for the long video) and 2 spoke Shorts, filled in place."""
@@ -528,6 +543,12 @@ def pick_topics(brain, ch: dict, n: int, memory=None, hints: list[str] | None = 
             if claim:                                   # 6 Dec: an invented current event (see NOW_CLAIM)
                 log(f"Topic dropped ('{claim}' claims something happening now; no live line names it): {t.get('topic')}")
                 dropped.append(f"{t['topic']} (an invented current event: only the live lines above are current)")
+                continue
+            gap = source_gap(t) if (ch.get("content_rules") or {}).get("sourced_numbers") else ""
+            if gap:
+                log(f"Topic dropped ({gap}): {t.get('topic')}")
+                dropped.append(f"{t['topic']} ({gap}: start with the exact title of an article that tells the story and "
+                               "use only its figures)")
                 continue
             if ch.get("type") == "story":               # 20 Nov: proof of demand now (engine/topic_proof.py)
                 try:

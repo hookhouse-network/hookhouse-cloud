@@ -23,7 +23,6 @@ FEEDS = {
     "picture_abhi_baaki_hai": [("bollywood when:2d", "hi", "IN", "hi"), ("bollywood box office when:2d", "en-IN", "IN", "en")],
     "clutch_tales": [("NBA OR NFL OR MLB when:2d", "en-US", "US", "en")],
     "cosmos_unboxed": [("NASA OR ISRO OR SpaceX when:2d", "en-US", "US", "en")],
-    "money_cheat_codes": [("stock market OR AI company earnings when:2d", "en-US", "US", "en")],
     # 24 Nov (owner 23 Nov: "you are taking too old trending topics"): over the last two weeks' plans only 42% of story
     # slots had a real "why now" (Wild Instinct 0 of 16, Deep Blue 31%, Unsolved 37%, Ending Decoded 43%). Queries
     # tried on the live feed first (24 Nov 02:50): e.g. "Impossible volcanic eruption spotted in deepest part of the

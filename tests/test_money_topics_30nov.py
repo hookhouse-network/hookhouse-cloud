@@ -9,7 +9,7 @@ from engine.config import channel
 
 def test_the_channel_has_format_notes_and_no_expired_priority_hints():
     ch = channel("money_cheat_codes")
-    assert "Never explain why a stock" in ch["topic_style"] and "Penny" in ch["topic_style"]
+    assert "Never explain why a stock" in ch["topic_style"] and "Wikipedia article" in ch["topic_style"]
     assert not any("PRIORITY THIS WEEK" in h for h in ch.get("topic_hints") or [])
     assert "2026" not in ch["topic_style"] and "Nov" not in ch["topic_style"]     # rules, never dated history
 
