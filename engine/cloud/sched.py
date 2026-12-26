@@ -91,7 +91,9 @@ def job_for(start: str, it: dict, now: float) -> dict:
     # at the head of the queue, ahead of tonight's 19:00 Cricket long video that can still make its slot. A late
     # video gets its own key (the old job is cancelled by the sync), class P2 and a deadline a day out.
     late = when < now
-    key = f"make:{it['id']}:{it.get('gate_redos') or 0}:{it.get('status')}" + (":late" if late else "")
+    replaces = int(float(it.get("made_at") or 0))
+    key = (f"make:{it['id']}:{it.get('gate_redos') or 0}:{it.get('status')}" + (f":{replaces}" if replaces else "")
+           + (":late" if late else ""))
     # 4 Dec: a long video was queued with its slot as the deadline and a 45-minute estimate, while a story long takes
     # this PC 4.5-8 h; earliest-slack-first then handed out every morning Short first (they use up the day's free cloud
     # pictures) and the long started in the afternoon. A long now aims to be finished LONG_LEAD_S before its slot
@@ -184,7 +186,7 @@ def sync_due(client: SchedClient, due: list[tuple[str, dict]], now: float | None
 
 
 def item_of(key: str) -> str:
-    """The plan item a make-job key belongs to (make:<item>:<redos>:<status>[:late])."""
+    """The plan item a make-job key belongs to (make:<item>:<redos>:<status>[:<made_at it replaces>][:late])."""
     parts = str(key or "").split(":")
     return parts[1] if len(parts) > 2 and parts[0] == "make" else ""
 

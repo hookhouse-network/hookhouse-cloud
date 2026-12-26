@@ -71,6 +71,17 @@ def test_a_cancelled_key_comes_back_when_its_item_is_due_again(when):
     assert seen["added"] == 1 and q.jobs[key]["state"] == "queued"
 
 
+def test_a_second_remake_of_the_same_video_is_a_new_job(when):
+    iid = "1225_2230_money_cheat_codes_short"
+    q = Queue([{"key": f"make:{iid}:0:redo", "kind": "make", "cls": 1, "deadline": 1, "state": "done"},
+               {"key": f"make:{iid}:0:redo:1798222660", "kind": "make", "cls": 1, "deadline": 1, "state": "done"}])
+    it = dict(_it(iid, 6, "redo"), made_at=1798266093.36)
+    seen = sched.top_up(q, [("s", it)], now=NOW.timestamp(), log=lambda m: None)
+    assert seen["added"] == 1 and q.jobs[f"make:{iid}:0:redo:1798266093"]["state"] == "queued"
+    assert sched.item_of(f"make:{iid}:0:redo:1798266093") == iid
+    assert sched.top_up(q, [("s", it)], now=NOW.timestamp(), log=lambda m: None)["added"] == 0
+
+
 def test_item_of_reads_the_plan_item_from_a_key():
     assert sched.item_of("make:1123_1230_itihaas_ke_raaz_short:2:redo") == "1123_1230_itihaas_ke_raaz_short"
     assert sched.item_of("make:1120_0500_cosmos_unboxed_short:0:planned:late") == "1120_0500_cosmos_unboxed_short"
