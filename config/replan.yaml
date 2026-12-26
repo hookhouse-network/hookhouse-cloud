@@ -124,3 +124,15 @@ requests:
     replace_scheduled: true
     redo: [1225_2230_money_cheat_codes_short]
     note: "remake: the new box was taller and skinnier; two people react in most scenes; each point is said once"
+  - id: "2026-12-26-shrinkflation-says-2021"
+    replace_scheduled: true
+    redo: [1225_2230_money_cheat_codes_short]
+    note: "remake: one line gives the fact exactly as the source does: In 2021, General Mills shrank its family-size boxes from 19.3 ounces to 18.1 ounces, and the average price stayed at $2.99. The new box was taller and skinnier; two people react in most scenes; each point is said once; the last line is a whole sentence"
+  - id: "2026-12-26-menu-true-facts"
+    replace_scheduled: true
+    redo: [1227_0630_money_cheat_codes_short]
+    set:
+      1227_0630_money_cheat_codes_short:
+        topic: "Menu engineering: why some restaurant menus leave out the dollar sign"
+        angle: "Follow a restaurant owner who writes a menu and a diner who orders from it. True facts: menu engineering was introduced in 1982 by Michael Kasavana and Donald Smith. A chicken dish that costs $1.00 and sells for $3.00 earns $2.00; a steak that costs $2.50 and sells for $5.00 earns $2.50, so the menu promotes the steak. Dishes are sorted into stars, plowhorses, puzzles and dogs. Dollar signs may make guests spend less, so some menus leave them out. Name no restaurant or chain and no other figure."
+    note: "remake: every fact comes from the article Menu engineering; nothing about where the eyes look on a menu; the scenes happen in the restaurant; two people react in most scenes; the last line is a whole sentence"

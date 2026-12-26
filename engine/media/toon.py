@@ -11,13 +11,13 @@ from pathlib import Path
 from . import ffmpeg as ff
 from . import html_scene
 
-PLACES = ("street", "city", "shop", "office", "home", "factory", "power_plant", "data_center", "bank", "field", "stage")
+PLACES = ("street", "city", "shop", "restaurant", "office", "home", "factory", "power_plant", "data_center", "bank", "field", "stage")
 ROLES = ("boss", "worker", "engineer", "seller", "banker", "scientist", "customer", "gamer", "person")
 ACTS = ("stand", "talk", "point", "think", "shock", "cheer", "sad", "wave", "walk", "run", "type", "phone", "carry")
 MOODS = ("calm", "happy", "sad", "angry", "shock")
 PROPS = ("money", "coin", "box", "phone", "laptop", "server", "robot", "bulb", "bolt", "bill", "house", "truck", "cart",
          "lock", "clock", "chart_up", "chart_down", "contract", "fan", "card", "bag", "pizza", "trophy", "cereal", "chips", "bottle",
-         "cookies")
+         "cookies", "menu", "steak", "chicken", "burger", "star")
 EVENTS = ("", "money_rain", "sparks", "blackout", "shrink", "slim")
 TIMES = ("day", "sunset", "night")
 FPS = 20
