@@ -734,3 +734,7 @@ requests:
       1231_0500_stream_clips_short: {status: not_built}
       1231_0630_stream_clips_short: {status: not_built}
       1231_2230_stream_clips_short: {status: not_built}
+  - id: "2026-12-28-ice-king-two-voyages"
+    replace_scheduled: true
+    redo: [1228_1430_money_cheat_codes_short]
+    note: "remake: a true story from the article Frederic Tudor, told in the order of the years. In 1806 the brig Favorite took ice from Boston to Martinique, the Boston Gazette wrote: No joke, much of the ice melted and he lost $4,500. He spent parts of 1812 and 1813 in debtor's prison. Later he packed the ice in sawdust. In 1833 the brig Tuscany sailed from Boston for Calcutta with 180 tons of ice, and 100 tons were still on board when it arrived. The 180 tons and the 100 tons belong to the voyage of 1833 only. Open with the newspaper's words and the year 1806. Say once that he was known as Boston's Ice King. The last line is one whole sentence: Calcutta brought him an estimated $220,000 in profits over 20 years. Two people react to each other in most scenes."
