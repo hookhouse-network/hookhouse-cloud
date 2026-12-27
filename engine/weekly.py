@@ -304,7 +304,7 @@ def _stale(it: dict, days: int = 3) -> bool:
     return when < datetime.now(when.tzinfo) - timedelta(days=days)
 
 
-def past_topics(channel_id: str, limit: int = 80) -> list[str]:
+def past_topics(channel_id: str, limit: int = 300) -> list[str]:
     """Titles/topics this channel already made or planned, newest first."""
     seen: list[tuple[float, str]] = []
     for script in (OUTPUT_DIR / channel_id).glob("*/script.json"):
@@ -544,6 +544,11 @@ def pick_topics(brain, ch: dict, n: int, memory=None, hints: list[str] | None = 
                 log(f"Topic dropped ('{claim}' claims something happening now; no live line names it): {t.get('topic')}")
                 dropped.append(f"{t['topic']} (an invented current event: only the live lines above are current)")
                 continue
+            twin = topic_repeats(t["topic"], avoid + [x["topic"] for x in topics]) if ch.get("type") == "story" else None
+            if twin:
+                log(f"Topic dropped (repeats '{twin}'): {t.get('topic')}")
+                dropped.append(f"{t['topic']} (this channel already has it: {twin})")
+                continue
             gap = source_gap(t) if (ch.get("content_rules") or {}).get("sourced_numbers") else ""
             if gap:
                 log(f"Topic dropped ({gap}): {t.get('topic')}")
@@ -633,12 +638,14 @@ def plan_week(brain, start: date | None = None, only: list[str] | None = None, m
     keys = set(cal) | set(hints or {}) | set(live)
     hints = {ch: list((hints or {}).get(ch, [])) + live.get(ch, []) + cal.get(ch, []) for ch in keys}
     items, taken = [], []
+    from .autopilot import items as all_items
+    held = {(x["channel"], x["publish_at"]) for week, x in all_items(0, 21) if week != start.isoformat()}
     for ch in channels():
         if only and ch["id"] not in only and str(ch.get("number")) not in only:
             continue
         if ch.get("active") is False:
             continue
-        slots = slots_for(ch, start)
+        slots = [x for x in slots_for(ch, start) if (ch["id"], x[0].isoformat()) not in held]
         if not slots:
             continue
         kind_type = ch.get("type")
@@ -699,7 +706,8 @@ def plan_week(brain, start: date | None = None, only: list[str] | None = None, m
             "items": sorted(items, key=lambda x: (x["publish_at"], x["number"] or 0))}
     if only and (week_dir(start) / "plan.json").exists():  # add/replace these channels, keep everyone else's items
         old = load_plan(start)
-        planned = {it["channel"] for it in items}
+        planned = {it["channel"] for it in items} | {
+            c["id"] for c in channels() if c.get("active") is False and (c["id"] in only or str(c.get("number")) in only)}
         # 30 Nov: a re-plan replaces only the slots still waiting to be made; a made, approved, scheduled or posted
         # video of the channel stays with its slot (a re-plan used to discard it with the rest of the week)
         made = [it for it in old["items"] if it["channel"] in planned and it.get("status") not in REPLANNABLE]

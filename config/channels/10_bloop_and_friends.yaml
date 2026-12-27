@@ -1,5 +1,6 @@
 id: bloop_and_friends
 number: 10
+active: false
 name: Bloop & Friends
 backup_names: [Wiggle Pop Town, Jelly Jam Kids]
 market: US

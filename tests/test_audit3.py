@@ -3,7 +3,7 @@ weekly learning loop, approval fallback, planning back-off, campaign list repeat
 import json
 import sqlite3
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -122,6 +122,22 @@ def test_failed_planning_waits_an_hour(tmp_path, monkeypatch):
         with pytest.raises(RuntimeError) if not calls else _noop():
             autopilot._ensure_plan(lambda: (None, None), print)
     assert calls == [1]
+
+
+def test_next_week_is_planned_on_friday_even_when_the_last_slot_is_three_days_away(tmp_path, monkeypatch):
+    monkeypatch.setattr(weekly, "WEEKS_DIR", tmp_path / "weeks")
+    monkeypatch.setattr(autopilot, "STATE", tmp_path / "autopilot.json")
+    zone = weekly._zone()
+    (tmp_path / "weeks" / "2026-12-28").mkdir(parents=True)
+    (tmp_path / "weeks" / "2026-12-28" / "plan.json").write_text(json.dumps({"start": "2026-12-28", "items": [
+        {"id": "a", "channel": "x", "publish_at": datetime(2027, 1, 4, 23, tzinfo=zone).isoformat()}]}), encoding="utf-8")
+    planned = []
+    monkeypatch.setattr(weekly, "plan_week", lambda brain, start, memory, log: planned.append(str(start)))
+    monkeypatch.setattr("engine.allocator.build", lambda log: {})
+    for day in (31, 32):
+        monkeypatch.setattr(autopilot, "_now", lambda d=day: datetime(2026, 12, 31, 9, tzinfo=zone) + timedelta(days=d - 31))
+        autopilot._ensure_plan(lambda: (None, None), lambda m: None)
+        assert planned == ([] if day == 31 else ["2027-01-04"])
 
 
 class _noop:

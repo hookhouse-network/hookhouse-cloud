@@ -107,3 +107,24 @@ def test_the_make_step_replaces_a_topic_another_slot_already_made(monkeypatch):
     with pytest.raises(StopIteration):
         weekly.make_item({"items": [made, item]}, item, brain=object(), log=logs.append)
     assert called == [False] and any("another slot already made" in m for m in logs)
+
+
+def test_the_weekly_planner_drops_a_story_the_channel_already_told(monkeypatch):
+    monkeypatch.setattr(weekly, "past_topics", lambda cid: ["Jamie Vardy: Factory Worker to Premier League Champion"])
+    monkeypatch.setattr("engine.topic_bank.hints", lambda cid, avoid=None: [])
+    monkeypatch.setattr("engine.topic_proof.proof", lambda topic, ch, log=print: {"tier": "unknown"})
+    again = "Jamie Vardy: From Factory Worker to Premier League Champion"
+    new, twin = "Kerri Strug's 1996 vault on one leg", "Kerri Strug's final vault for the gold in Atlanta"
+
+    class Planner:
+        def __init__(self, *answers):
+            self.answers, self.prompts = list(answers), []
+
+        def ask_json(self, role, prompt, temperature=0.9):
+            self.prompts.append(prompt)
+            return {"topics": [{"topic": t, "angle": "a", "scroll_stop": 9} for t in self.answers.pop(0)]}, \
+                type("R", (), {"provider": "test"})()
+    b, ch = Planner([again, new, twin], ["The Tuck Rule game of 2002"]), {
+        "id": "x", "name": "X", "niche": "sports", "market": "US", "type": "story"}
+    assert [t["topic"] for t in weekly.pick_topics(b, ch, 2, log=lambda m: None)] == [new, "The Tuck Rule game of 2002"]
+    assert "this channel already has it" in b.prompts[1]

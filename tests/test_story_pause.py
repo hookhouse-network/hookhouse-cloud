@@ -40,3 +40,16 @@ def test_make_item_never_writes_a_paused_story_short(monkeypatch):
     item = {"id": "s1", "channel": "stream_clips", "kind": "short", "status": "redo", "topic": None}
     with pytest.raises(RuntimeError, match="paused"):
         weekly.make_item({"items": [item]}, item, brain=object(), log=lambda *a: None)
+
+
+def test_a_paused_channel_is_only_due_for_a_change_the_owner_asked_for(monkeypatch):
+    from engine import config, storyboard
+    its = [_it("p1", "cosmos_unboxed", 2), _it("p2", "cosmos_unboxed", -20), _it("p3", "cosmos_unboxed", 4, "redo"),
+           _it("k1", "clutch_tales", 8)]
+    monkeypatch.setattr(autopilot, "items", lambda *a, **k: its)
+    monkeypatch.setattr(autopilot, "_connected", lambda cid: {"youtube": True, "meta": False})
+    monkeypatch.setattr(storyboard, "images_blocked", lambda: False)
+    monkeypatch.setattr(runner, "_clip_slot", lambda it: False)
+    everyone = config.channels
+    monkeypatch.setattr(config, "channels", lambda: [dict(c, active=c["id"] != "cosmos_unboxed") for c in everyone()])
+    assert {it["id"] for _, it in runner._due_to_make(None, set())} == {"p3", "k1"}

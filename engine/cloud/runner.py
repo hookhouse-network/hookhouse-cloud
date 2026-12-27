@@ -354,7 +354,7 @@ def run_replans(log=_log) -> int:
     plans are planned again (19 Nov: Stream Clips switched from clips to GTA facts and still had clip slots)."""
     import yaml
     from datetime import date
-    from .. import autopilot, weekly
+    from .. import allocator, autopilot, weekly
     from ..config import CONFIG_DIR
     p = CONFIG_DIR / "replan.yaml"
     if not p.exists():
@@ -411,6 +411,10 @@ def run_replans(log=_log) -> int:
         if not chans:
             continue
         brain, memory = autopilot.default_brain()
+        try:
+            allocator.build(log=log)
+        except Exception as e:  # noqa: BLE001
+            log(f"allocation failed, using the numbers there are: {type(e).__name__}: {e}")
         weeks = [w for w in (p2.name for p2 in weekly.WEEKS_DIR.glob("*") if (p2 / "plan.json").exists())
                  if monday <= date.fromisoformat(w) <= monday + timedelta(days=7)] if weekly.WEEKS_DIR.exists() else []
         for w in sorted(weeks):
@@ -553,8 +557,10 @@ def _due_to_make(kinds: set | None, skip: set, connected_only: bool = False,
     helper only): with no AI picture source left, the outage_library_channels' Shorts are still due. waiting: gets
     the ids left out only because no picture source can draw now."""
     from .. import autopilot, weekly, storyboard
+    from ..config import channels
     now = autopilot._now()
     due = []
+    paused = {c["id"] for c in channels() if c.get("active") is False}
     pictures_out = storyboard.images_blocked() if pictures else False
     window = autopilot.items(OVERDUE_D, 14)   # 25 Nov: a remake slotted 5+ days out was never made (only remakes
     # skip the 'due soon' check below, so the wider window changes nothing else)
@@ -572,6 +578,8 @@ def _due_to_make(kinds: set | None, skip: set, connected_only: bool = False,
     for s, it in window:
         if it["id"] in skip or it["status"] not in weekly.TO_MAKE or (kinds and it.get("kind") not in kinds
                                                                        and not _cloud_long(it, kinds)):
+            continue
+        if it["channel"] in paused and it["status"] != "redo":
             continue
         ahead = autopilot.MAKE_AHEAD_LONG_H if it.get("kind") == "long" else autopilot.MAKE_AHEAD_H
         if not (it["status"] == "redo" or autopilot._when(it) <= now + timedelta(hours=ahead)):

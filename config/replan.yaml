@@ -522,3 +522,164 @@ requests:
       0103_0630_money_cheat_codes_short: {status: not_built}
       0103_1430_money_cheat_codes_short: {status: not_built}
       0103_2345_money_cheat_codes_short: {status: not_built}
+  - id: "2026-12-28-rac-closed-take-back"
+    replace_scheduled: true
+    redo: [1224_0630_hot_take_hq_clip, 1222_0500_hot_take_hq_clip, 1222_0630_hot_take_hq_clip]
+    note: held while the campaign does not accept clips
+  - id: "2026-12-28-rac-closed-hold"
+    set:
+      1224_0630_hot_take_hq_clip: {status: missed, attempts: 3, error: held while the campaign does not accept clips}
+      1222_0500_hot_take_hq_clip: {status: missed, attempts: 3, error: held while the campaign does not accept clips}
+      1222_0630_hot_take_hq_clip: {status: missed, attempts: 3, error: held while the campaign does not accept clips}
+      1223_0630_hot_take_hq_clip: {status: missed, attempts: 3, error: held while the campaign does not accept clips}
+      1225_0500_hot_take_hq_clip: {status: missed, attempts: 3, error: held while the campaign does not accept clips}
+      1227_0500_hot_take_hq_clip: {status: missed, attempts: 3, error: held while the campaign does not accept clips}
+  - id: "2026-12-28-fewer-better"
+    channels: [unsolved_after_dark, ending_decoded, itihaas_ke_raaz, cricket_ke_kisse, bloop_and_friends, cosmos_unboxed, wild_instinct]
+    off: &off {status: not_built}
+    parked: &parked {status: missed, attempts: 3, error: "parked: quiz and fact videos get almost no views"}
+    fresh: &fresh {refreshed: true, why: null, now_hook: null, feeling: null, demand: null, news: null}
+    set:
+      1228_0630_clutch_tales_short: {topic: "Trevor Berbick vs. Mike Tyson: the night a 20-year-old became heavyweight champion", angle: "On 22 November 1986 Mike Tyson, 20 years old, stopped Trevor Berbick in the second round and became the youngest heavyweight champion in history.", <<: *fresh}
+      1228_1430_clutch_tales_short: {topic: "Wilt Chamberlain's 100-point game: the record nobody filmed", angle: "On 2 March 1962 in Hershey, Pennsylvania, Wilt Chamberlain scored 100 points for the Philadelphia Warriors against the New York Knicks in front of about 4,000 people. There is no film of it.", <<: *fresh}
+      1228_2230_clutch_tales_short: {topic: "Hail Mary pass: the prayer on 28 December 1975 that gave football its most famous throw", angle: "The Dallas Cowboys were losing to the Minnesota Vikings. Roger Staubach threw the ball far down the field to Drew Pearson for the winning touchdown and said afterwards that he closed his eyes and said a Hail Mary.", <<: *fresh}
+      1229_0630_clutch_tales_short: {topic: "Stephen Curry: the overtime shot in Oklahoma City that nobody guarded because it was too far away", angle: "27 February 2016 against the Thunder: Curry hits his 12th three-pointer of the night from far behind the line with less than a second left in overtime, and Golden State wins 121-118.", <<: *fresh}
+      1229_1430_clutch_tales_short: {topic: "Leicester City F.C.: the 5,000-to-1 champions of England", angle: "Bookmakers gave Leicester City odds of 5,000 to 1 before the 2015-16 season. In May 2016 they were champions of England for the first time.", <<: *fresh}
+      1229_2230_clutch_tales_short: {topic: "2016 NBA Finals: LeBron James and the block that saved Cleveland", angle: "Game 7, the last two minutes, the score is level: LeBron James chases down Andre Iguodala and blocks his shot. Cleveland wins its first title after being 3-1 down in the series.", <<: *fresh}
+      1230_0630_clutch_tales_short: {topic: "David Beckham: the free kick against Greece that sent England to the World Cup", angle: "6 October 2001 at Old Trafford: England are losing 2-1 to Greece in stoppage time and need one goal. Beckham scores from a free kick, 2-2, and England are at the World Cup.", <<: *fresh}
+      1230_1430_clutch_tales_short: {topic: "Kerri Strug: the vault on one leg that ended in Olympic gold", angle: "Atlanta, 23 July 1996: Kerri Strug falls and hurts her ankle on her first vault, runs again, lands and hops on one foot, and the American women win their first Olympic team gold.", <<: *fresh}
+      1230_2230_clutch_tales_short: {topic: "Pelé runaround move: the most famous goal that was never scored", angle: "1970 World Cup semi-final against Uruguay: Pelé lets the ball roll past goalkeeper Ladislao Mazurkiewicz without touching it, runs around him, shoots and just misses.", <<: *fresh}
+      1231_0630_clutch_tales_short: {topic: "Beast Quake: the touchdown run that shook a seismometer in Seattle", angle: "8 January 2011: Marshawn Lynch runs 67 yards against the New Orleans Saints and breaks tackle after tackle. The crowd jumps so hard that a nearby seismometer records it.", <<: *fresh}
+      1231_1430_clutch_tales_short: {topic: "1998 NBA Finals: Michael Jordan's last shot for the Chicago Bulls", angle: "Game 6 in Salt Lake City: Jordan steals the ball from Karl Malone and scores with 5.2 seconds left. Chicago wins 87-86, his sixth title.", <<: *fresh}
+      1231_2230_clutch_tales_short: {topic: "Sergio Agüero: the goal at 93:20 that won Manchester City the league", angle: "13 May 2012: Manchester City are losing 2-1 to Queens Park Rangers when stoppage time begins. Edin Džeko scores, then Agüero scores the winner, and City are champions of England.", <<: *fresh}
+      0101_0630_clutch_tales_short: {topic: "Shohei Ohtani: the first 50-50 season in baseball history", angle: "In 2024 Ohtani hit 54 home runs and stole 59 bases, the first player ever with 50 of each in one season, in a year when he could not pitch.", <<: *fresh}
+      0101_1430_clutch_tales_short: {topic: "Cristiano Ronaldo: the overhead kick that made the other team's fans applaud", angle: "3 April 2018, Champions League quarter-final in Turin: Ronaldo scores with a bicycle kick for Real Madrid and the Juventus fans stand up and clap.", <<: *fresh}
+      0101_2230_clutch_tales_short: {topic: "2004 American League Championship Series: how Boston came back from 0-3 against the Yankees", angle: "The Red Sox lost the first three games to the Yankees and then won four in a row. No team in baseball had ever done that.", <<: *fresh}
+      0102_0630_clutch_tales_short: {topic: "Bo Jackson: the only man picked as an All-Star in both baseball and football", angle: "He played baseball for Kansas City and football for the Los Angeles Raiders. A hip injury in a playoff game in January 1991 ended his football career.", <<: *fresh}
+      0102_1430_clutch_tales_short: {topic: "Music City Miracle: the kickoff that won a playoff game with seconds left", angle: "8 January 2000: Buffalo leads Tennessee 16-15 with 16 seconds left. Frank Wycheck throws the kickoff across the field to Kevin Dyson, who runs 75 yards for the touchdown.", <<: *fresh}
+      0102_2230_clutch_tales_short: {topic: "Giannis Antetokounmpo: from selling watches in Athens to 50 points in the final", angle: "As a boy he sold watches, bags and sunglasses in the streets of Athens. On 20 July 2021 he scored 50 points in Game 6 and Milwaukee won its first title in 50 years.", <<: *fresh}
+      0103_0630_clutch_tales_short: {topic: "Ronaldinho: the night Real Madrid fans stood up and clapped for a Barcelona player", angle: "19 November 2005 at the Santiago Bernabéu: Ronaldinho scores twice, Barcelona win 3-0, and the home fans applaud him.", <<: *fresh}
+      0103_1430_clutch_tales_short: {topic: "Randy Moss: three catches, three touchdowns on Thanksgiving Day 1998", angle: "Rookie Randy Moss plays the Dallas Cowboys on Thanksgiving Day 1998: three catches for 163 yards, and every one is a touchdown.", <<: *fresh}
+      0103_2230_clutch_tales_short: {topic: "Lionel Messi: the first game for Inter Miami and the free kick in the last minute", angle: "21 July 2023 against Cruz Azul: Messi comes on as a substitute and wins the match with a free kick in stoppage time.", <<: *fresh}
+      1228_0600_deep_blue_files_short: {topic: "Colossal squid: the animal with the largest eyes ever found", angle: "It is the heaviest squid on Earth and its eyes are about 27 centimetres, 11 inches, wide. Scientists think they help it see the glow around a hunting sperm whale.", <<: *fresh}
+      1228_2230_deep_blue_files_short: {topic: "Barreleye: the fish that looks up through its own see-through head", angle: "Macropinna microstoma has a clear, fluid-filled shield on its head and green tube-shaped eyes that turn inside it.", <<: *fresh}
+      1229_0600_deep_blue_files_short: {topic: "Great Barrier Reef: the few nights a year when the corals make an underwater snowstorm", angle: "Once a year, after a full moon, corals along the reef release their eggs and sperm at the same time and the sea fills with small pink balls.", <<: *fresh}
+      1229_2230_deep_blue_files_short: {topic: "Anglerfish: why the male melts into the female", angle: "In some deep-sea anglerfish the tiny male bites the female and never lets go. Their skin and blood vessels join and he lives from her blood.", <<: *fresh}
+      1230_0600_deep_blue_files_short: {topic: "Pelican eel: the fish that blows up its mouth like a balloon", angle: "Its huge, loose mouth opens like a net and fills with water. Filming it alive in the deep sea showed how the mouth unfolds and swells.", <<: *fresh}
+      1230_2230_deep_blue_files_short: {topic: "Vampire squid: why it turns itself inside out", angle: "It lives where there is almost no oxygen. When something attacks, it pulls its webbed arms over its body, and it can release glowing slime from the tips of its arms.", <<: *fresh}
+      1231_0600_deep_blue_files_short: {topic: "Eunice aphroditois: the bobbit worm that waits under the sand", angle: "The bobbit worm can grow to about 3 metres, 10 feet. It hides in the sea floor with only its head out and snaps fish with its jaws.", <<: *fresh}
+      1231_2230_deep_blue_files_short: {topic: "Glaucus atlanticus: the blue dragon that steals its poison", angle: "This small sea slug floats upside down, eats the Portuguese man o' war and stores its stinging cells for itself.", <<: *fresh}
+      0101_0600_deep_blue_files_short: {topic: "Praya dubia: the creature as long as a blue whale and as thin as a broomstick", angle: "The giant siphonophore is a chain of many small connected animals that work together as one long stinging rope. It can be about as long as a blue whale and is as thin as a broomstick.", <<: *fresh}
+      0101_2230_deep_blue_files_short: {topic: "Frilled shark: 300 teeth and a body like an eel", angle: "This living fossil has about 300 needle-sharp teeth in 25 rows and hunts squid in the deep.", <<: *fresh}
+      0102_0600_deep_blue_files_short: {topic: "Stoplight loosejaw: the fish with a secret red flashlight", angle: "Most deep-sea animals cannot see red light. This dragonfish makes its own red light and hunts with it, and its prey never sees it coming.", <<: *fresh}
+      0102_2230_deep_blue_files_short: {topic: "Giant squid: the real animal behind the kraken", angle: "Sailors told stories of the kraken for hundreds of years. The real giant squid grows to about 12 metres, and sperm whales that hunt it carry round scars from its suckers.", <<: *fresh}
+      0103_0600_deep_blue_files_short: {topic: "Bobtail squid: the animal that rents a night light", angle: "Glowing bacteria live inside this small squid. Their light hides its shadow from hunters below on moonlit nights.", <<: *fresh}
+      0103_2230_deep_blue_files_short: {topic: "Pyrosome: the glowing tube that is thousands of animals", angle: "Pyrosomes are hollow, glowing tubes made of thousands of tiny animals. Some grow to 18 metres, 60 feet.", <<: *fresh}
+      1228_0500_clutch_tales_short: *off
+      1228_0600_clutch_tales_short: *off
+      1228_1030_clutch_tales_short: *off
+      1228_1830_clutch_tales_short: *off
+      1228_2345_clutch_tales_short: *off
+      1229_0500_clutch_tales_short: *off
+      1229_0600_clutch_tales_short: *off
+      1229_1030_clutch_tales_short: *off
+      1229_1830_clutch_tales_short: *off
+      1229_2345_clutch_tales_short: *off
+      1230_0500_clutch_tales_short: *off
+      1230_0600_clutch_tales_short: *off
+      1230_0730_clutch_tales_short: *off
+      1230_1030_clutch_tales_short: *off
+      1230_2345_clutch_tales_short: *off
+      1231_0500_clutch_tales_short: *off
+      1231_0600_clutch_tales_short: *off
+      1231_1030_clutch_tales_short: *off
+      1231_1830_clutch_tales_short: *off
+      1231_2345_clutch_tales_short: *off
+      0101_0500_clutch_tales_short: *off
+      0101_0600_clutch_tales_short: *off
+      0101_1030_clutch_tales_short: *off
+      0101_1830_clutch_tales_short: *off
+      0101_2345_clutch_tales_short: *off
+      0102_0500_clutch_tales_short: *off
+      0102_0600_clutch_tales_short: *off
+      0102_0730_clutch_tales_short: *off
+      0102_1030_clutch_tales_short: *off
+      0102_2345_clutch_tales_short: *off
+      0103_0500_clutch_tales_short: *off
+      0103_0600_clutch_tales_short: *off
+      0103_1030_clutch_tales_short: *off
+      0103_1830_clutch_tales_short: *off
+      0103_2345_clutch_tales_short: *off
+      1227_0500_clutch_tales_short: *off
+      1228_0500_deep_blue_files_short: *off
+      1228_0545_deep_blue_files_short: *off
+      1228_0630_deep_blue_files_short: *off
+      1228_2345_deep_blue_files_short: *off
+      1229_0500_deep_blue_files_short: *off
+      1229_0545_deep_blue_files_short: *off
+      1229_0630_deep_blue_files_short: *off
+      1229_2345_deep_blue_files_short: *off
+      1230_0500_deep_blue_files_short: *off
+      1230_0545_deep_blue_files_short: *off
+      1230_0630_deep_blue_files_short: *off
+      1230_0730_deep_blue_files_short: *off
+      1231_0500_deep_blue_files_short: *off
+      1231_0545_deep_blue_files_short: *off
+      1231_0630_deep_blue_files_short: *off
+      1231_2345_deep_blue_files_short: *off
+      0101_0500_deep_blue_files_short: *off
+      0101_0545_deep_blue_files_short: *off
+      0101_0630_deep_blue_files_short: *off
+      0101_2345_deep_blue_files_short: *off
+      0102_0500_deep_blue_files_short: *off
+      0102_0545_deep_blue_files_short: *off
+      0102_0630_deep_blue_files_short: *off
+      0102_0730_deep_blue_files_short: *off
+      0103_0500_deep_blue_files_short: *off
+      0103_0545_deep_blue_files_short: *off
+      0103_0630_deep_blue_files_short: *off
+      0103_2345_deep_blue_files_short: *off
+      1226_0630_brain_snack_short: {publish_at: "2026-12-28T18:30:00+05:30"}
+      1228_1430_brain_snack_short: {publish_at: "2026-12-28T23:45:00+05:30"}
+      1228_1830_brain_snack_short: {publish_at: "2026-12-29T01:30:00+05:30"}
+      1227_0500_brain_snack_short: {publish_at: "2026-12-29T06:30:00+05:30"}
+      1228_2345_brain_snack_short: {publish_at: "2026-12-29T18:30:00+05:30"}
+      1227_1030_brain_snack_short: {publish_at: "2026-12-29T22:30:00+05:30"}
+      1227_1430_brain_snack_short: {publish_at: "2026-12-30T01:30:00+05:30"}
+      1227_1830_brain_snack_short: {publish_at: "2026-12-30T06:30:00+05:30"}
+      1229_0630_brain_snack_short: {publish_at: "2026-12-30T18:30:00+05:30"}
+      1229_1030_brain_snack_short: {publish_at: "2026-12-30T22:30:00+05:30"}
+      1227_0130_brain_snack_short: *parked
+      1227_0630_brain_snack_short: *parked
+      1228_2230_brain_snack_short: *parked
+      1229_0130_brain_snack_short: *parked
+      1229_0500_brain_snack_short: *parked
+      1229_1430_brain_snack_short: *parked
+      1229_1830_brain_snack_short: *off
+      1229_2230_brain_snack_short: *off
+      1229_2345_brain_snack_short: *off
+      1230_0130_brain_snack_short: *off
+      1230_0500_brain_snack_short: *off
+      1230_0630_brain_snack_short: *off
+      1230_0730_brain_snack_short: *off
+      1230_1030_brain_snack_short: *off
+      1230_1430_brain_snack_short: *off
+      1230_2230_brain_snack_short: *off
+      1230_2345_brain_snack_short: *off
+      1231_0500_brain_snack_short: *off
+      1231_1030_brain_snack_short: *off
+      1231_1430_brain_snack_short: *off
+      1231_2345_brain_snack_short: *off
+      0101_0500_brain_snack_short: *off
+      0101_1030_brain_snack_short: *off
+      0101_1430_brain_snack_short: *off
+      0101_2345_brain_snack_short: *off
+      0102_0500_brain_snack_short: *off
+      0102_0730_brain_snack_short: *off
+      0102_1030_brain_snack_short: *off
+      0102_1430_brain_snack_short: *off
+      0102_2345_brain_snack_short: *off
+      0103_0500_brain_snack_short: *off
+      0103_1030_brain_snack_short: *off
+      0103_1430_brain_snack_short: *off
+      0103_2345_brain_snack_short: *off

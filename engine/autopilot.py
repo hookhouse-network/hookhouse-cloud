@@ -844,7 +844,7 @@ def _ensure_plan(brain_fn, log) -> None:
     now = _now()
     future = [it for _, it in items(0, 14)]
     last = max((_when(it) for it in future), default=None)
-    if last and last > now + timedelta(days=3):
+    if now.weekday() < 4 and last and last > now + timedelta(days=3):
         return
     nm = weekly.next_monday(now.date())
     if (weekly.week_dir(nm) / "plan.json").exists():

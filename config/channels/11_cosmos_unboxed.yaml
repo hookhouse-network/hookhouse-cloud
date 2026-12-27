@@ -1,5 +1,6 @@
 id: cosmos_unboxed
 number: 11
+active: false
 name: Cosmos Unboxed
 backup_names: [Deep Space Files, Orbit Stories]
 market: US

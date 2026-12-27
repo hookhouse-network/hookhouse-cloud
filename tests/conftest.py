@@ -207,3 +207,15 @@ def _gates_open_unless_tested(request, monkeypatch):
     monkeypatch.setattr(clg, "file_problems", lambda *a, **k: [])
     import engine.auto_approve as aa
     monkeypatch.setattr(aa, "eligible", lambda it, *a, **k: (False, "off in tests"))
+
+
+@pytest.fixture(autouse=True)
+def _every_channel_is_active(monkeypatch):
+    """Which channels are paused is live config that changes from week to week; a test that needs a pause sets it."""
+    import engine.config as cfg
+    import engine.weekly as weekly
+
+    def everyone(real=cfg.channels):
+        return [{k: v for k, v in c.items() if k != "active"} for c in real()]
+    monkeypatch.setattr(cfg, "channels", everyone)
+    monkeypatch.setattr(weekly, "channels", everyone)

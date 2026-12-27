@@ -1,5 +1,6 @@
 id: unsolved_after_dark
 number: 2
+active: false
 name: Creepy Case Club   # 14 Nov: every 'Unsolved After Dark' handle is protected on YouTube (another channel); owner picked this backup
 backup_names: [Unsolved After Dark, The Midnight Files]
 market: US

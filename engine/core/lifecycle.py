@@ -31,7 +31,7 @@ TERMINAL = {"posted", "rejected", "missed"}
 _MAKE_AGAIN = {"making", "planned", "missed", "failed", "needs_source"}
 TRANSITIONS: dict[str | None, set[str]] = {
     None: {"planned", "not_built"},                       # a new plan item
-    "not_built": {"planned", "missed"},
+    "not_built": {"planned", "missed", "made"},
     "planned": _MAKE_AGAIN | {"made", "not_built"},       # made: the PC maker hands a finished video over
     "making": {"made", "failed", "needs_source", "planned", "redo", "missed"},   # planned: stuck worker reset
     "failed": _MAKE_AGAIN | {"made", "redo", "not_built"},

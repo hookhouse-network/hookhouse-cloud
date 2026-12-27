@@ -103,8 +103,9 @@ def test_storage_and_runs_live_in_different_repos(monkeypatch):
     assert setup._USER_PATH.sub("C:/Users/<user>", r"see C:/Users/<user>\x.txt") == r"see C:/Users/<user>\x.txt"
 
 
-def test_planned_topic_gets_a_topic_format_after_a_physics_video():
+def test_planned_topic_gets_a_topic_format_after_a_physics_video(monkeypatch):
     from engine.snack import maker
+    monkeypatch.setattr("engine.config.settings", lambda: {"snack_retired_formats": ["versus"], "snack_topic_every": 4})
     after_physics = {maker.choose_format([], made=["multiply", "colorsort", "spiral"], topic="The Day of Two Noons")
                      for _ in range(50)}
     assert after_physics <= maker.TOPIC_FORMATS                         # three physics videos in a row: the topic

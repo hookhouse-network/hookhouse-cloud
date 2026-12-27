@@ -98,8 +98,8 @@ def test_volume_ramps_week_by_week_instead_of_jumping_to_the_budget(tmp_path, mo
     for _ in range(4):
         d = al.build(log=lambda m: None, conn=c, now=now, plan_items=made)
         totals.append(d["total"])
-        assert all(v["shorts_per_day"] <= 8 for v in d["channels"].values())
-    assert totals == [3, 5, 8, 12]                     # 2 -> x1.5 a week (making keeps up), not straight to 16
+        assert all(v["shorts_per_day"] <= al.MAX_PER_CHANNEL for v in d["channels"].values())
+    assert totals == [3, 5, 7, 8]                      # 2 -> x1.5 a week, at most 2 more and 4 in all per channel
     assert "ramping" in d["reason"]
 
 
@@ -127,3 +127,16 @@ def test_stale_allocation_is_ignored(tmp_path, monkeypatch):
     (tmp_path / "allocation.json").write_text(json.dumps({"at": time.time() - 30 * 86400,
                                                           "channels": {"a": {"shorts_per_day": 5}}}))
     assert al.shorts_per_day({"id": "a", "type": "story", "schedule": {"shorts_per_day": 1}}) == 1
+
+
+def test_a_week_that_was_mostly_not_made_plans_from_what_was_really_made(tmp_path, monkeypatch):
+    _two_channels(tmp_path, monkeypatch)
+    (tmp_path / "allocation.json").write_text(json.dumps({"at": time.time(), "total": 49, "channels": {
+        "a": {"shorts_per_day": 8}, "b": {"shorts_per_day": 8}}}))
+    now = datetime.now(weekly._zone())
+    c = _conn([("a", f"i{i}", "youtube", 900) for i in range(9)] + [("b", f"j{i}", "youtube", 100) for i in range(9)])
+    slots = [{"channel": "a", "kind": "short", "publish_at": (now - timedelta(hours=h)).isoformat()} for h in range(1, 101)]
+    for it in slots[:28]:
+        it["made_at"] = 1.0
+    d = al.build(log=lambda m: None, conn=c, now=now, plan_items=slots)
+    assert d["total"] == 5 and "really made" in d["reason"]

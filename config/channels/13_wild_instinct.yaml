@@ -1,5 +1,6 @@
 id: wild_instinct
 number: 13
+active: false
 name: Wild Instinct
 backup_names: [Nature Uncut, Animal Mysteries]
 market: US

@@ -21,7 +21,6 @@ GN = "https://news.google.com/rss/search?q={q}&hl={hl}&gl={gl}&ceid={gl}:{lang}"
 FEEDS = {
     "cricket_ke_kisse": [("cricket when:2d", "hi", "IN", "hi"), ("cricket india when:2d", "en-IN", "IN", "en")],
     "picture_abhi_baaki_hai": [("bollywood when:2d", "hi", "IN", "hi"), ("bollywood box office when:2d", "en-IN", "IN", "en")],
-    "clutch_tales": [("NBA OR NFL OR MLB when:2d", "en-US", "US", "en")],
     "cosmos_unboxed": [("NASA OR ISRO OR SpaceX when:2d", "en-US", "US", "en")],
     # 24 Nov (owner 23 Nov: "you are taking too old trending topics"): over the last two weeks' plans only 42% of story
     # slots had a real "why now" (Wild Instinct 0 of 16, Deep Blue 31%, Unsolved 37%, Ending Decoded 43%). Queries
@@ -35,7 +34,7 @@ FEEDS = {
     "ending_decoded": [("box office weekend OR movie ending explained OR streaming top 10 movies when:2d", "en-US", "US",
                         "en")],
 }
-REFRESH_PER_DAY = 2
+REFRESH_PER_DAY = 1
 AHEAD_H = 48
 
 PROMPT = """You plan the next video for "{name}" ({niche}; audience: {audience}; language: {language}).

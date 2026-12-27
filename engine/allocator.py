@@ -11,10 +11,9 @@ Now, once a week before planning:
 1. Score each channel by its median views per Short across every platform (the latest numbers per video, last
    SCORE_DAYS), shrunk towards the all-channel median when it has few videos (empirical-Bayes shrinkage, so two
    lucky videos don't take over and a new channel still gets a fair trial).
-2. Daily total = the UPLOAD budget (owner 20 Nov: "there will be no limitations for generating the content, it just
-   limits the upload amount so we need to follow that"): YouTube's videos.insert bucket (100 a day per project, 80
-   with our safety stop) minus what clip/kids channels and long videos use. Instagram/Facebook/Threads limits are per
-   account and higher than MAX_PER_CHANNEL. Made-vs-planned is still measured and reported (a making gap shows).
+2. Daily total = RAMP_SLOW times what was really made in the last 7 days; only a week that made 70 % of its plan
+   grows by RAMP_FAST. YouTube's upload budget (videos.insert bucket, 100 a day per project, 80 with our safety stop,
+   minus what clip/kids channels and long videos use) stays the ceiling.
 3. Every channel keeps at least 1 a day (exploration: you can't learn about a channel you stop posting on); the rest
    goes to the best scorers (largest-remainder rounding), capped by the channel's peak posting times.
 Clip channels keep their configured number: their volume depends on campaign footage, not on this budget.
@@ -33,7 +32,7 @@ FILE = ROOT / "data" / "state" / "allocation.json"
 SCORE_DAYS = 21
 SHRINK_K = 5            # a channel's own median counts like K videos of evidence against the all-channel median
 MAX_TOTAL = 120
-MAX_PER_CHANNEL = 8     # Instagram spacing (40 min) and quality: 8 a day per account at most
+MAX_PER_CHANNEL = 4
 FRESH_DAYS = 10
 RAMP_FAST, RAMP_SLOW = 1.5, 1.25      # weekly growth of the total (making keeps up / is behind)
 RAMP_PER_CHANNEL = 2                  # at most +2 Shorts a day per channel per week (no sudden mass production)
@@ -151,8 +150,6 @@ def build(log=print, conn=None, now: datetime | None = None, plan_items: list[di
                 log(f"allocation: skipped unreadable {p.parent.name}: {e}")
     ids = {c["id"] for c in chans}
     made, planned = made_ratio([i for i in plan_items if i.get("channel") in ids], now)
-    # owner 20 Nov: "there will be no limitations for generating the content, it just limits the upload amount":
-    # the daily total is what the platforms let us upload, not what was made last week
     budget = min(MAX_TOTAL, upload_budget(channels(), chans))
     # Risk controls (docs/GROWTH_PLAN_2026-11-20.md, A1): a jump from 1 to 8 Shorts a day looks like mass production
     # to YouTube/Meta and floods the owner with unmade slots. The total ramps towards the budget, faster when the
@@ -167,6 +164,9 @@ def build(log=print, conn=None, now: datetime | None = None, plan_items: list[di
     reason = (f"ramping x{factor} towards the upload budget {budget}/day "
               f"({'making keeps up' if keeping_up else 'making is behind'})" if target < budget
               else f"at the upload budget {budget}/day")
+    if planned and not keeping_up:
+        target = max(len(chans), min(budget, int(made / 7 * RAMP_SLOW + 0.5)))
+        reason = f"x{RAMP_SLOW} of the {made / 7:.0f} a day really made last week; upload budget {budget}/day"
     if conn is None:
         from . import analytics
         conn = analytics.connect()

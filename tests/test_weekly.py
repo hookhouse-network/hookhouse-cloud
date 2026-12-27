@@ -121,9 +121,30 @@ def test_never_topics_are_dropped_and_replaced(tmp_path, monkeypatch):
             calls.append(prompt)
             if len(calls) == 1:
                 return ({"topics": [{"topic": "Best betting apps for IPL"}, {"topic": "How Nvidia makes money"}]}, R())
-            return ({"topics": [{"topic": f"Replacement topic {k}"} for k in range(12)]}, R())
+            return ({"topics": [{"topic": f"Topic {k}"} for k in range(12)]}, R())
 
     plan = weekly.plan_week(FakeBrain(), date(2026, 12, 28), only=["money_cheat_codes"], log=lambda m: None)
     topics = [i["topic"] for i in plan["items"]]
     assert all(topics) and "Best betting apps for IPL" not in topics
     assert "Never make a video about" in calls[0] and "Best betting apps" in calls[1]
+
+
+def test_a_paused_channel_keeps_its_made_videos_and_a_held_minute_gets_no_second_video(tmp_weeks, monkeypatch):
+    from engine import autopilot
+    chans = [{"id": c, "name": c, "number": n, "type": "brainrot", "market": "US", "schedule": {"shorts_per_day": 1}}
+             for n, c in enumerate(("paused", "kept"), 1)]
+    monkeypatch.setattr(weekly, "channels", lambda: chans)
+    start = date(2026, 11, 16)
+    first = weekly.plan_week(None, start, log=lambda m: None)
+    mine = [it for it in first["items"] if it["channel"] == "paused"]
+    mine[0].update(status="made", made_at=1.0)
+    weekly.save_plan(first)
+    chans[0]["active"] = False
+    after = weekly.plan_week(None, start, only=["paused"], log=lambda m: None)
+    assert [it["id"] for it in after["items"] if it["channel"] == "paused"] == [mine[0]["id"]]
+    assert sum(it["channel"] == "kept" for it in after["items"]) == 7
+    late = next(it for it in after["items"] if it["channel"] == "kept")
+    slot = weekly.slots_for(chans[1], date(2026, 11, 23))[0][0]
+    monkeypatch.setattr(autopilot, "items", lambda back, ahead: [("2026-11-16", dict(late, publish_at=slot.isoformat()))])
+    following = weekly.plan_week(None, date(2026, 11, 23), log=lambda m: None)
+    assert len(following["items"]) == 6 and slot.isoformat() not in [it["publish_at"] for it in following["items"]]
