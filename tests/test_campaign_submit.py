@@ -144,6 +144,13 @@ def test_a_rehearsal_stops_before_submit_and_reports_a_problem_early(monkeypatch
         return {"ok": False, "message": "the submit form did not open"}
     assert cs.rehearse(lambda m: None, fake) == 1 and calls == [("soon", False)] and "did not open" in told[0][1]
     assert cs.rehearse(lambda m: None, fake) == 0
+    state.clear()
+    moves, saved = [], []
+    monkeypatch.setattr("engine.publish.youtube_reschedule", lambda ch, vid, when: moves.append(when) or True)
+    monkeypatch.setattr(autopilot, "update_item", lambda w, i, **k: saved.append((i, k["publish_at"])))
+    cs.rehearse(lambda m: None, lambda *a, **k: {"ok": False, "closed": True, "message": "the campaign takes no clips now"})
+    assert [i for i, _ in saved] == ["soon", "same_camp"] and moves == [when for _, when in saved]
+    assert datetime.fromisoformat(moves[0]) - datetime.fromisoformat(plan[0]["publish_at"]) > timedelta(hours=23, minutes=59)
 
 
 def test_a_tag_asked_for_later_reaches_a_clip_that_was_already_made(monkeypatch, tmp_path):

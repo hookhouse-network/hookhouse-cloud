@@ -27,6 +27,7 @@ from pathlib import Path
 
 import yaml
 
+from .campaign_gate import is_cut
 from .config import ROOT
 
 FILE = ROOT / "config" / "gates.yaml"
@@ -53,7 +54,7 @@ def rules_for(ch: dict, it: dict | None = None, meta: dict | None = None) -> dic
     06:30) were held for 'fact-check missing' on every tick; the video's own metadata (campaign / clip, written by
     the clip maker) now counts too."""
     c = config()
-    clip = (it or {}).get("made_as") == "clip" or bool(meta and (meta.get("clip") or meta.get("campaign")))
+    clip = (it or {}).get("made_as") == "clip" or is_cut(meta)
     kind = "clips" if clip else (ch.get("type") or "")
     r = dict(c.get("defaults") or {})
     r.update((c.get("content") or {}).get(kind, {}) or {})
@@ -91,7 +92,7 @@ def potential_mode(it: dict, meta: dict | None = None) -> str:
     Owner 22 Nov 23:10: "run them and B option as you have suggested" -> coach (config/gates.yaml). Campaign clips
     stay 'block': the owner wants them super-strict (20 Nov) and B was offered with "clip gates stay strict"; their
     rubric includes brief_fit, how well the clip fits the brand's brief."""
-    if meta is not None and (meta.get("clip") or meta.get("campaign")) or (it or {}).get("made_as") == "clip":
+    if is_cut(meta) or (it or {}).get("made_as") == "clip":
         return "block"
     if temporary_bar().get("potential") == "coach":
         return "coach"
@@ -252,6 +253,9 @@ def base_problems(it: dict, ch: dict | None = None, meta: dict | None = None, qu
     from . import clip_gate
     if r.get("clip_gate") == "required" or clip_gate.is_clip(it, meta, ch):
         p += clip_gate.verify(it, brain_fn=_default_brain, ch=ch)
+    elif meta.get("campaign"):
+        from .campaign_gate import gate_item
+        p += [f"campaign: {x}" for x in gate_item(it, brain_fn=_default_brain)]
     # 3. file, measured
     video = _video(it)
     if not video.exists() or video.stat().st_size < 1024:
@@ -301,7 +305,7 @@ def base_problems(it: dict, ch: dict | None = None, meta: dict | None = None, qu
                     encoding="utf-8"))["title"])
                 pot = potential(it, ch, meta, brain_fn=brain_fn)
             mode = potential_mode(it, meta)
-            clip = bool(meta.get("clip") or meta.get("campaign")) or it.get("made_as") == "clip"
+            clip = is_cut(meta) or it.get("made_as") == "clip"
             soft = [f for f in pot if coached(f, mode, clip)]
             if soft:                                    # owner's choices (22 Nov "B", 24 Nov): recorded, not blocking
                 _potential_waived(it, soft, mode)
@@ -408,7 +412,7 @@ def verify(it: dict, platform: str | None = None, quality: bool = True, _base: l
     p = list(_base) if _base is not None else base_problems(it, ch, meta, quality=quality)
     if platform:
         p += platform_problems(it, platform, ch, meta)
-        if meta.get("campaign") or meta.get("clip"):
+        if is_cut(meta):
             from . import clip_gate
             p += [x for x in clip_gate.verify(it, platform=platform, brain_fn=_default_brain, ch=ch, check_file=False) if x not in p]
     return list(dict.fromkeys(p))

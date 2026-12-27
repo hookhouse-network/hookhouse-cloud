@@ -146,3 +146,38 @@ def test_a_tag_added_after_the_clip_was_made_does_not_hold_it(tmp_path, monkeypa
     conn = db.connect(tmp_path / "s.db")
     db.save_campaign(conn, dict(SEGA, status="ended"))
     assert g.gate_item({"id": "x", "out_dir": str(tmp_path), "file": "c.mp4", "kind": "clip"})
+
+
+def _own(tmp_path, monkeypatch, meta=None, **camp):
+    from engine import db
+    conn = db.connect(tmp_path / "s.db")
+    db.save_campaign(conn, {**SEGA, "required_tags": ["#LegitCheck"], "own_work": True, **camp})
+    monkeypatch.setattr(db, "connect", lambda *a, **k: conn)
+    (tmp_path / "upload.json").write_text(json.dumps({
+        "title": "The Fake Shoe", "description": "A true story.", "instagram_caption": "A true story.", "duration_s": 40,
+        "hook_text": "Fake?", "disclosure": True, "beats": [{"narration": "The shoe was fake."}], **(meta or {})}))
+    return {"id": "w_money", "channel": "money_cheat_codes", "kind": "short", "campaign": "sega-steam", "made_at": 2000.0,
+            "out_dir": str(tmp_path), "file": "video.mp4"}
+
+
+def test_our_own_video_passes_only_for_a_campaign_that_pays_for_own_videos(tmp_path, monkeypatch):
+    assert g.gate_item(_own(tmp_path, monkeypatch)) == []
+    assert any("own material" in p for p in g.gate_item(_own(tmp_path, monkeypatch, own_work=False)))
+
+
+@pytest.mark.parametrize("meta, camp, word", [
+    ({"disclosure": False}, {}, "Ad label"), ({"duration_s": 120}, {}, "length"), ({}, {"status": "ended"}, "ended"),
+    ({}, {"status": "eligible"}, "eligible"), ({}, {"banned": ["fake"]}, "banned")])
+def test_our_own_campaign_video_keeps_every_other_rule(tmp_path, monkeypatch, meta, camp, word):
+    assert any(word in p for p in g.gate_item(_own(tmp_path, monkeypatch, meta, **camp)))
+
+
+def test_our_own_campaign_video_is_posted_as_an_ad_and_checked_as_a_story(tmp_path, monkeypatch):
+    from engine import clip_gate, content_gate, potential_gate, publish
+    it, ch = _own(tmp_path, monkeypatch), {"id": "money_cheat_codes", "type": "story"}
+    meta = publish.item_meta(it)
+    assert meta["campaign"] == "sega-steam" and not g.is_cut(meta)
+    assert meta["description"].startswith("#ad ") and "#LegitCheck" in meta["instagram_caption"]
+    assert content_gate.rules_for(ch, it, meta).get("fact_check", "required") == "required"
+    assert not clip_gate.is_clip(it, meta, ch) and potential_gate._ctype(ch, meta, it) == "story"
+    assert g.is_cut({"campaign": "x"}) and g.is_cut({"clip": True}) and not g.is_cut({})

@@ -364,6 +364,10 @@ def merge(store, log=print, send=None) -> int:
                         c[k] = rules[k]
             c["episode_pages"] = info.get("episodes") or []
             db.save_campaign(conn, c)
+            if c.get("own_work"):
+                log(f"campaign {c.get('name', '')[:40]}: joined for our own videos, its files are not cut")
+                n += 1
+                continue
             added = add_sources(c["id"], info.get("files") or [])
             system = str(c.get("joined_by") or "").startswith("system")
             if topping_up:
@@ -479,7 +483,8 @@ def ensure_config_campaigns(conn=None, log=print) -> int:
         if not c.get("id"):
             continue
         old = db.get_campaign(conn, c["id"]) or {}
-        new = {**old, **c, "status": old.get("status") if old.get("status") == "ended" else c.get("status", "picked")}
+        keep = old.get("status") == "ended" or c.get("status") == "eligible" and old.get("status") not in (None, "review")
+        new = {**old, **c, "status": old.get("status") if keep else c.get("status", "picked")}
         # 20 Nov: the gate speaks youtube_shorts / instagram_reels and needs joined_at; the first GTA clip was stopped
         # with "join date unknown; the campaign allows none of our platforms" although the brief allows YouTube
         new["platforms"] = [PLATFORM_NAMES.get(str(p).lower(), str(p).lower())

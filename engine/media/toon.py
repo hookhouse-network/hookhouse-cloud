@@ -22,7 +22,7 @@ PROPS = ("money", "coin", "box", "phone", "laptop", "server", "robot", "bulb", "
          "lock", "clock", "chart_up", "chart_down", "contract", "fan", "card", "bag", "pizza", "trophy", "cereal", "chips", "bottle",
          "cookies", "menu", "steak", "chicken", "burger", "star", "pudding", "plane", "shoe", "rock", "paperclip", "can", "vacuum",
          "trolley", "ticket", "tv", "pencil", "envelope", "gavel", "vending", "chocolate", "pin", "scissors", "barcode", "jet",
-         "ship", "ice", "puddle", "newspaper", "sketch", "crown", "wagon", "sack")
+         "ship", "ice", "puddle", "newspaper", "sketch", "crown", "wagon", "sack", "ring", "certificate")
 SINCE = {"bulb": 1880, "bolt": 1880, "vending": 1885, "fan": 1890, "can": 1890, "cereal": 1895, "chips": 1900, "vacuum": 1905, "truck": 1910,
          "gamer": 1980, "plane": 1925, "airport": 1930, "trolley": 1937, "tv": 1945, "jet": 1950, "power_plant": 1955, "card": 1958,
          "robot": 1960, "server": 1965, "data_center": 1965, "barcode": 1974, "laptop": 1990, "phone": 1880}
@@ -36,7 +36,9 @@ LOOKS = 6
 WRITER_RULE = (
     "CARTOON STORY: this video is an acted cartoon. Tell it through ordinary people (a seller, a boss, a worker, a "
     "customer) who do something in every line: someone wants something, something gets in the way, it turns, it pays "
-    "off. Every line names an action or a change that can be seen. No text-only lines and no charts.")
+    "off. Every line names an action or a change that can be seen. No text-only lines and no charts. Line 1 is a "
+    "statement from the notes with the famous name and the figure of the story (\"A student drew the Nike Swoosh for 35 "
+    "dollars\"), never a question: a name or a figure in a question cannot be confirmed. The title has the famous name.")
 
 PROMPT = """You direct a short cartoon. For EVERY line below choose the scene that acts out exactly what the line says.
 A viewer with the sound off must understand the line from the scene.
@@ -46,6 +48,10 @@ year: the year in which the line happens, as a number; a line keeps the year of 
 place: {places}
 time: day | sunset | night
 actors: 0 to 3, each {{"role": one of {roles}, "act": one of {acts}, "mood": one of {moods}, "look": 0-5, "say": ""}}
+role: boss wears a suit (a founder, manager, professor, lawyer or official); worker wears a hard hat and a vest (only someone who
+  builds or repairs); seller wears an apron; person and customer wear everyday clothes (a student, a driver, a visitor)
+look: 0 short brown hair | 1 short curly hair | 2 long ginger hair | 3 black hair in a bun | 4 short black hair | 5 short grey
+  hair. Someone the story calls she or her has look 2 or 3; he or him has 0, 1, 4 or 5
 props: 0 to 2 of {props}. An actor with act "carry" needs "hold": the prop the line is about.
 crowd: 0, or 4 to 8 people behind the actors; crowd_act: stand | cheer | shock | sad
 event: "" | money_rain | sparks | blackout | shrink (the first prop gets smaller while we watch) | slim (it
@@ -168,8 +174,9 @@ def check(scene, narration: str, seed: int = 0) -> dict | None:
         a["say"] = "" if _tokens(a["say"]) == _tokens(sign) else _priced(a["say"], narration)
     crowd = scene.get("crowd")
     props = [_then(p, year) for p in (scene.get("props") or []) if isinstance(p, str) and p in PROPS]
-    props = [p for p in dict.fromkeys(props) if p and (p, place) != ("ship", "harbour")][:2]
     event = _one(scene.get("event"), EVENTS, "")
+    seen = {"harbour": {"ship"}, "restaurant": {"menu"}}.get(place, set()) | {a["hold"] for a in actors if a["act"] == "carry"}
+    props = [p for p in dict.fromkeys(props) if p and (p not in seen or event in ("shrink", "slim"))][:2]
     if not actors and not props:
         return None
     return {"year": year, "place": place, "time": _one(scene.get("time"), TIMES, "day"), "actors": actors, "props": props,
@@ -180,7 +187,7 @@ def check(scene, narration: str, seed: int = 0) -> dict | None:
 
 
 def describe(s: dict) -> str:
-    who = ", ".join(f"{a['mood']} {a['role']} ({a['act']})" for a in s["actors"])
+    who = ", ".join(f"{a['mood']} {a['role']} ({a['act']}{' ' + a['hold'] if a['act'] == 'carry' else ''})" for a in s["actors"])
     return f"cartoon: {s['place'].replace('_', ' ')} at {s['time']}" + (f" in {s['year']}" if s.get("year") else "") \
         + (f", {who}" if who else "") \
         + (f", {', '.join(s['props'])}" if s["props"] else "") + (f", crowd ({s['crowd_act']})" if s["crowd"] else "") \

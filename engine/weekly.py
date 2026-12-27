@@ -1077,7 +1077,10 @@ def _refresh_topic(plan: dict, item: dict, ch: dict, brain, memory=None, log=pri
     """Right before a Short is made: today's trends vs the topic planned days ago; the stronger one is made (owner
     19 Nov: "our content looks outdated, not trending"). The planned topic stays in the plan as planned_topic.
     Not for a topic the cloud already freshened (cloud_freshened), unless another slot already made it
-    (offer_planned=False: the planned topic is not offered to keep)."""
+    (offer_planned=False: the planned topic is not offered to keep), nor for a video a campaign pays for."""
+    if item.get("campaign"):
+        item["refreshed"] = True
+        return
     try:
         from .trends import trend_hints
         fresh = trend_hints(brain, log=log).get(ch["id"], [])
@@ -1387,6 +1390,8 @@ def make_item(plan: dict, item: dict, brain, memory=None, log=print) -> None:
             _refresh_topic(plan, item, ch, brain, memory, log, offer_planned=False)
         else:
             _refresh_topic(plan, item, ch, brain, memory, log)
+    if item.get("campaign"):
+        ch = dict(ch, sponsor=item["campaign"])
     topic = item.get("topic") or ""
     if item.get("angle"):
         topic = f"{topic} (angle: {item['angle']})"

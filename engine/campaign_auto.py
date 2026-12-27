@@ -89,6 +89,12 @@ def manual_steps(c: dict) -> str:
     return m.group(0) if m else ""
 
 
+def views_needed(c: dict) -> float:
+    """From how many views on one clip this campaign pays at all."""
+    cpm = _num(c.get("cpm_usd"))
+    return max(_num(c.get("min_views_per_clip")), _num(c.get("min_payout_usd")) / cpm * 1000 if cpm else 0.0)
+
+
 def owner_tick(c: dict) -> bool:
     return str(c.get("status")) == "picked" and not c.get("joined_by")
 
@@ -114,6 +120,8 @@ def eligible(c: dict, rules: dict, now: float) -> tuple[bool, str]:
         return False, "closed, regulated or election campaign"
     if _num(c.get("net_cpm_usd") or c.get("cpm_usd")) < float(rules.get("auto_min_net_cpm_usd", 1.0)):
         return False, "pays too little"
+    if views_needed(c) > float(rules.get("auto_max_views_needed", 500)):
+        return False, f"pays only from {views_needed(c):,.0f} views a clip"
     if _num(c.get("budget_left_pct"), 100.0) < float(rules.get("auto_min_budget_pct", 40)):
         return False, "too little budget left"
     drain = _ts(c.get("drain_at"))

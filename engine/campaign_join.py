@@ -52,7 +52,7 @@ def join(cid: str, consent_by: str = "owner", conn=None, runner=None, log=print)
         return f"No campaign {cid!r} in the database."
     fv, fwhy = footage_check(c)
     from .campaign_auto import brand_footage
-    after = fv != "ok" and brand_footage(c) and "contentrewards.com" in str(c.get("url") or "")
+    after = fv != "ok" and (c.get("own_work") or brand_footage(c)) and "contentrewards.com" in str(c.get("url") or "")
     if fv != "ok" and not after:
         # 17 Dec: a Content Rewards brand-footage campaign shows its files only once joined (113 of 113 fitting
         # campaigns read "no footage" before joining). It may be joined; nothing is clipped unless files show up.

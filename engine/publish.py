@@ -1043,6 +1043,10 @@ def item_meta(it: dict) -> dict:
                     meta["description"] = str(meta.get("description") or "").rstrip() + line
             except Exception as e:  # noqa: BLE001 - the video posts without the shop line
                 print(f"promo line skipped for {it.get('id')}: {type(e).__name__}: {e}")
+        if it.get("campaign"):
+            meta.update(campaign=it["campaign"], own_work=True)
+            for k in ("description", "instagram_caption"):
+                meta[k] = _with_campaign_tags(str(meta.get(k) or ""), it["campaign"])
         return meta
     cj = out / "clips.json"
     if cj.exists():

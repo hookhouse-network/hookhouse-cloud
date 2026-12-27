@@ -175,6 +175,8 @@ def _needs_face(c: dict) -> bool:
     the creator's own YouTube/Twitch channels (we never download from video platforms) - 17 Nov: 3 of 10 picks."""
     kind = f"{c.get('campaign_type') or ''} {c.get('content_type') or ''} {c.get('name') or ''}".lower()
     sources = " ".join(str(x) for x in c.get("allowed_sources") or []).lower()
+    if c.get("own_work"):
+        return False
     return "ugc" in kind or "creator's channel" in sources or "creators channel" in sources
 
 
@@ -187,7 +189,7 @@ def _ts(iso: str) -> float:
 
 
 def _line(i: int, c: dict) -> str:
-    mark = "✅" if c.get("fit") == "OK" else "⚠️"
+    mark = "⭐" if c.get("own_work") else "✅" if c.get("fit") == "OK" else "⚠️"
     bits = []
     if c.get("cpm_usd"):
         bits.append(f"${c['cpm_usd']}/1K views")
@@ -240,7 +242,9 @@ def digest_text(rows: list[dict]) -> str:
     if auto:                                        # 17 Dec (owner: "do not depend on me"): engine/campaign_auto.py
         head = (f"💰 Campaigns for {time.strftime('%d %b')}: {ok} good ✅, {len(rows) - ok} maybe ⚠️\n"
                 "I join the best brand-footage ones myself and clip them; nothing for you to do. If you also want "
-                "one of these, tap its number (☑️) and press ✅ Confirm.\n\n")
+                "one of these, tap its number (☑️) and press ✅ Confirm.\n"
+                + ("⭐ = my suggestion: I make original videos for it. I join it only after your Confirm.\n"
+                   if any(c.get("own_work") for c in rows) else "") + "\n")
     else:
         head = (f"💰 Campaigns for {time.strftime('%d %b')}: {ok} good ✅, {len(rows) - ok} maybe ⚠️\n"
                 "1) Tap the numbers you want (☑️ = picked)\n2) Press ✅ Confirm\n"
@@ -297,6 +301,8 @@ def confirm(ids: list[str], conn=None) -> str:
             fv, fwhy = footage_check(c)
         except Exception as e:  # noqa: BLE001 - not confirmed = not joined
             fv, fwhy = "unknown", f"footage check failed ({type(e).__name__})"
+        if c.get("own_work"):
+            fv, fwhy = "ok", "none needed, I make original videos for it"
         if fv == "ok":
             from .campaign_join import request
             request(cid, by="owner (Telegram Confirm)")

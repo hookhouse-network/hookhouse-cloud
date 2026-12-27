@@ -95,7 +95,8 @@ def due_items(cid: str, now=None) -> list[tuple[str, dict]]:
     now = now or autopilot._now()
     out = []
     for start, it in autopilot.items(0, 3):
-        if it.get("channel") != cid or it.get("kind") != "short" or it.get("news") or it["status"] not in weekly.TO_MAKE:
+        if it.get("channel") != cid or it.get("kind") != "short" or it.get("news") or it.get("campaign") \
+                or it["status"] not in weekly.TO_MAKE:
             continue
         if now < autopilot._when(it) <= now + timedelta(hours=AHEAD_H):
             out.append((start, it))

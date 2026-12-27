@@ -31,6 +31,11 @@ DEFAULT_LEN = (10, 90)
 PLATFORM_MAX = {"youtube": 180, "instagram": 180}
 
 
+def is_cut(meta: dict | None) -> bool:
+    """A clip cut from someone else's footage, not our own video that a campaign pays for (item field `campaign`)."""
+    return bool(meta and (meta.get("clip") or meta.get("campaign") and not meta.get("own_work")))
+
+
 def _plats(rule: str) -> set[str] | None:
     """Which of our platforms a rule is for (None = every platform)."""
     low = f" {rule.lower()} "
@@ -197,7 +202,7 @@ def check(meta: dict, campaign: dict | None, conn=None, brain=None, transcript: 
         p.append(f"safety check could not run ({str(e)[:60]})")
     # 2. footage and timing
     perm = meta.get("permission") or {}
-    if perm.get("basis") != "campaign":
+    if perm.get("basis") != "campaign" and not (meta.get("own_work") and campaign.get("own_work")):
         p.append("footage is not the campaign's own material")
     joined = campaign.get("joined_at")
     made = meta.get("made_at") or meta.get("created_at")
@@ -290,7 +295,13 @@ def clip_entry(it: dict) -> tuple[dict | None, list, "object"]:
     from pathlib import Path
     cj = Path(it.get("out_dir") or "") / "clips.json"
     if not cj.exists():
-        return None, [], cj
+        up = cj.with_name("upload.json")
+        if not it.get("campaign") or not up.exists():
+            return None, [], cj
+        own = json.loads(up.read_text(encoding="utf-8"))
+        own.update(campaign=it["campaign"], own_work=True, made_at=it.get("made_at"), hook=own.get("hook_text"),
+                   transcript=" ".join(str(b.get("narration") or "") for b in own.get("beats") or []))
+        return own, own, up
     rows = json.loads(cj.read_text(encoding="utf-8"))
     for c in rows:
         if c.get("file") == it.get("file"):

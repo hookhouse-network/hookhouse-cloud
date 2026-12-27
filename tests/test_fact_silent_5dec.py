@@ -54,3 +54,20 @@ def test_free_text_entries_are_read_the_same_way(monkeypatch):
     assert story._only_silent(f"{H1} (The reference does not mention a planned third dialogue.)", H1)
     assert story._only_silent("#2: not mentioned in the reference", H2)
     assert not story._only_silent("#2: the reference says Gylippus led the Syracusan fleet", H2)
+
+
+def test_a_sponsors_brief_is_read_with_the_articles_and_never_instead_of_them(monkeypatch):
+    asked = []
+
+    class B(Brain):
+        def ask_json(self, route, prompt, temperature=0.0, **kw):
+            asked.append(prompt)
+            return self.answer, R()
+    script = {"beats": [{"narration": "The app reads the message."}], "claims": ["The app reads the message"],
+              "sources": ["Phishing"], "_brief": "The app checks a message before you tap."}
+    monkeypatch.setattr(story, "wikipedia_summaries", lambda *a, **k: "")
+    monkeypatch.setattr(story.time, "sleep", lambda s: None)
+    assert story.fact_check(B({}), dict(script))["ok"] is False and not asked
+    monkeypatch.setattr(story, "wikipedia_summaries", lambda *a, **k: "article text")
+    assert story.fact_check(B({"contradicted": [], "unsupported": []}), dict(script))["ok"]
+    assert "sponsor's own brief" in asked[0] and "article text" in asked[0]

@@ -151,3 +151,23 @@ def test_toon_signs_write_big_numbers_with_commas():
     from engine.media import toon
     assert toon._figures("1253000 MILES") == "1,253,000 MILES" and toon._figures("3140 dollars") == "$3,140"
     assert toon._figures("MAY 1999") == "MAY 1999" and toon._figures("$2.99") == "$2.99" and toon._figures("12,150 CUPS") == "12,150 CUPS"
+
+
+def test_the_scene_planner_knows_what_looks_and_roles_mean():
+    from engine.media import toon
+    text = toon.PROMPT.format(places="", roles="", acts="", moods="", props="", title="t", lines="l")
+    assert "she or her has look 2 or 3" in text and "professor" in text and "hard hat" in text
+    page = (Path(toon.__file__).parent / "scenes" / "toon.html").read_text(encoding="utf-8")
+    import re
+    assert not [p for p in toon.PROPS if not re.search(rf"\b{p}\(\) \{{", page)]
+    cuts = re.findall(r'cut: "(\w+)"', page.split("const LOOKS")[1].split("];")[0])
+    assert cuts == ["short", "curly", "long", "bun", "short", "short"]
+
+
+def test_a_carried_thing_does_not_stand_on_the_floor_a_second_time():
+    from engine.media import toon
+    ring = {"year": 1983, "place": "restaurant", "props": ["ring", "menu", "certificate"],
+            "actors": [{"role": "boss", "act": "carry", "mood": "happy", "look": 0, "hold": "ring"}]}
+    s = toon.check(ring, "He gave her a ring.")
+    assert s["props"] == ["certificate"] and "carry ring" in toon.describe(s) and not toon.dull([s] * 3)
+    assert toon.check(dict(ring, event="shrink"), "x")["props"] == ["ring", "menu"]

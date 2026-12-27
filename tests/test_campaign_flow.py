@@ -209,3 +209,53 @@ def test_facebook_issued_instagram_keys_are_renewed(tmp_path, monkeypatch):
     monkeypatch.setattr(connect, "meta_long_lived", lambda tok, session=None: ("new", _t.time() + 60 * 86400))
     assert connect.refresh_instagram_tokens() == ["brain_snack"]
     assert json.loads((tmp_path / "meta_brain_snack.json").read_text())["access_token"] == "new"
+
+
+def test_an_own_video_campaign_is_offered_and_joined_only_after_confirm(monkeypatch, tmp_path):
+    from engine import campaign_auto, campaign_join, db
+    conn = db.connect(tmp_path / "s.db")
+    own = {"id": "legit", "name": "Legit Check", "url": "https://contentrewards.com/c/campaigns/x", "campaign_type": "ugc",
+           "allowed_sources": ["Your own footage"], "status": "review"}
+    db.save_campaign(conn, own)
+    monkeypatch.setattr(cr_footage, "config_campaigns", lambda: [{"id": "legit", "status": "eligible", "own_work": True,
+                                                                  "fit": "OK", "score": 100}])
+    monkeypatch.setattr(telegram_bot, "STATE", tmp_path / "t.json")
+    monkeypatch.setattr(telegram_bot, "PICKS", tmp_path / "picks.jsonl")
+    asked = []
+    monkeypatch.setattr(campaign_join, "request", lambda cid, by="": asked.append(cid))
+    cr_footage.ensure_config_campaigns(conn)
+    offered = telegram_bot.candidates(conn)
+    assert [c["id"] for c in offered] == ["legit"] and "⭐" in telegram_bot.digest_text(offered)
+    assert not campaign_auto.eligible(offered[0], {}, 0)[0] and asked == []
+    telegram_bot.confirm(["legit"], conn)
+    cr_footage.ensure_config_campaigns(conn)
+    assert asked == ["legit"] and db.get_campaign(conn, "legit")["status"] == "picked"
+
+    async def joined(url):
+        return "Legit Check | joined: True | no source links visible\n   files: []"
+    monkeypatch.setattr(campaign_join, "PICKED", tmp_path / "picked.yaml")
+    monkeypatch.setattr("engine.picker.footage_check", lambda c, **k: ("blocked", "no footage source found"))
+    assert campaign_join.join("legit", conn=conn, runner=joined).startswith("✅")
+
+
+def test_the_files_of_an_own_video_campaign_are_never_cut(monkeypatch, tmp_path):
+    from engine import db
+    conn = db.connect(tmp_path / "s.db")
+    db.save_campaign(conn, {"id": "legit", "name": "Legit Check", "status": "picked", "own_work": True})
+    monkeypatch.setattr(db, "connect", lambda *a, **k: conn)
+    monkeypatch.setattr(cr_footage, "add_sources", lambda *a: 1 / 0)
+
+    class Store:
+        def assets(self, tag):
+            return ["camp-legit.json"]
+
+        def get(self, tag, name):
+            return json.dumps({"id": "legit", "joined": True, "brief": "Compare real and fake.",
+                               "files": ["https://drive.google.com/file/d/1"]}).encode()
+
+        def delete(self, tag, name):
+            self.gone = name
+    s, told = Store(), []
+    assert cr_footage.merge(s, log=lambda *_: None, send=told.append) == 1 and s.gone == "camp-legit.json" and not told
+    c = db.get_campaign(conn, "legit")
+    assert c["status"] == "joined" and c["brief"] == "Compare real and fake." and c["joined_at"]

@@ -35,7 +35,7 @@ CHECKS = {
                       "the BRIEF wants shown or named is named in the HOOK, TITLE or captions; when false, quote the rule",
 }
 ASK = """You check a finished vertical video before it is published. The image holds {n} frames, left to right, taken at {times} of a {dur:.0f}-second video.
-The pictures and voices are the campaign owner's own recording. The editor added only the on-screen hook, the captions, the "Ad" label and the brand logo.
+{source}
 HOOK: {hook}
 TITLE: {title}
 SPEECH: {speech}
@@ -49,8 +49,19 @@ Answer every check from what you can see and read. Base each answer on evidence,
 Reply JSON only: {{"checks": {{{shape}}}}}"""
 
 
+FOOTAGE = ("The pictures and voices are the campaign owner's own recording. The editor added only the on-screen hook, the "
+           "captions, the \"Ad\" label and the brand logo.")
+CARTOON = "It is our own cartoon with a narrator, drawn for this paid campaign."
+OWN_CHECKS = {**CHECKS, "clean_picture": "every frame is drawn cleanly: no person, object or word is cut off at an edge, "
+                                         "covered by another one or unreadable, and the \"Ad\" label can be read"}
+
+
+def checks_for(meta: dict) -> dict:
+    return OWN_CHECKS if meta.get("own_work") else CHECKS
+
+
 def tag(meta: dict) -> str:
-    return hashlib.sha1(json.dumps([ASK, CHECKS, meta.get("hook"), meta.get("title")]).encode("utf-8")).hexdigest()[:8]
+    return hashlib.sha1(json.dumps([ASK, checks_for(meta), meta.get("hook"), meta.get("title")]).encode("utf-8")).hexdigest()[:8]
 
 
 def forbidden(brief: str) -> list[str]:
@@ -113,7 +124,8 @@ def watch(video: Path, meta: dict, brief: str, speech: str) -> dict:
         image = base64.b64encode(sheet.read_bytes()).decode()
     q = ASK.format(n=len(times), times=", ".join(f"{t:.1f}s" for t in times), dur=dur, brief=brief[:9000] or "(none)",
                    hook=str(meta.get("hook") or "(none)")[:200], title=str(meta.get("title") or "(none)")[:200],
-                   speech=speech[:2500] or "(no speech)", checks="\n".join(f"- {k}: {v}" for k, v in CHECKS.items()),
+                   speech=speech[:2500] or "(no speech)", source=CARTOON if meta.get("own_work") else FOOTAGE,
+                   checks="\n".join(f"- {k}: {v}" for k, v in checks_for(meta).items()),
                    shape=", ".join(f'"{k}": {{"ok": true or false, "why": "..."}}' for k in CHECKS))
     today, errors = dt.datetime.now(dt.timezone.utc).date().isoformat(), []
     for model in storyboard.EYES_MODELS:

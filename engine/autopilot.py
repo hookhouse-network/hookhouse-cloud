@@ -29,6 +29,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from . import weekly
+from .campaign_gate import is_cut
 from .config import ROOT
 
 STATE = ROOT / "data" / "state" / "autopilot.json"
@@ -201,11 +202,11 @@ def preflight(it: dict) -> list[str]:
         meta = item_meta(it)
         if not (meta.get("permission") or {}).get("basis"):
             probs.append("clip has no permission record (campaign, public domain or written permission)")
-        if meta.get("campaign"):                 # ONE campaign gate (owner, 17 Nov): every brief condition, fresh
-            from .campaign_gate import gate_item
-            gp = gate_item(it, brain_fn=lambda: default_brain()[0])
-            if gp:
-                probs.append("campaign conditions not met: " + "; ".join(gp)[:300])
+    if meta.get("campaign") or it.get("campaign"):     # ONE campaign gate (owner, 17 Nov): every brief condition, fresh
+        from .campaign_gate import gate_item
+        gp = gate_item(it, brain_fn=lambda: default_brain()[0])
+        if gp:
+            probs.append("campaign conditions not met: " + "; ".join(gp)[:300])
     fc = meta.get("fact_check") or {}
     if fc.get("checked") and not fc.get("ok"):
         probs.append("fact-check failed")
@@ -754,7 +755,7 @@ def _recheck_coached(log=print) -> int:
         except (OSError, ValueError, KeyError):
             meta = {}
         mode = content_gate.potential_mode(it, meta)      # campaign clips: 'block', nothing coached
-        clip = bool(meta.get("clip") or meta.get("campaign")) or it.get("made_as") == "clip"
+        clip = is_cut(meta) or it.get("made_as") == "clip"
         # 24 Nov: the human_feel judge coaches too (owner: "do as you recommendations")
         if not all(ps and all(content_gate.coached(p, mode, clip) for p in ps) for ps in blocks.values()):
             continue                                       # something that still blocks held it: it stays held

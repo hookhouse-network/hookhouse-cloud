@@ -36,3 +36,17 @@ campaigns:
     rules: >-
       Coach RAC is Robert Anthony Cruz, an outfielder who wears shirt number 15 with RAC on the back. A player with another
       number or name is not Coach RAC: never say Coach RAC does what another player does.
+  - id: legit-check-real-vs-fake-videos-up-to-20
+    status: eligible
+    own_work: true
+    platforms: [youtube]
+    fit: OK
+    score: 100
+    fit_reasons: ["I make original videos about real and fake shoes; it pays $1.50 per 1,000 views, from 2,000 views on"]
+  - id: defencenet-stop-scams-before-they-start
+    status: eligible
+    own_work: true
+    platforms: [youtube]
+    fit: OK
+    score: 99
+    fit_reasons: ["I make original videos about scam messages; $1,000 is shared by views and nobody had joined on 26 Dec"]

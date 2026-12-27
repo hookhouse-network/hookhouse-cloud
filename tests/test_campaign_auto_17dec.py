@@ -171,3 +171,11 @@ def test_a_signed_out_browser_is_tried_again_and_never_blames_the_campaign(tmp_p
     assert cj.process_requests(log=said.append, runner=signed_out) == 0
     assert "signed out" in said[0] and "rac" in json.loads(cj.QUEUE.read_text(encoding="utf-8"))
     assert not db.get_campaign(conn, "rac").get("join_failed_at")
+
+
+def test_a_campaign_that_pays_from_more_views_than_our_clips_get_is_not_joined():
+    assert ca.views_needed(camp("a", cpm_usd=1.5, min_payout_usd=5)) > 3333
+    assert not ca.eligible(camp("a", cpm_usd=1.5, min_payout_usd=5), RULES, NOW)[0]
+    assert not ca.eligible(camp("b", cpm_usd=2.0, min_views_per_clip=1000), RULES, NOW)[0]
+    assert ca.eligible(camp("c", cpm_usd=2.0, min_payout_usd=1), RULES, NOW)[0]
+    assert ca.eligible(camp("d", cpm_usd=2.0, min_payout_usd=5), {**RULES, "auto_max_views_needed": 3000}, NOW)[0]

@@ -29,6 +29,7 @@ WINDOW_S = 30 * 60
 OK_WORDS = ("submitted", "under review", "pending review", "received")
 FAIL_WORDS = ("can't be used", "not from a linked account", "already submitted", "older than", "invalid", "error")
 REFUSALS = FAIL_WORDS[:3]
+CLOSED = re.compile(r"Not accepting clips|Out of budget|[Cc]ampaign (?:has )?ended")
 FORM = """var form = () => { const i = [...document.querySelectorAll('input[type=url]')].find(e => e.offsetParent !== null);
   return i && i.closest('[role=dialog]'); }; """
 
@@ -89,7 +90,9 @@ async def _submit(campaign_url: str, post_url: str, item_id: str, press: bool = 
         if not filled:
             shows = await tab.js("""[...document.querySelectorAll('[role=dialog]')].map(d => d.innerText).join(' / ')
               || document.body.innerText""") or ""
-            return {"ok": False, "message": "the submit form did not open; the page shows: " + " ".join(shows.split())[:300],
+            shut = CLOSED.search(await tab.js("document.body.innerText") or "")
+            return {"ok": False, "closed": bool(shut), "message": f"the campaign takes no clips now ({shut.group(0)})" if shut else
+                    "the submit form did not open; the page shows: " + " ".join(shows.split())[:300],
                     "proof": await _proof(tab, item_id)}
         await asyncio.sleep(4)
         await tab.js("""(() => { const c = [...document.querySelectorAll('input[type=checkbox]')]
@@ -227,7 +230,7 @@ def _keep_proof(path: str, item_id: str) -> None:
 
 def rehearse(log=print, submitter=None) -> int:
     """Once a day per campaign with a clip due in the next 24 h: everything up to pressing Submit, so a changed form or
-    a new note is known before the 30 minutes start."""
+    a new note is known before the 30 minutes start. The clips of a campaign that takes none now wait one more day."""
     from . import autopilot, db, heal
     from .publish import item_meta
     now, done, n = time.time(), autopilot._load().get("submit_rehearsed", {}), 0
@@ -244,10 +247,27 @@ def rehearse(log=print, submitter=None) -> int:
         autopilot._update_state(lambda st, c=camp: st.setdefault("submit_rehearsed", {}).__setitem__(c, now))
         res = (submitter or submit)(url, f"https://www.youtube.com/shorts/{it['youtube_id']}", it["id"], press=False)
         log(f"submit rehearsal {it['id']}: {res.get('message')}")
+        if res.get("closed"):
+            _wait_a_day(camp, now, log)
         if not res.get("ok"):
             heal.report("campaign_submit", f"rehearsal: {res.get('message')}", channel=it.get("channel") or "")
         n += 1
     return n
+
+
+def _wait_a_day(camp: str, now: float, log=print) -> None:
+    from datetime import timedelta
+    from . import autopilot
+    from .publish import item_meta, youtube_reschedule
+    for start, it in autopilot.items(1, 1):
+        if it.get("status") != "approved" or not it.get("youtube_id") or not 0 < autopilot._when(it).timestamp() - now < 86400 \
+                or item_meta(it).get("campaign") != camp:
+            continue
+        new = (autopilot._when(it) + timedelta(days=1)).isoformat(timespec="seconds")
+        moved = youtube_reschedule(it["channel"], it["youtube_id"], new)
+        if moved:
+            autopilot.update_item(start, it["id"], publish_at=new)
+        log(f"{it['id']}: {'waits until ' + new if moved else 'could not be moved'}, its campaign takes no clips now")
 
 
 def after_post(it: dict, links: dict[str, str], campaign: dict, posted_at: float | None = None, submitter=None,

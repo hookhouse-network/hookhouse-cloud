@@ -170,3 +170,17 @@ def test_the_last_line_may_echo_the_opening_but_not_repeat_it():
     story._drop_repeats(same, log=lambda *_: None)
     story._drop_repeats(echo, log=lambda *_: None)
     assert [b["narration"] for b in same["beats"]] == [first, "He sold ice."] and len(echo["beats"]) == 3
+
+
+def test_the_names_and_the_price_of_the_topic_must_be_heard():
+    from engine.story import unsaid_names
+    topic = "Carolyn Davidson: the student who drew the Nike Swoosh for $35 (angle: In 1971 Phil Knight needed a logo)"
+    def script(title, *lines):
+        return {"title": title, "beats": [{"narration": x} for x in lines]}
+    got = unsaid_names(topic, script("The $35 Logo Mystery", "Would you sell a famous logo for such a small price?",
+                                     "Knight looked at the Swoosh and shrugged.", "Davidson was paid $35."))
+    assert len(got) == 2 and "Nike" in got[0] and "Swoosh" not in got[0] and got[1].startswith("title:")
+    assert unsaid_names(topic, script("The Nike Logo Cost $35", "A student drew the Nike Swoosh for 35 dollars.",
+                                      "Her name was Carolyn Davidson.")) == []
+    assert unsaid_names("The Day The Ice King Went To Prison For His Debts", script("x", "Nothing is named here.")) == []
+    assert unsaid_names("", script("x", "y")) == []

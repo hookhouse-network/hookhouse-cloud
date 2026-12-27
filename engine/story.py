@@ -347,6 +347,24 @@ def core_topic(topic: str) -> str:
     return re.split(r"\s+\(angle:", head, maxsplit=1)[0].strip()
 
 
+def unsaid_names(topic: str, script: dict) -> list[str]:
+    """What the script judge's rewrite is told when the viewer never hears a name or a price of the planned topic
+    ('... who drew the Nike Swoosh for $35'), or the title has none of its names. A topic in title case: []."""
+    from .media.toon import _said
+    head = core_topic(topic)
+    if len(set(re.findall(r"\b[a-z]{4,}", head)) - REF_STOP) < 2:
+        return []
+    names = list(dict.fromkeys(re.findall(r"(?<=[\w,:] )(?:[A-Z][\w'’-]{2,}|\$\d[\d.,]*)", head)))
+    said = " ".join(str(b.get("narration") or "") for b in script.get("beats") or [])
+    missing = [n for n in names if not _said(n, said)]
+    out = [f"names: the viewer never hears {', '.join(missing)}; say it in the first lines as a statement the reference "
+           "notes support"] if missing else []
+    names = [n for n in names if n[0] != "$"]
+    if names and not any(_said(n, str(script.get("title") or "")) for n in names):
+        out.append(f"title: it has none of the names {', '.join(names)}; put the one most people know in it")
+    return out
+
+
 def ref_queries(topic: str) -> list[str]:
     """Wikipedia searches for a brief's reference article, best first. 24 Nov: Wikipedia's search needs every word
     to match, so the whole brief (angle, feeling, why-now) found no article for any of the PC's 100 scripts, and a
@@ -433,10 +451,12 @@ def _ref_words(s: str) -> list[str]:
             if w not in REF_STOP]
 
 
-def ground_sources(script: dict, titles: list[str]) -> dict:
+def ground_sources(script: dict, titles: list[str], brief: str = "") -> dict:
     """The reference articles lead the script's sources, so the fact-check reads the text the writer was given.
     script['grounded'] keeps them apart from the writer's own sources: their names are the usual names of what the
     narration tells (check_meta)."""
+    if brief:
+        script["_brief"] = brief
     if titles:
         script["sources"] = list(dict.fromkeys(list(titles) + [str(s) for s in script.get("sources") or []]))[:6]
         script["grounded"] = list(dict.fromkeys(str(t) for t in titles))[:6]
@@ -866,8 +886,9 @@ def check_and_fix(brain, channel: dict, script: dict, topic: str, fmt: str, memo
         script, applied = fix_script(brain, copy.deepcopy(script), wrong, bad=verdict.get("bad_claims"))
         log(f"Fact-check: {applied} targeted edits applied")
         if applied == 0 and not deep:
-            script = write_script(brain, channel, f"{topic}\nFix these factual problems exactly, change nothing else "
-                                  f"that is true: {wrong}", fmt, memory)
+            script = ground_sources(write_script(brain, channel, f"{topic}\nFix these factual problems exactly, change "
+                                                 f"nothing else that is true: {wrong}", fmt, memory),
+                                    script.get("grounded") or [], script.get("_brief") or "")
             if sourced:
                 script.setdefault("_spoken", [])
         _say_known(script, known, log)
@@ -1378,6 +1399,8 @@ def fact_check(brain, script: dict, deep: bool = False, news: str = "", known: d
         refs = wikipedia_summaries(script.get("sources", []), focus=" ".join(ask), chars=30000 if deep else 9000)
     if not refs or not claims:
         return {"ok": False, "problems": ["No sources found to verify the claims — check manually"], "checked": False}
+    if script.get("_brief"):
+        refs = f"[The sponsor's own brief: the only source for what its product does] {script['_brief']}\n\n{refs}"
     if news:                    # dated: the checker doesn't know today's date (it "corrected" 2024 to 2025 in 2026)
         from datetime import date
         refs = (f"[This week's news headline (today is {date.today():%d %B %Y}), newer than the articles below] "
@@ -2723,7 +2746,8 @@ def _toon_clips(channel: dict, script: dict, beats: list, starts: list, duration
     if script.get("hook_text"):
         beats[0]["toon"] = dict(beats[0]["toon"], sign=str(script["hook_text"]).upper())
     ends = [starts[i + 1] if i + 1 < len(beats) else total for i in range(len(beats))]
-    clips = toon.record(channel, [(b["toon"], e - s + 0.3) for b, s, e in zip(beats, starts, ends)], size, work, log)
+    clips = toon.record(channel, [(dict(b["toon"], ad=bool(channel.get("sponsor"))), e - s + 0.3)
+                                  for b, s, e in zip(beats, starts, ends)], size, work, log)
     return clips
 
 
@@ -3390,7 +3414,7 @@ def render(channel: dict, script: dict, out_dir: Path, fmt: str = "short", log=p
         "credits": list(dict.fromkeys(credits)), "ai_label": True,      # AI narrator voice -> Meta "AI info"
         "yt_synthetic": bool(any("AI-generated" in str(c) for c in credits or [])),   # realistic AI pictures only
         "midroll_eligible": (total >= 480) if fmt == "long" else None,
-        "policy_flags": script.get("_policy_flags") or [],
+        "policy_flags": script.get("_policy_flags") or [], "disclosure": bool(channel.get("sponsor") and toons),
         "fact_check": script.get("_fact_check"), "written_by": script.get("_written_by"),
         "beats": beats,
     }
@@ -3492,6 +3516,11 @@ def make_thumbnails(channel: dict, script: dict, out_dir: Path, fmt: str = "long
                               language=channel["language"], channel_name=channel["name"], pair=pair)
 
 
+SPONSOR_RULE = ("PAID VIDEO: a brand pays for this Short. Tell a good story first; the product solves the problem in the last "
+                "third. Do everything its brief asks. Say about the product only what the brief says: no result, number, "
+                "promise or comparison of your own, and never that you use it yourself. THE BRIEF:\n")
+
+
 def _writing_plan(channel: dict, topic: str | None, fmt: str, log=print) -> dict:
     """What a fresh script is written from: the series, the viral pattern and the grounded reference notes. Kept for
     a rewrite, so the judge's fixes apply to the same structure."""
@@ -3506,6 +3535,12 @@ def _writing_plan(channel: dict, topic: str | None, fmt: str, log=print) -> dict
             log(f"Script: reference notes skipped ({type(e).__name__})")
         if ref["rule"]:
             extra = "\n".join(x for x in (extra, ref["rule"]) if x)
+    if channel.get("sponsor"):
+        from .potential_gate import campaign_brief
+        ref["brief"] = campaign_brief({"campaign": channel["sponsor"]})
+        if not ref["brief"] or ref["brief"].startswith("(campaign brief unavailable"):
+            raise RuntimeError(f"no brief for campaign {channel['sponsor']}: its video is not written")
+        extra = "\n".join(x for x in (extra, SPONSOR_RULE + ref["brief"]) if x)
     if fmt == "short" and channel.get("toon"):
         from .media.toon import WRITER_RULE
         extra = "\n".join(x for x in (extra, WRITER_RULE) if x)
@@ -3610,7 +3645,7 @@ def _never_topics_out(brain, channel: dict, script: dict, topic, fmt: str, memor
         script = write_script(brain, channel, f"{topic}\nDo not touch these subjects at all: {', '.join(flags)}",
                               fmt, memory, extra_rules=extra)
         script = ground_sources(patterns.apply(series.apply(script, plan["ser"], fmt), plan["pat"]),
-                                plan["ref"]["titles"])
+                                plan["ref"]["titles"], plan["ref"].get("brief", ""))
         script = _long_body(brain, channel, script, fmt, log)
         flags = script_flags(script)
     script["_policy_flags"] = flags
@@ -3632,7 +3667,7 @@ def _write_fresh(brain, channel: dict, topic: str | None, fmt: str, memory, log,
         + (f" (grounded on: {', '.join(ref['titles'])})" if ref["titles"] else "")
         + (" (rewrite with the script judge's fixes)" if notes else ""))
     script = write_script(brain, channel, topic, fmt, memory, extra_rules=extra)
-    script = ground_sources(patterns.apply(series.apply(script, ser, fmt), pat), ref["titles"])
+    script = ground_sources(patterns.apply(series.apply(script, ser, fmt), pat), ref["titles"], ref.get("brief", ""))
     script = _long_body(brain, channel, script, fmt, log)
     script = _never_topics_out(brain, channel, script, topic, fmt, memory, log, plan, extra)
     if fmt == "short":
@@ -3685,7 +3720,7 @@ def _judge_loop(brain, channel: dict, script: dict, topic: str | None, fmt: str,
         s1 = []                                     # 26 Nov: S1 structure (hook, open loops, turn, loop ending)
         if fmt == "short" and channel.get("language", "en") == "en" and cfg.get("s1", True):
             from .script_structure import findings
-            s1 = findings(script, float((channel.get("spec") or {}).get("short_wpm") or 165))
+            s1 = findings(script, float((channel.get("spec") or {}).get("short_wpm") or 165)) + unsaid_names(topic or "", script)
             if s1:
                 low["structure"] = 6.0
                 v = dict(v, fixes=s1 + list(v.get("fixes") or []))

@@ -101,3 +101,19 @@ def test_a_number_nobody_said_is_found():
     from engine import clip_judge as cj
     assert cj.unsupported_numbers("Coach RAC brings 90 mph heat", "Create hype edits. 9:16") == ["90"]
     assert cj.unsupported_numbers("He made $1,500 at 15", "it paid 1500 dollars when I was 15") == []
+
+
+def test_our_own_campaign_video_is_watched_as_a_cartoon():
+    from engine import clip_judge as cj
+    own, cut = cj.checks_for({"own_work": True}), cj.checks_for({})
+    assert set(own) == set(cut) == set(cj.CHECKS) and "Ad" in own["clean_picture"] and cut is cj.CHECKS
+    assert cj.tag({"own_work": True, "hook": "h", "title": "t"}) != cj.tag({"hook": "h", "title": "t"})
+
+
+def test_every_campaign_video_goes_to_the_judge_that_watches(monkeypatch):
+    from engine import clip_judge as cj, potential_gate as pg
+    monkeypatch.setattr(pg, "deterministic", lambda *a: [])
+    monkeypatch.setattr(cj, "problems", lambda it, meta, led: ["potential: the clip judge said no to hook_true"])
+    got = pg.problems({"id": "w", "kind": "short"}, {"id": "money_cheat_codes", "type": "story"},
+                      {"campaign": "c", "own_work": True}, led=object())
+    assert got == ["potential: the clip judge said no to hook_true"]

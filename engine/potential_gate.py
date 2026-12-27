@@ -138,7 +138,8 @@ def _cfg() -> dict:
 
 
 def _ctype(ch: dict, meta: dict, it: dict) -> str:
-    if meta.get("clip") or meta.get("campaign") or it.get("kind") == "clip" or ch.get("type") == "clips":
+    from .campaign_gate import is_cut
+    if is_cut(meta) or it.get("kind") == "clip" or ch.get("type") == "clips":
         return "clips"
     return ch.get("type") if ch.get("type") in DEFAULT_RUBRICS else "story"
 
@@ -456,7 +457,7 @@ def problems(it: dict, ch: dict, meta: dict, brain_fn=None, led=None) -> list[st
     from .content_gate import version
     from .core import ledger
     led = led or ledger.default()
-    if meta.get("campaign") and _ctype(ch, meta, it) == "clips":
+    if meta.get("campaign"):
         from . import clip_judge
         return clip_judge.problems(it, meta, led)
     tag = judge_tag(_ctype(ch, meta, it), it)

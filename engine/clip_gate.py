@@ -26,6 +26,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from .campaign_gate import is_cut
+
 DUR_TOLERANCE_S = 2.0
 MIN_W, MIN_H = 720, 1280
 
@@ -41,8 +43,10 @@ def _meta(it: dict) -> dict:
 
 def is_clip(it: dict, meta: dict | None = None, ch: dict | None = None) -> bool:
     meta = meta if meta is not None else _meta(it)
-    if meta.get("clip") or meta.get("campaign") or it.get("kind") == "clip":
+    if is_cut(meta) or it.get("kind") == "clip":
         return True
+    if meta.get("own_work"):
+        return False
     if (ch or {}).get("type") == "clips":
         return True
     out = Path(it.get("out_dir") or "")
