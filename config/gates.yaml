@@ -29,7 +29,7 @@ platforms:
   telegram:    {max_mb: 48}
 
 temporary_bar:                # owner 21 Nov ("Temporary 85 bar"): 0 of 53 posts went out in 24 h under 100/100.
-  until: "2026-12-29"         # last day it applies (IST); then the strict bars below come back by themselves.
+  until: "2027-01-31"         # last day it applies (IST); then the strict bars below come back by themselves.
                               # 15 Dec (supervisor, owner 7 Dec "do as you feel correct ... you are the supervisor"):
                               # extended from 12 Dec. Under the strict bars 13-14 Dec posted ~0 (19 slots unmade, 14
                               # made and held at 86-93/100 or rubric < 9); the relative bar's shadow test stayed a coin

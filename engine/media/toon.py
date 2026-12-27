@@ -6,21 +6,29 @@ import json
 import re
 import subprocess
 import time
+from datetime import datetime
 from pathlib import Path
 
 from . import ffmpeg as ff
 from . import html_scene
 
 PLACES = ("street", "city", "shop", "restaurant", "office", "home", "factory", "power_plant", "data_center", "bank", "field", "stage",
-          "airport", "court")
+          "airport", "court", "harbour", "prison")
+OUTDOORS = ("street", "city", "factory", "power_plant", "bank", "field", "harbour")
 ROLES = ("boss", "worker", "engineer", "seller", "banker", "scientist", "customer", "gamer", "person")
-ACTS = ("stand", "talk", "point", "think", "shock", "cheer", "sad", "wave", "walk", "run", "type", "phone", "carry")
+ACTS = ("stand", "talk", "point", "think", "shock", "cheer", "sad", "wave", "walk", "run", "type", "write", "phone", "carry")
 MOODS = ("calm", "happy", "sad", "angry", "shock")
 PROPS = ("money", "coin", "box", "phone", "laptop", "server", "robot", "bulb", "bolt", "bill", "house", "truck", "cart",
          "lock", "clock", "chart_up", "chart_down", "contract", "fan", "card", "bag", "pizza", "trophy", "cereal", "chips", "bottle",
          "cookies", "menu", "steak", "chicken", "burger", "star", "pudding", "plane", "shoe", "rock", "paperclip", "can", "vacuum",
-         "trolley", "ticket", "tv", "pencil", "envelope", "gavel", "vending", "chocolate", "pin", "scissors", "barcode", "jet")
-EVENTS = ("", "money_rain", "sparks", "blackout", "shrink", "slim")
+         "trolley", "ticket", "tv", "pencil", "envelope", "gavel", "vending", "chocolate", "pin", "scissors", "barcode", "jet",
+         "ship", "ice", "puddle", "newspaper", "sketch", "crown", "wagon", "sack")
+SINCE = {"bulb": 1880, "bolt": 1880, "vending": 1885, "fan": 1890, "can": 1890, "cereal": 1895, "chips": 1900, "vacuum": 1905, "truck": 1910,
+         "gamer": 1980, "plane": 1925, "airport": 1930, "trolley": 1937, "tv": 1945, "jet": 1950, "power_plant": 1955, "card": 1958,
+         "robot": 1960, "server": 1965, "data_center": 1965, "barcode": 1974, "laptop": 1990, "phone": 1995}
+BEFORE = {"airport": "harbour", "power_plant": "factory", "data_center": "office", "gamer": "person", "truck": "wagon", "type": "write",
+          "phone": "talk", "laptop": "sketch", "plane": "ship", "jet": "ship"}
+EVENTS = ("", "money_rain", "sparks", "blackout", "shrink", "slim", "snow")
 TIMES = ("day", "sunset", "night")
 FPS = 20
 LOOKS = 6
@@ -34,21 +42,25 @@ PROMPT = """You direct a short cartoon. For EVERY line below choose the scene th
 A viewer with the sound off must understand the line from the scene.
 
 Allowed values only:
+year: the year in which the line happens, as a number; a line keeps the year of the line before until the story moves on
 place: {places}
 time: day | sunset | night
 actors: 0 to 3, each {{"role": one of {roles}, "act": one of {acts}, "mood": one of {moods}, "look": 0-5, "say": ""}}
 props: 0 to 2 of {props}. An actor with act "carry" needs "hold": the prop the line is about.
 crowd: 0, or 4 to 8 people behind the actors; crowd_act: stand | cheer | shock | sad
 event: "" | money_rain | sparks | blackout | shrink (the first prop gets smaller while we watch) | slim (it
-gets narrower but not shorter)
+gets narrower but not shorter) | snow (outdoors only)
 sign: a big sign of at most 4 words taken from the line, best its number; "" when the line has no strong words
 
 Rules:
-- The same character keeps the same role and look in every line.
+- The main character is one actor, in at least two thirds of the lines, always with the same role and look; the others
+  keep theirs too.
+- Everything in a scene must exist in its year: in 1806 goods travel by ship from the harbour or by wagon, news comes in
+  a newspaper and people write on paper.
 - Something changes from each line to the next: the place, who is there, or what they do.
 - At least half of the lines have 2 or 3 actors who react to each other: one wins, one loses; one asks, one refuses.
 - An actor's act and mood show the feeling of the line. Use "stand" at most twice in the video.
-- The first prop is the very thing the line talks about: a cereal box is cereal, a drink is bottle. Use the plain box
+- At least two thirds of the lines have a prop. The first prop is the very thing the line talks about: a cereal box is cereal, a drink is bottle. Use the plain box
   only for parcels.
 - A line where something gets smaller or is cut has the event shrink, with that thing as the first prop.
 - A sign on about half of the lines. A number on a sign must be spoken in that line.
@@ -60,7 +72,7 @@ Title: {title}
 Lines:
 {lines}
 
-Return JSON: {{"scenes": [{{"i": 0, "place": "", "time": "day", "actors": [], "props": [], "crowd": 0, "crowd_act": "stand",
+Return JSON: {{"scenes": [{{"i": 0, "year": 0, "place": "", "time": "day", "actors": [], "props": [], "crowd": 0, "crowd_act": "stand",
 "event": "", "sign": ""}}]}}"""
 
 _SMALL = {"the", "a", "an", "of", "to", "in", "on", "is", "it", "my", "i", "we", "you", "and", "for", "at", "this", "that"}
@@ -84,6 +96,12 @@ def _priced(words: str, narration: str) -> str:
     """A price on screen keeps the currency sign it is written with in the line."""
     return re.sub(r"(?<![$€£₹\d.,])\d[\d.,]*", lambda m: next(
         (c + m[0] for c in "$€£₹" if c + m[0].rstrip(".,") in narration), m[0]), words)
+
+
+def _spelled(words: str, narration: str) -> str:
+    heard = _tokens(narration)
+    return re.sub(r"[A-Za-z]{5,}", lambda m: m[0] if m[0].lower() in heard else next(
+        (w for w in heard if w[:5] == m[0].lower()[:5]), m[0]), words)
 
 
 def _figures(words: str) -> str:
@@ -114,6 +132,9 @@ def dull(scenes: list[dict]) -> list[str]:
     pairs = sum(len(s["actors"]) > 1 for s in scenes)
     if len(scenes) >= 4 and pairs * 2 < len(scenes):
         out.append(f"only {pairs} of {len(scenes)} lines have two people who react to each other; at least half must")
+    shown = sum(bool(s["props"] or any(a["hold"] for a in s["actors"])) for s in scenes)
+    if len(scenes) >= 4 and shown * 2 < len(scenes):
+        out.append(f"only {shown} of {len(scenes)} lines show the thing they talk about; give at least half of them props")
     for i in range(len(scenes) - 3):
         if len({s["place"] for s in scenes[i:i + 4]}) == 1:
             out.append(f"lines {i} to {i + 3} all happen in the same place; move some of them")
@@ -125,37 +146,60 @@ def _one(value, allowed: tuple, default: str) -> str:
     return value if isinstance(value, str) and value in allowed else default
 
 
+def _then(name: str, year: int | None) -> str:
+    return name if not year or year >= SINCE.get({"type": "laptop"}.get(name, name), 0) else BEFORE.get(name, "")
+
+
 def check(scene, narration: str, seed: int = 0) -> dict | None:
     """A scene the renderer can draw, or None when it names no known place."""
     if not isinstance(scene, dict) or scene.get("place") not in PLACES:
         return None
-    actors = []
+    year = scene.get("year") if isinstance(scene.get("year"), int) and 1000 <= scene["year"] <= datetime.now().year else None
+    place, actors = _then(scene["place"], year), []
     for k, a in enumerate(x for x in (scene.get("actors") or [])[:3] if isinstance(x, dict)):
-        say = str(a.get("say") or "").strip()
-        look, act, hold = a.get("look"), _one(a.get("act"), ACTS, "talk"), _one(a.get("hold"), PROPS, "")
-        actors.append({"role": _one(a.get("role"), ROLES, "person"), "act": "talk" if act == "carry" and not hold else act,
+        say = _spelled(str(a.get("say") or "").strip(), narration)
+        look, act, hold = a.get("look"), _then(_one(a.get("act"), ACTS, "talk"), year), _then(_one(a.get("hold"), PROPS, ""), year)
+        actors.append({"role": _then(_one(a.get("role"), ROLES, "person"), year), "act": "talk" if act == "carry" and not hold else act,
                        "mood": _one(a.get("mood"), MOODS, "calm"), "flip": k > 0,
                        "look": look % LOOKS if isinstance(look, int) else k, "hold": hold,
                        "say": say if say and len(say.split()) <= 5 and _said(say, narration) else ""})
-    sign = _figures(_priced(str(scene.get("sign") or "").strip(), narration))
+    sign = _figures(_priced(_spelled(str(scene.get("sign") or "").strip(), narration), narration))
     for a in actors:
         a["say"] = "" if _tokens(a["say"]) == _tokens(sign) else _priced(a["say"], narration)
     crowd = scene.get("crowd")
-    props = [p for p in (scene.get("props") or []) if isinstance(p, str) and p in PROPS][:2]
+    props = [_then(p, year) for p in (scene.get("props") or []) if isinstance(p, str) and p in PROPS]
+    props = [p for p in dict.fromkeys(props) if p and (p, place) != ("ship", "harbour")][:2]
+    event = _one(scene.get("event"), EVENTS, "")
     if not actors and not props:
         return None
-    return {"place": scene["place"], "time": _one(scene.get("time"), TIMES, "day"), "actors": actors, "props": props,
+    return {"year": year, "place": place, "time": _one(scene.get("time"), TIMES, "day"), "actors": actors, "props": props,
             "crowd": max(4, min(8, crowd)) if isinstance(crowd, int) and crowd > 0 else 0,
             "crowd_act": _one(scene.get("crowd_act"), ("stand", "cheer", "shock", "sad"), "stand"),
-            "event": _one(scene.get("event"), EVENTS, ""), "seed": seed,
+            "event": "" if event == "snow" and place not in OUTDOORS or event in ("shrink", "slim") and not props else event, "seed": seed,
             "sign": sign.upper() if sign and len(sign.split()) <= 5 and _said(sign, narration) else ""}
 
 
 def describe(s: dict) -> str:
     who = ", ".join(f"{a['mood']} {a['role']} ({a['act']})" for a in s["actors"])
-    return f"cartoon: {s['place'].replace('_', ' ')} at {s['time']}" + (f", {who}" if who else "") \
+    return f"cartoon: {s['place'].replace('_', ' ')} at {s['time']}" + (f" in {s['year']}" if s.get("year") else "") \
+        + (f", {who}" if who else "") \
         + (f", {', '.join(s['props'])}" if s["props"] else "") + (f", crowd ({s['crowd_act']})" if s["crowd"] else "") \
         + (f", {s['event'].replace('_', ' ')}" if s["event"] else "")
+
+
+def _ask(brain, script: dict, lines: list[int], known: dict[int, dict], more: str = "") -> dict[int, dict]:
+    beats, out = script["beats"], dict(known)
+    data, _ = brain.ask_json("writer", PROMPT.format(
+        places=" | ".join(PLACES), roles=" | ".join(ROLES), acts=" | ".join(ACTS), moods=" | ".join(MOODS),
+        props=" | ".join(PROPS), title=script.get("title", ""),
+        lines="\n".join(f"{i}: {beats[i].get('narration', '')}" for i in lines)) + more, temperature=0.6)
+    for s in (data or {}).get("scenes") or [] if isinstance(data, dict) else []:
+        i = s.get("i") if isinstance(s, dict) else None
+        if isinstance(i, int) and i in lines:
+            ok = check(dict(s, year=s.get("year") or (out.get(i - 1) or {}).get("year")), beats[i].get("narration", ""), seed=i)
+            if ok:
+                out[i] = ok
+    return out
 
 
 def plan(brain, script: dict, log=print) -> bool:
@@ -166,20 +210,10 @@ def plan(brain, script: dict, log=print) -> bool:
         left = [i for i in range(len(beats)) if i not in scenes]
         if not left:
             break
-        lines = "\n".join(f"{i}: {beats[i].get('narration', '')}" for i in left)
         try:
-            data, _ = brain.ask_json("writer", PROMPT.format(
-                places=" | ".join(PLACES), roles=" | ".join(ROLES), acts=" | ".join(ACTS), moods=" | ".join(MOODS),
-                props=" | ".join(PROPS), title=script.get("title", ""), lines=lines), temperature=0.6)
+            scenes = _ask(brain, script, left, scenes)
         except Exception as e:  # noqa: BLE001 - the usual pictures take over
             log(f"  cartoon: scene plan failed ({type(e).__name__}: {str(e)[:80]})")
-            continue
-        for s in (data or {}).get("scenes") or [] if isinstance(data, dict) else []:
-            i = s.get("i") if isinstance(s, dict) else None
-            if isinstance(i, int) and i in left:
-                ok = check(s, beats[i].get("narration", ""), seed=i)
-                if ok:
-                    scenes[i] = ok
     gaps = [i for i in range(len(beats)) if i not in scenes]
     if gaps and len(gaps) * 4 <= len(beats):
         for i in gaps:
@@ -195,14 +229,7 @@ def plan(brain, script: dict, log=print) -> bool:
     if why:
         log(f"  cartoon: planned again: {'; '.join(why)}")
         try:
-            data, _ = brain.ask_json("writer", PROMPT.format(
-                places=" | ".join(PLACES), roles=" | ".join(ROLES), acts=" | ".join(ACTS), moods=" | ".join(MOODS),
-                props=" | ".join(PROPS), title=script.get("title", ""),
-                lines="\n".join(f"{i}: {b.get('narration', '')}" for i, b in enumerate(beats)))
-                + f"\nYour last plan was refused: {'; '.join(why)}.", temperature=0.6)
-            new = {s["i"]: check(s, beats[s["i"]].get("narration", ""), seed=s["i"]) for s in data["scenes"]
-                   if isinstance(s.get("i"), int) and 0 <= s["i"] < len(beats)}
-            new = {i: s for i, s in new.items() if s}
+            new = _ask(brain, script, list(range(len(beats))), {}, f"\nYour last plan was refused: {'; '.join(why)}.")
             if len(new) == len(beats) and len(dull([new[i] for i in range(len(beats))])) < len(why):
                 scenes = new
         except Exception as e:  # noqa: BLE001

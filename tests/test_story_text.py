@@ -160,3 +160,13 @@ def test_spoken_figures_without_a_source_are_reworded_or_deleted(monkeypatch):
     assert "_spoken" not in out
     kept = story.check_and_fix(Brain(), {}, dict(script), "t", "short", log=lambda m: None)
     assert kept["beats"][0]["narration"] == told
+
+
+def test_the_last_line_may_echo_the_opening_but_not_repeat_it():
+    from engine import story
+    first = "How do you lose a fortune on something that is free?"
+    say = lambda *lines: {"beats": [{"narration": x} for x in lines]}
+    same, echo = say(first, "He sold ice.", first), say(first, "He sold ice.", "That is how you lose a fortune on something that is free.")
+    story._drop_repeats(same, log=lambda *_: None)
+    story._drop_repeats(echo, log=lambda *_: None)
+    assert [b["narration"] for b in same["beats"]] == [first, "He sold ice."] and len(echo["beats"]) == 3

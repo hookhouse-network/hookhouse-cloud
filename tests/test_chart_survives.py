@@ -77,6 +77,37 @@ def test_toon_scene_shows_only_what_is_said():
     assert toon.check({"place": "city", "actors": [], "props": []}, line) is None
 
 
+def test_toon_scene_keeps_to_its_year():
+    from engine.media import toon
+    line = "Soon his ships hauled winter to India."
+    scene = {"year": 1806, "place": "airport", "sign": "haules winter", "event": "snow", "props": ["plane", "truck", "robot", "ice"],
+             "actors": [{"role": "gamer", "act": "type"}, {"role": "boss", "act": "carry", "hold": "laptop"}, {"role": "boss", "act": "phone"}]}
+    old, now = toon.check(scene, line), toon.check(dict(scene, year=None), line)
+    assert (old["place"], old["props"], old["sign"], old["event"]) == ("harbour", ["wagon", "ice"], "HAULED WINTER", "snow")
+    assert [(a["role"], a["act"], a["hold"]) for a in old["actors"]] == [("person", "write", ""), ("boss", "carry", "sketch"), ("boss", "talk", "")]
+    assert (now["place"], now["props"], now["event"]) == ("airport", ["plane", "truck"], "") and now["actors"][0]["act"] == "type"
+    assert toon.check(old, line) == old
+    assert toon.check(dict(scene, event="shrink"), line)["event"] == "shrink"
+    assert toon.check(dict(scene, event="shrink", props=[]), line)["event"] == ""
+    assert "show the thing" in " ".join(toon.dull([dict(old, props=[], actors=old["actors"][:1])] * 4))
+    assert set(toon.SINCE) <= {*toon.PLACES, *toon.PROPS, *toon.ROLES} and set(toon.BEFORE.values()) <= {*toon.PLACES, *toon.PROPS, *toon.ROLES, *toon.ACTS}
+    drawn = (Path(toon.__file__).parent / "scenes" / "toon.html").read_text(encoding="utf-8")
+    assert all(f"{name}(" in drawn for name in (*toon.PLACES, *toon.PROPS))
+
+
+def test_toon_line_without_a_year_keeps_the_one_before():
+    from engine.media import toon
+
+    class Brain:
+        def ask_json(self, *_a, **_k):
+            return {"scenes": [{"i": i, "year": y, "place": p, "props": ["plane", "ice"], "actors": [{"role": "boss"}, {"role": "worker"}]}
+                               for i, y, p in ((0, 1806, "field"), (1, None, "airport"), (2, 1975, "airport"))]}, None
+    script = {"beats": [{"narration": x} for x in ("He cut ice.", "He sailed south.", "Now it flies.")]}
+    assert toon.plan(Brain(), script, log=lambda *_: None)
+    assert [(b["toon"]["year"], b["toon"]["place"]) for b in script["beats"]] == [(1806, "field"), (1806, "harbour"), (1975, "airport")]
+    assert "in 1806" in script["beats"][1]["see"]
+
+
 def test_toon_plan_needs_a_scene_for_every_line():
     from engine.media import toon
     scene = {"place": "shop", "actors": [{"role": "seller", "act": "sad", "mood": "sad", "look": 1}]}

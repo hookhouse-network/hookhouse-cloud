@@ -331,7 +331,10 @@ def _wiki_search(query: str, lang: str = "en") -> str | None:
 
 
 REF_RULE = ("REFERENCE NOTES (Wikipedia: the fact-check compares your claims with these articles). Every number, "
-            "date, name, place and order of events you state must match these notes. A detail that is not in them: "
+            "date, name, place and order of events you state must match these notes. A line or claim with a figure, a "
+            "year or a company is checked alone: it names who did what the way the notes do (they say the company paid "
+            "her: then never that its founder paid her) and adds no word such as 'only', 'personally' or 'instantly' "
+            "that they do not have. A detail that is not in them: "
             "leave it out or say it in general words. Never invent quotes or exact figures.\n")
 REF_STOP = {"the", "and", "that", "this", "with", "from", "what", "when", "where", "which", "who", "why", "how",
             "story", "true", "real", "mystery", "case", "inside", "secret", "truth", "about", "after", "before"}
@@ -951,11 +954,13 @@ def _keep_other_lines(before: dict, after: dict, allowed: list[str]) -> int:
 
 
 def _drop_repeats(script: dict, log=print) -> None:
-    """A line that says an earlier one again, with no new word in it, is cut; the last line may echo the opening."""
+    """A line that says an earlier one again, with no new word in it, is cut; the last line may echo the opening in
+    other words, but not repeat it word for word."""
     beats, kept, said = script.get("beats") or [], [], []
     for n, beat in enumerate(beats, 1):
         words = set(re.findall(r"\w+", str(beat.get("narration") or "").casefold()))
-        if n < len(beats) and len(words) >= 5 and any(words <= s and len(words) >= 0.8 * len(s) for s in said):
+        if len(words) >= 5 and any(words <= s and len(words) >= 0.8 * len(s) for s in said) \
+                and (n < len(beats) or words == said[0]):
             log(f"Script: a line said twice is cut: {beat['narration']}")
             continue
         said.append(words)

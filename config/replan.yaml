@@ -683,3 +683,19 @@ requests:
       0103_1030_brain_snack_short: *off
       0103_1430_brain_snack_short: *off
       0103_2345_brain_snack_short: *off
+  - id: "2026-12-28-nike-says-its-figures"
+    replace_scheduled: true
+    redo: [1228_0500_money_cheat_codes_short]
+    set:
+      1228_0500_money_cheat_codes_short:
+        topic: "Carolyn Davidson: the student who drew the Nike Swoosh for $35"
+        angle: "In 1971 Carolyn Davidson was a graphic design student at Portland State University. Phil Knight taught an accounting class there and overheard her say that she couldn't afford oil painting supplies, so he asked her to do some work for his company, which later became Nike. In 1971 the company needed a logo for a new line of running shoes. She drew on a piece of tissue over a drawing of a shoe and gave him five different designs. Knight settled on the Swoosh and said: I don't love it, but it will grow on me. The company paid her $35. In September 1983 Knight invited her to a company reception and presented her with a diamond ring and an envelope filled with 500 shares, worth about $3 million in 2023."
+    note: "remake: a true story from the article Carolyn Davidson (graphic designer). The first line is one natural question or sentence that names Nike, the Swoosh and the 35 dollars. Every figure, year and name stands as the article gives it: the company paid her. The last line is one whole sentence with the 500 shares and the about $3 million. Two people react to each other in most scenes."
+  - id: "2026-12-28-ice-king-no-joke"
+    replace_scheduled: true
+    redo: [1228_1430_money_cheat_codes_short]
+    set:
+      1228_1430_money_cheat_codes_short:
+        topic: "Frederic Tudor: the Ice King who went to prison for his debts before ice made him rich"
+        angle: "Twice people took his ice for a joke. In 1806 Frederic Tudor of Boston, aged 23, bought his first brig, Favorite, to carry ice cut from his father's farm 1,500 miles to Martinique, and the Boston Gazette wrote: No joke. Much of the ice melted during the three-week journey and he made a loss of $4,500. He spent parts of 1812 and 1813 in debtor's prison. In 1815 he set sail for Havana, pursued by sheriffs to the very wharf in Boston. In 1833 a brig sailed from Boston for Calcutta with 180 tons of ice. Many believed the delivery was an elaborate joke, but the ship still had 100 tons of ice upon arrival. Over the next 20 years Calcutta yielded an estimated $220,000 in profits. He was known as Boston's Ice King."
+    note: "remake: a true story from the article Frederic Tudor. Open with the newspaper's words: No joke. Every figure, year and name stands as the article gives it. Say once that he was known as Boston's Ice King. The last line is one whole sentence with the estimated $220,000 in profits from Calcutta. Two people react to each other in most scenes."
