@@ -97,7 +97,7 @@ def test_the_quiz_is_about_the_ideas_category(monkeypatch, tmp_path):
 def test_the_judge_reads_what_is_on_screen_at_0_00():
     # 17 Dec: the card names the goal and the fail rule (comment: "Rules unclear. Failure condition not specified.")
     assert maker.screen_hook({"format": "spiral", "rule": "speed"}) == \
-        "Each try, the ball starts FASTER. 9 s to reach the center. Which try?"
+        "Which try reaches the center? Each try, the ball starts FASTER. 9 s per try."
     assert maker.screen_hook({"format": "multiply", "shape": "heart"}) == "1 BOUNCE = 2 BALLS Can it fill the heart?"
     assert maker.screen_hook({"format": "versus", "pair": "Lava|Ice"}) == "WHO WINS? Lava or Ice? Comment now"
     assert maker.screen_hook({"format": "ladder", "quiz": {"hook": "Can you climb all 7?"}}) == "Can you climb all 7?"
@@ -177,3 +177,21 @@ def test_the_first_quiz_card_is_on_screen_from_the_start(monkeypatch, tmp_path):
     assert info["cover_at"] == pytest.approx(first["voice_at"] + 0.6)
     assert w.frames[0][650, 420].min() > 240 and w.frames[3][650, 420].min() > 240   # whole white card from frame 0
     assert info["items"][1]["start"] == info["items"][1]["voice_at"]
+
+
+def test_a_clip_channel_makes_our_own_video_only_for_a_campaign(monkeypatch, tmp_path):
+    monkeypatch.setattr("engine.config.channel", lambda cid: {"id": cid, "name": "Hot Take HQ", "type": "clips"})
+    monkeypatch.setattr(weekly, "clip_slot", lambda ch, it: False)
+    monkeypatch.setattr("engine.training_data.record", lambda it: None)
+    made = []
+
+    def fake_make(brain, ch, campaign=None, **_kw):
+        made.append(campaign)
+        return tmp_path, {"used_topic": False, "title": "Which text is real?"}
+    monkeypatch.setattr(maker, "make", fake_make)
+    monkeypatch.setattr(weekly, "_make_clip", lambda *a, **k: made.append("cut") or (str(tmp_path), "clip.mp4"))
+    item = {"id": "h1", "channel": "hot_take_hq", "kind": "short", "campaign": "brand-x", "status": "planned"}
+    weekly.make_item({"items": [item]}, item, brain=object(), log=lambda *a: None)
+    item = {"id": "h2", "channel": "hot_take_hq", "kind": "clip", "status": "planned"}
+    weekly.make_item({"items": [item]}, item, brain=object(), log=lambda *a: None)
+    assert made == ["brand-x", "cut"]

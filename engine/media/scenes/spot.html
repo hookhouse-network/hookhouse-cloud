@@ -1,0 +1,76 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+/*FONTS*/
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 1080px; height: 1920px; overflow: hidden; background: #0A0D26; color: #fff; font-family: "Poppins ExtraBold", sans-serif; }
+#bg { position: absolute; inset: 0; background: radial-gradient(1100px 900px at 50% 16%, #4A34B5 0, #1D1760 46%, #0A0D26 100%); }
+#ad { position: absolute; left: 64px; top: 92px; padding: 2px 22px; border-radius: 14px; background: rgba(0,0,0,.62); font-size: 38px; line-height: 56px; }
+#title, #sub { position: absolute; left: 40px; width: 1000px; text-align: center; white-space: nowrap; }
+#title { top: 186px; font: 82px/92px "Poppins Black"; text-shadow: 0 8px 0 rgba(0,0,0,.35); }
+#sub { top: 290px; font-size: 48px; line-height: 64px; color: #FFE600; text-shadow: 0 5px 0 rgba(0,0,0,.35); }
+.slot { position: absolute; left: 60px; width: 930px; height: 290px; }
+.ghost { position: absolute; inset: 0; border-radius: 46px; border: 5px dashed rgba(255,255,255,.28); }
+.card { position: absolute; inset: 0; border-radius: 46px; background: #fff; color: #14162B; box-shadow: 0 26px 60px rgba(0,0,0,.45); }
+.edge { position: absolute; inset: -12px; border-radius: 58px; border: 12px solid transparent; opacity: 0; }
+.num { position: absolute; left: -22px; top: -26px; width: 96px; height: 96px; border-radius: 50%; background: #FFE600; color: #14162B; font: 58px/98px "Poppins Black"; text-align: center; box-shadow: 0 8px 18px rgba(0,0,0,.35); }
+.pic { position: absolute; left: 40px; top: 92px; width: 118px; height: 118px; border-radius: 50%; background: #E8EBFA; }
+.pic img { position: absolute; left: 21px; top: 21px; width: 76px; height: 76px; }
+.who { position: absolute; left: 190px; top: 30px; font: 600 34px/44px "Segoe UI", Roboto, Arial, sans-serif; color: #6A6F8A; }
+.msg { position: absolute; left: 190px; top: 78px; width: 700px; font: 600 50px/62px "Segoe UI", Roboto, Arial, sans-serif; }
+.mark { background-repeat: no-repeat; border-radius: 10px; padding: 0 6px; margin: 0 -6px; }
+.address { white-space: nowrap; }
+.stamp { position: absolute; right: 14px; top: -46px; padding: 0 26px; border: 10px solid; border-radius: 22px; background: #fff; font: 66px/84px "Poppins Black"; letter-spacing: 2px; opacity: 0; }
+#bar { position: absolute; left: 60px; top: 1428px; width: 930px; height: 26px; border-radius: 13px; background: rgba(255,255,255,.18); overflow: hidden; }
+#fill { height: 100%; border-radius: 13px; background: #FFE600; }
+</style></head><body>
+<div id="bg"></div><div id="ad">Ad</div><div id="title"></div><div id="sub"></div><div id="cards"></div>
+<div id="bar"><div id="fill"></div></div>
+<script>
+const D = /*DATA*/{};
+const $ = s => document.querySelector(s), clamp = x => Math.min(1, Math.max(0, x));
+const back = x => { x = clamp(x) - 1; return 1 + 2.4 * x * x * x + 1.4 * x * x; }, out = x => 1 - Math.pow(1 - clamp(x), 3);
+const RED = "#E5263B", GREEN = "#0FA35A", TOP = 412, STEP = 340;
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+$("#ad").style.display = D.ad ? "" : "none";
+D.cards.forEach((c, i) => {
+  const el = document.createElement("div"), mark = esc(c.mark), tint = c.real ? GREEN : RED;
+  el.className = "slot";
+  el.style.top = TOP + i * STEP + "px";
+  el.innerHTML = `<div class="ghost"></div><div class="card"><div class="edge"></div><div class="pic"><img src="${c.icon}"></div>` +
+    `<div class="who">${esc(c.who)}</div><div class="msg">${esc(c.text).replace(mark, `<span class="mark${mark.includes("_") ? " address" : ""}">${mark}</span>`)}</div>` +
+    `<div class="stamp">${c.real ? "REAL" : "SCAM"}</div></div><div class="num">${i + 1}</div>`;
+  el.querySelector(".stamp").style.color = el.querySelector(".stamp").style.borderColor = el.querySelector(".edge").style.borderColor = tint;
+  $("#cards").appendChild(el);
+});
+const fit = (el, text) => { if (el.dataset.t === text) return; el.dataset.t = text; el.textContent = text;
+  const r = document.createRange(); r.selectNodeContents(el); const w = r.getBoundingClientRect().width; el.style.transform = w > 1000 ? `scale(${1000 / w})` : ""; };
+window.draw = t => {
+  const said = D.says.filter(s => t >= s.at), now = said[said.length - 1], card = now && now.card;
+  $("#title").style.scale = 1;
+  fit($("#title"), now ? now.title : D.title);
+  fit($("#sub"), now ? now.sub : D.sub);
+  $("#title").style.color = card == null ? "#fff" : D.cards[card].real ? "#5CF0A0" : "#FF6B7B";
+  $("#title").style.scale = now ? 0.8 + 0.2 * back((t - now.at) / 0.28) : 1;
+  $("#sub").style.opacity = now ? clamp((t - now.at) / 0.2) : 1;
+  [...$("#cards").children].forEach((el, i) => {
+    const c = D.cards[i], r = D.says.find(s => s.card === i), open = !r || t < r.at, a = c.at <= 0 ? 1 : (t - c.at) / 0.42;
+    const face = el.querySelector(".card"), s = open ? -1 : (t - r.at - 0.12) / 0.26, stamp = el.querySelector(".stamp"), m = el.querySelector(".mark");
+    el.style.opacity = card === i || (card == null && open) ? 1 : open ? 0.45 : 0.6;
+    el.style.scale = card === i ? 1 + 0.03 * back((t - now.at) / 0.3) : 1;
+    el.querySelector(".ghost").style.opacity = 1 - clamp(a * 3);
+    face.style.opacity = clamp(a * 3);
+    face.style.translate = `0 ${(1 - out(a)) * 90}px`;
+    stamp.style.opacity = clamp(s * 4);
+    stamp.style.transform = `rotate(-9deg) scale(${1 + 1.1 * (1 - out(s))})`;
+    el.querySelector(".edge").style.opacity = clamp(s * 3);
+    m.style.backgroundImage = c.real ? "linear-gradient(#A6F2C8, #A6F2C8)" : "linear-gradient(#FFB3BC, #FFB3BC)";
+    m.style.backgroundSize = `${open ? 0 : clamp((t - r.at - 0.3) / 0.35) * 100}% 100%`;
+  });
+  const [a, b] = D.count, left = clamp((b - t) / (b - a));
+  $("#bar").style.opacity = t < a ? 0 : t < b ? 1 : 1 - clamp((t - b) / 0.2);
+  $("#fill").style.width = left * 100 + "%";
+  $("#fill").style.background = left < 0.34 ? "#FF6B7B" : "#FFE600";
+};
+window.ready = Promise.all([document.fonts.ready, ...[...document.images].map(i => i.decode())]);
+window.draw(0);
+</script></body></html>

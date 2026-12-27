@@ -11,7 +11,7 @@ import numpy as np
 from numba import njit
 
 from . import audio as au
-from .canvas import W, add_glow, blit, fit_size, hue_bgr, radial_bg, rounded_rect, text_sprite, zoom
+from .canvas import W, add_glow, blit, fit_size, hue_bgr, radial_bg, text_sprite, zoom
 
 CX, CY = 540.0, 960.0
 R_GUIDE, R_WIN = 486.0, 62.0
@@ -116,20 +116,19 @@ class Attempt:
 
 # 17 Dec: viewers asked for the rules ("Rules unclear. Failure condition not specified."): the opening card now says
 # the goal and how a try fails (the CAP_S clock), not only what changes per try. Line 2 fits the card (747 of ~760 px).
-_GOAL = f"{CAP_S:.0f} s to reach the center. Which try?"
 RULES = {
     "speed": {"label": "start speed", "unit": "px/s", "values": (300, 900),
-              "hook": f"Each try, the ball starts FASTER.\n{_GOAL}"},
+              "hook": "Each try, the ball starts FASTER."},
     "size": {"label": "ball size", "unit": "px", "values": (26, 10),
-             "hook": f"Each try, the ball gets SMALLER.\n{_GOAL}"},
+             "hook": "Each try, the ball gets SMALLER."},
     "boost": {"label": "boost per break", "unit": "%", "values": (1.0, 4.0),
-              "hook": f"Each try, the speed boost GROWS.\n{_GOAL}"},
+              "hook": "Each try, the speed boost GROWS."},
 }
 
 
-def hook_text(spec: dict) -> str:
-    hook = str(RULES.get(spec.get("rule"), {}).get("hook") or "")
-    return hook.replace("the center", f"the {spec['shape']}") if spec.get("shape") else hook
+def hook_lines(spec: dict) -> tuple[str, str]:
+    rule = str(RULES.get(spec.get("rule"), {}).get("hook") or "")
+    return f"Which try reaches the {spec.get('shape') or 'center'}?", f"{rule} {CAP_S:.0f} s per try."
 
 
 def run_attempt(segs: np.ndarray, rule: str, value: float, seed: int, cap_s: float = CAP_S) -> Attempt:
@@ -217,7 +216,7 @@ def time_left(local: float, frozen: bool, attempt: "Attempt") -> float:
     return float(max(0, math.ceil(CAP_S - used - 1e-9)))
 
 
-def render(spec: dict, writer, fps: int, mascot_sprite: np.ndarray | None, log=print) -> dict:
+def render(spec: dict, writer, fps: int, log=print) -> dict:
     """spec: rule, attempts, seed, hue_shift, melody, instrument. Returns timeline info for audio + meta."""
     rng = np.random.default_rng(spec["seed"])
     segs = build_spiral()
@@ -268,11 +267,9 @@ def render(spec: dict, writer, fps: int, mascot_sprite: np.ndarray | None, log=p
     melody = au.MELODIES[spec["melody"]]
     note_i = 0
     label = RULES[rule]
-    hook = hook_text(spec)
-    line = max(hook.split("\n"), key=len)
-    rule_small = text_sprite(hook, "Poppins Black", fit_size(line, "Poppins Black", 990, 50, 30, 7), stroke=7)
-    hook_big = text_sprite(hook, "Poppins ExtraBold", fit_size(line, "Poppins ExtraBold", 760, 42, 26, 0), stroke=0,
-                           shadow=0, align="left")
+    line1, line2 = hook_lines(spec)
+    question = text_sprite(line1, "Poppins Black", fit_size(line1, "Poppins Black", 990, 84, 44, 9), fill="#FFE600", stroke=9)
+    rule_line = text_sprite(line2, "Poppins Black", fit_size(line2, "Poppins Black", 990, 48, 30, 7), stroke=7)
     win_banner = text_sprite(f"MADE IT ON TRY {len(attempts)}!", "Poppins Black", 96, fill="#22C55E", stroke=10)
     fail_banner = {0: text_sprite("TIME'S UP!", "Poppins Black", 96, fill="#EF4444", stroke=10),
                    -1: text_sprite("STUCK!", "Poppins Black", 96, fill="#EF4444", stroke=10)}
@@ -347,14 +344,8 @@ def render(spec: dict, writer, fps: int, mascot_sprite: np.ndarray | None, log=p
                 from .canvas import pop_scale
                 blit(frame, win_banner, W / 2, 1180 if goal is None else 1290, scale=pop_scale(bt_, 0.25, 1.12))
         idx = attempts.index(cur) + 1
-        if tv < 3.0:                                        # hook card, then a smaller rule line
-            card_a = 1.0 if tv < 2.6 else max(0.0, 1 - (tv - 2.6) / 0.4)
-            rounded_rect(frame, 80, 150, 1000, 300, 34, (36, 28, 28), 0.88 * card_a)
-            if mascot_sprite is not None:
-                blit(frame, mascot_sprite, 150, 225, alpha=card_a)
-            blit(frame, hook_big, 210, 225 - hook_big.shape[0] / 2, alpha=card_a, anchor="top-left")
-        else:
-            blit(frame, rule_small, W / 2, 225, alpha=min(1.0, (tv - 3.0) / 0.3))
+        blit(frame, question, W / 2, 185)
+        blit(frame, rule_line, W / 2, 278)
         blit(frame, text_sprite(f"ATTEMPT {idx}/{len(attempts)}", "Poppins Black", 70, stroke=9), W / 2, 365)
         val = cur.rule_value
         stat = (f"{label['label']}: {val:.0f} {label['unit']}" if rule != "boost"

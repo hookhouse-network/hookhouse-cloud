@@ -76,3 +76,8 @@ def test_gate_item_writes_fixes_and_caches(tmp_path, monkeypatch):
     assert "comment yes" not in saved["description"].lower() and saved["reach"]["score"] == 80
     r2 = rg.gate_item(it)
     assert r2["stamp"] == r1["stamp"] and len(calls) == 1          # cached: not measured twice
+
+
+def test_a_tag_the_brief_asks_for_is_never_the_one_that_is_dropped():
+    out = rg.cap_hashtags("hi #a #b #c #d #e #f\n#Brand", must=["#brand"])
+    assert out.split()[1:] == ["#a", "#b", "#c", "#d", "#Brand"]

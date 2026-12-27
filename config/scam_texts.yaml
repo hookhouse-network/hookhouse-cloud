@@ -1,0 +1,61 @@
+rounds:
+  - id: toll
+    title: "Toll fine, Mom or dentist: which text is real? 📱"
+    link: {who: "Toll Service", icon: "🚗", text: "You owe $6.99. Pay today to avoid a $50 fine: ez_toll_pay.top", mark: "ez_toll_pay.top", clue: "A rush and a strange web address", say: "That rush and that strange web address give it away."}
+    plain: {who: "+1 (555) 014-7782", icon: "👩", text: "Hi Mom, I broke my phone. New number! Can you send $300?", mark: "Can you send $300?", clue: "Call the old number first", say: "Always call the old number first."}
+    real: {who: "Dental Clinic", icon: "🦷", text: "Reminder: checkup on Tuesday, 3:30 PM. Reply C to confirm.", mark: "Reply C to confirm.", clue: "No link, no rush, no money", say: "No link, no rush, no money."}
+  - id: parcel
+    title: "Parcel, boss or bakery: which text is real? 📱"
+    link: {who: "Parcel Service", icon: "📦", text: "Your parcel is on hold. Confirm your address today: my_parcel.site", mark: "my_parcel.site", clue: "Track it on the shop's own page", say: "Track a parcel on the shop's own page, never through a text."}
+    plain: {who: "Your Boss", icon: "👔", text: "I'm in a meeting. Buy 5 gift cards and send me the codes.", mark: "send me the codes", clue: "No boss pays with gift cards", say: "No real boss pays with gift cards."}
+    real: {who: "Bakery", icon: "🎂", text: "Your birthday cake is ready. Pick it up by 6 PM today.", mark: "Pick it up", clue: "It only tells you what you ordered", say: "It only talks about something you ordered."}
+  - id: bank
+    title: "Bank, gym buddy or school: which text is real? 📱"
+    link: {who: "Your Bank", icon: "🏦", text: "Login from a new phone. Not you? Lock your account: bank_lock.help", mark: "bank_lock.help", clue: "Open your bank's own app instead", say: "Open your bank's own app, never the link."}
+    plain: {who: "+1 (555) 010-3391", icon: "🙂", text: "Hey! Is this still Anna's number? We met at the gym.", mark: "Is this still Anna's number?", clue: "The friendly stranger wants money later", say: "These friendly strangers ask for money later."}
+    real: {who: "School Office", icon: "🏫", text: "Early dismissal today at 1 PM because of snow.", mark: "Early dismissal today", clue: "Just news, no request", say: "It is just news. It wants nothing from you."}
+  - id: prize
+    title: "Prize, bank code or library: which text is real? 📱"
+    link: {who: "Prize Team", icon: "🎁", text: "You won a $500 gift card! Claim it in 10 minutes: prize_500.win", mark: "prize_500.win", clue: "You can't win what you never entered", say: "You can't win a prize you never entered for."}
+    plain: {who: "Bank Support", icon: "🔐", text: "Please reply with the 6-digit code we just sent you.", mark: "reply with the 6-digit code", clue: "Nobody real asks for your code", say: "No real bank asks for your code."}
+    real: {who: "Library", icon: "📚", text: "Two of your books are due on Monday. Renew at the front desk.", mark: "Renew at the front desk.", clue: "No link and nothing to pay", say: "No link, and nothing to pay."}
+  - id: refund
+    title: "Tax refund, jury duty or hair salon: which text is real? 📱"
+    link: {who: "Tax Refund Desk", icon: "💵", text: "Your refund of $1,284 is ready. Claim it here: tax_refund.top", mark: "tax_refund.top", clue: "Tax offices write letters, not texts", say: "Tax offices write letters. They don't text you links."}
+    plain: {who: "Court Office", icon: "⚖️", text: "You missed jury duty. Pay $800 today or you'll be arrested.", mark: "or you'll be arrested", clue: "Courts don't take payment by text", say: "No court takes a payment by text."}
+    real: {who: "Hair Salon", icon: "💇", text: "See you Thursday at 10! Need another time? Give us a call.", mark: "Give us a call.", clue: "You decide, nobody rushes you", say: "Nobody rushes you, and there is no link."}
+  - id: job
+    title: "Job offer, grandson or vet: which text is real? 📱"
+    link: {who: "Recruiter", icon: "💼", text: "We saw your resume! $45 an hour from home. Start here: easy_job.work", mark: "easy_job.work", clue: "No real job skips the interview", say: "No real job skips the interview."}
+    plain: {who: "Grandson", icon: "👦", text: "Grandma, I'm in trouble. Please don't tell Dad. I need $900.", mark: "Please don't tell Dad.", clue: "\"Don't tell anyone\" is the trap", say: "Don't tell anyone. That is the trap."}
+    real: {who: "Vet Clinic", icon: "🐶", text: "Biscuit's vaccines are due in January. Call us to book.", mark: "Call us to book.", clue: "It knows your dog and has no link", say: "It knows your dog's name, and it has no link."}
+  - id: stream
+    title: "Movie night, $200 or a gate change: which text is real? 📱"
+    link: {who: "Movie Streaming", icon: "🎬", text: "Payment failed. Update your card tonight or lose access: stream_pay.club", mark: "stream_pay.club", clue: "Check it inside the app", say: "Check your payment inside the app, never in a text."}
+    plain: {who: "+1 (555) 013-6620", icon: "💸", text: "Oops! I sent you $200 by mistake. Can you send it back?", mark: "Can you send it back?", clue: "Let the payment app undo it", say: "Let the payment app undo it. Never send money back yourself."}
+    real: {who: "Airline", icon: "✈️", text: "Gate change: your flight now leaves from gate B14.", mark: "gate B14", clue: "You can check it on the airport screen", say: "You can check it on the airport screen."}
+  - id: customs
+    title: "Customs, computer virus or gym: which text is real? 📱"
+    link: {who: "Customs Office", icon: "🛃", text: "A fee of $1.99 is due on your package: customs_fee.site", mark: "customs_fee.site", clue: "The tiny fee is bait for your card", say: "The tiny fee is only bait for your card number."}
+    plain: {who: "PC Support", icon: "💻", text: "Your computer has 3 viruses! Call 1-555-0142 right now.", mark: "Call 1-555-0142 right now.", clue: "Real warnings show no phone number", say: "A real virus warning never shows a phone number."}
+    real: {who: "Gym", icon: "🏋️", text: "We're closed on New Year's Day. See you on January 2!", mark: "closed on New Year's Day", clue: "Nothing to click, nothing to pay", say: "Nothing to click, and nothing to pay."}
+  - id: points
+    title: "Phone points, landlord or parcel: which text is real? 📱"
+    link: {who: "Phone Company", icon: "📱", text: "Your 8,420 points expire tonight! Swap them here: my_points.vip", mark: "my_points.vip", clue: "\"Tonight\" is there to rush you", say: "They say tonight, so you don't stop and think."}
+    plain: {who: "Landlord", icon: "🏠", text: "I'm abroad. Send the deposit and I'll mail you the keys.", mark: "Send the deposit", clue: "Never pay for a home you haven't seen", say: "Never pay for a home you haven't seen."}
+    real: {who: "Delivery", icon: "🚚", text: "Your parcel was left at the back door at 2:14 PM.", mark: "left at the back door", clue: "It is done, and it asks for nothing", say: "It is already done, and it asks for nothing."}
+  - id: cloud
+    title: "Cloud storage, easy money or Mom: which text is real? 📱"
+    link: {who: "Cloud Storage", icon: "☁️", text: "Storage full! Your photos will be deleted tonight: cloud_photo.help", mark: "cloud_photo.help", clue: "Look in your phone's settings", say: "Look in your phone's settings, never behind the link."}
+    plain: {who: "Shopping Test", icon: "🛍️", text: "You're hired! We mail you a $2,400 check, you keep $400.", mark: "you keep $400", clue: "The check bounces, your money is gone", say: "The check bounces later, and your money is gone."}
+    real: {who: "Mom", icon: "👩‍🦰", text: "Dinner at 6. Please bring Grandma's blue bowl.", mark: "Grandma's blue bowl", clue: "Only Mom knows about the bowl", say: "Only Mom knows about that blue bowl."}
+  - id: ticket
+    title: "Parking ticket, charity or dinner: which text is real? 📱"
+    link: {who: "City Parking", icon: "🅿️", text: "Unpaid ticket! Pay $35 now or it doubles at midnight: city_ticket.pro", mark: "city_ticket.pro", clue: "Look it up on the city's own site", say: "Look it up on the city's own website."}
+    plain: {who: "Charity Drive", icon: "❤️", text: "Help the flood victims tonight! We only take gift cards.", mark: "We only take gift cards.", clue: "Only scammers want gift cards", say: "Only scammers want to be paid in gift cards."}
+    real: {who: "Restaurant", icon: "🍝", text: "Table for 4, Saturday at 7 PM. Reply X to cancel.", mark: "Reply X to cancel.", clue: "It is about a table you booked", say: "It is about a table you booked yourself."}
+  - id: power
+    title: "Power company, free piano or bank: which text is real? 📱"
+    link: {who: "Power Company", icon: "💡", text: "Your power goes off in 2 hours. Pay here: power_bill.help", mark: "power_bill.help", clue: "Call the number on your bill", say: "Call the number on your own bill instead."}
+    plain: {who: "Moving Away", icon: "🎹", text: "Free piano! You only pay the mover $250 first.", mark: "pay the mover $250 first", clue: "Free, but you pay first: a trap", say: "It is free, but you pay first. That is the trap."}
+    real: {who: "Bank Alert", icon: "💳", text: "Your card was used for $42.18. If this was you, do nothing.", mark: "do nothing", clue: "No link, and nothing to do", say: "No link, and nothing to do."}

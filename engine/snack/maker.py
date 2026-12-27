@@ -7,6 +7,7 @@ Formats (research: Report 1, Brain Snack specs):
   versus    "Snack Squad VS"    original-character battle with a running season table, 35-50 s
   ladder    "Brain Quiz Ladder" 10 timed questions, 45-65 s
   readfast  "Read it if you can" a fact revealed one word per bounce, speeding up, 20-35 s
+  spot      "Only one text is real" two scams and a real message, about 25 s, only for a campaign
 """
 from __future__ import annotations
 
@@ -20,12 +21,11 @@ import numpy as np
 
 from ..config import ROOT
 from ..media import ffmpeg
-from ..media.mascot import Mascot
 from . import audio as au
 from .encode import FrameWriter, mux
 
 HISTORY = ROOT / "data" / "snack_history.json"
-FORMATS = ["spiral", "multiply", "versus", "ladder", "readfast", "colorsort"]
+FORMATS = ["spiral", "multiply", "versus", "ladder", "readfast", "colorsort", "spot"]
 READY = {"spiral", "multiply", "versus", "ladder", "readfast"}
 PC_FORMATS = {"colorsort"}          # HyperFrames formats (P3r, S3): only where HyperFrames is installed (the PC)
 
@@ -74,21 +74,19 @@ def _combo_key(spec: dict) -> str:
     return "|".join(str(spec.get(k, "")) for k in keys)
 
 
-def made_names(channel_id: str = "brain_snack", weeks: int = 3) -> list[str]:
+def made_names(channel_id: str | None = "brain_snack", weeks: int = 3) -> list[str]:
     """The video folders (<YYYYmmdd_HHMMSS>_<format>, or _<shape>_<format>) on this machine and in the week plans,
     oldest first. 18 Nov: the PC helper made spiral, spiral, versus, ladder, spiral because its
     snack_history.json is replaced by the cloud's copy on every loop (the PC never sends state back), so the
-    'never twice in a row' rule saw an empty history. Folder names survive on both machines."""
-    names = set()
-    folder = ROOT / "output" / channel_id
-    if folder.exists():
-        names |= {p.name for p in folder.iterdir() if p.is_dir()}
+    'never twice in a row' rule saw an empty history. Folder names survive on both machines. None = every channel."""
+    names = {p.name for p in (ROOT / "output").glob(f"{channel_id or '*'}/*") if p.is_dir()}
     for plan in sorted((ROOT / "data" / "weeks").glob("*/plan.json"))[-weeks:]:
         try:
             items = json.loads(plan.read_text(encoding="utf-8")).get("items", [])
         except (OSError, ValueError):
             continue
-        names |= {Path(it["out_dir"]).name for it in items if it.get("channel") == channel_id and it.get("out_dir")}
+        names |= {Path(it["out_dir"]).name for it in items
+                  if channel_id in (None, it.get("channel")) and it.get("out_dir")}
     return sorted(n for n in names if n[:8].isdigit() and n.rsplit("_", 1)[-1] in FORMATS)
 
 
@@ -97,13 +95,17 @@ def made_formats(channel_id: str = "brain_snack") -> list[str]:
 
 
 def new_shape(rng: random.Random, fmt: str, history: list[dict], channel_id: str = "brain_snack") -> str:
-    """A picture this format has not shown yet; when all were shown, the one shown longest ago."""
+    """A picture (for the scam game: a round) this format has not shown yet; when all were shown, the one shown longest
+    ago."""
     from .multiply import PICTURES
-    seen = [n.split("_")[2].replace("-", " ") for n in made_names(channel_id, weeks=9)
+    from .spot import rounds
+    options = list(rounds() if fmt == "spot" else PICTURES)
+    seen = [n.split("_")[2].replace("-", " ") for n in made_names(None if fmt == "spot" else channel_id, weeks=9)
             if n.count("_") == 3 and n.endswith("_" + fmt)]
-    seen = [s for s in seen + [h.get("shape") for h in history if h.get("format") == fmt] if s in PICTURES]
-    left = [s for s in PICTURES if s not in seen]
-    return rng.choice(left) if left else seen[0]
+    seen += [h.get("shape") for h in history if h.get("format") == fmt]
+    last = {s: i for i, s in enumerate(seen)}
+    left = [s for s in options if s not in last]
+    return rng.choice(left) if left else min(options, key=last.get)
 
 
 TOPIC_FORMATS = {"readfast", "ladder"}          # the formats that are ABOUT a subject (fact / quiz)
@@ -170,6 +172,8 @@ def new_spec(fmt: str, history: list[dict], seed: int) -> dict:
         elif fmt == "multiply":
             spec.update(shape=new_shape(rng, fmt, history), ball=rng.choice([8, 9, 11, 13]),
                         palette=rng.randrange(len(PALETTES)))
+        elif fmt == "spot":
+            spec.update(shape=new_shape(rng, fmt, history))
         elif fmt == "versus":
             from .versus import pick_pair
             spec.update(pair="|".join(pick_pair(spec["seed"])))
@@ -185,10 +189,6 @@ def new_spec(fmt: str, history: list[dict], seed: int) -> dict:
     return spec
 
 
-def _mascot_avatar(size: int = 104) -> np.ndarray:
-    return Mascot(size=size).draw(0.0)
-
-
 def render_spec(spec: dict, out_dir: Path, brain=None, channel: dict | None = None, log=print) -> dict:
     """Renders one video for `spec` into out_dir/video.mp4; returns format info."""
     work = out_dir / "work"
@@ -199,7 +199,7 @@ def render_spec(spec: dict, out_dir: Path, brain=None, channel: dict | None = No
         from . import spiral
         fps = 60
         with FrameWriter(silent, fps, (1080, 1920)) as w:
-            info = spiral.render(spec, w, fps, _mascot_avatar(), log=log)
+            info = spiral.render(spec, w, fps, log=log)
         mix = spiral.soundtrack(info, spec)
     elif fmt == "multiply":
         from . import multiply
@@ -239,6 +239,12 @@ def render_spec(spec: dict, out_dir: Path, brain=None, channel: dict | None = No
         fps = 30
         info = colorsort.render(spec, work, log=log)
         mix = colorsort.soundtrack(info, spec)
+    elif fmt == "spot":
+        from . import spot
+        fps = 30
+        info = spot.render(spec, work, (channel or {}).get("voice") or {"id": "af_bella"}, log=log)
+        mix = spot.soundtrack(info, spec)
+        info.pop("voice")
     else:
         raise ValueError(f"Format '{fmt}' is not built yet")
     final = out_dir / "video.mp4"
@@ -265,6 +271,9 @@ def titles_for(spec: dict) -> list[str]:
         name = shape_name(spec)
         return [f"1 bounce = 2 balls inside a {name} (wait for the reveal) 🧠",
                 f"Filling a {name} with multiplying balls 😳", "Watch it hit 100%… 🤯"]
+    if fmt == "spot":
+        from .spot import rounds
+        return [rounds()[spec["shape"]]["title"], "Two scams, one real text: can you tell? 📱", "Only one text is real 👀"]
     if fmt == "spiral" and spec.get("shape"):
         return [f"Which try reaches the {spec['shape']}? 😭", f"Can the ball get to the {spec['shape']}? 🧠",
                 f"The last try goes for the {spec['shape']} 😳"]
@@ -303,9 +312,11 @@ CTA = {
     "spiral": ("Which try did you think would make it? 👇",),
     "multiply": ("Did you guess when it would fill up? 👇",),
     "colorsort": ("At what percent did you know what it was? 👇",),
+    "spot": ("Which one did you pick? 👇",),
 }
 MADE_WITH = {   # the description's "how it was made" line (true per format)
     "colorsort": "Animated from scratch in code, no AI. Every note is played by a swap.",
+    "spot": "Two of these texts are scams. The names and web addresses in them are made up.",
 }
 CTA_DEFAULT = ("Which rule should we try next? 👇",)
 CAP_S_TEXT = "9-second"           # spiral.CAP_S: the per-try clock the viewer sees
@@ -373,6 +384,11 @@ def describe(spec: dict, info: dict) -> str:
         return (f"0:00 \"READ IT IF YOU CAN\" fills the screen in big yellow letters. Then a surprising fact flashes "
                 f"one word at a time, faster and faster ({info.get('words', 'many')} words), daring you to keep "
                 f"reading; a glowing ball bounces on every word." + (f" The fact: {fact}" if fact else ""))
+    if fmt == "spot":
+        return (f"0:00 Big words on screen and a voice: \"{screen_hook(spec)}\" while three phone messages pop up one after "
+                f"the other. A countdown runs, then the voice gives the answers one by one, each with a stamp (SCAM or REAL) "
+                f"and the clue marked in the message: " + " ".join(b["narration"] for b in info.get("beats") or [])
+                + f" {total:.0f} s.")
     if fmt == "colorsort" and spec.get("shape"):
         from .colorsort import hook_for
         return (f"0:00 Big words on screen: \"{hook_for(spec)}\" over a picture cut into {info.get('tiles')} shuffled "
@@ -394,8 +410,8 @@ def screen_hook(spec: dict) -> str:
     e.g. 'Venus vs. Birthday: Food Edition', instead of what the viewer meets first)."""
     fmt = spec["format"]
     if fmt == "spiral":
-        from .spiral import hook_text
-        return hook_text(spec).replace("\n", " ")
+        from .spiral import hook_lines
+        return " ".join(hook_lines(spec))
     if fmt == "multiply":
         from .multiply import hook_lines
         return " ".join(hook_lines(spec))
@@ -411,6 +427,9 @@ def screen_hook(spec: dict) -> str:
     if fmt == "colorsort":
         from .colorsort import hook_for
         return hook_for(spec)
+    if fmt == "spot":
+        from .spot import HOOK
+        return HOOK
     return ""
 
 
@@ -430,7 +449,7 @@ def ai_titles(brain, spec: dict, shown: str, channel_id: str, log=print) -> list
     potential gate (only the shape name differs: 'inside a heart' vs 'inside a blob' is a 0.9 match). The writer
     drafts titles from what this video really shows; the fixed titles stay as the fallback. Fact/quiz formats already
     get titles written for their own subject."""
-    if brain is None or spec["format"] in TOPIC_FORMATS:
+    if brain is None or spec["format"] in TOPIC_FORMATS | {"spot"}:
         return []
     from .. import uniq
     from ..ip_guard import hits
@@ -495,18 +514,18 @@ def write_meta(channel: dict, spec: dict, info: dict, out_dir: Path, extra_title
                                   + (f" (melody: {melody}, public domain)." if melody else "."))
     from .multiply import PICTURES
     made += " Picture: Noto Emoji." if spec.get("shape") in PICTURES else ""
+    tags = " ".join(["#scamalert", "#phishing"] if fmt == "spot" else channel.get("hashtags", []))
     desc = (f"{titles[0]}\n"                     # searchable first line (title words), then how it was made
             + made
             + "\n\n" + "\n".join(cta_for(fmt))
             + (f"\n\n{channel['catchphrase']}" if channel.get("catchphrase") else "")
-            + "\n\n" + " ".join(channel.get("hashtags", [])))
+            + "\n\n" + tags)
     meta = {"channel": channel["id"], "format": "short", "snack_format": fmt, "title": titles[0],
             "title_options": titles, "hook_text": screen_hook(spec) or titles[0], "description": desc,
-            "instagram_caption": f"{titles[0]}\n\n" + "\n".join(cta_for(fmt)) + "\n\n"
-                                 + " ".join(channel.get("hashtags", [])),
+            "instagram_caption": f"{titles[0]}\n\n" + "\n".join(cta_for(fmt)) + "\n\n" + tags,
             "duration_s": round(ffmpeg.duration(out_dir / "video.mp4"), 2), "made_for_kids": False,
             "ai_label": bool(info.get("ai_voice")), "ai_used": bool(info.get("ai_voice")),   # explicit for the gate
-            "yt_synthetic": False, "spec": spec,
+            "yt_synthetic": False, "spec": spec, "disclosure": bool(spec.get("campaign")), "beats": info.get("beats") or [],
             "fact_check": (spec.get("fact") or {}).get("_fact_check")}
     (out_dir / "upload.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False), encoding="utf-8")
     return meta
@@ -522,20 +541,23 @@ def save_cover(video: Path, at_s: float, dest: Path) -> None:
 
 
 def make(brain, channel: dict, topic: str | None = None, fmt: str | None = None, memory=None, log=print,
-         seed: int | None = None, planned: dict | None = None, on_plan=None) -> tuple[Path, dict]:
+         seed: int | None = None, planned: dict | None = None, on_plan=None,
+         campaign: str | None = None) -> tuple[Path, dict]:
     """27 Nov (P3 checkpoints): planned = the kept spec of a stopped try (same format and look; a quiz or fact the AI
     already wrote is reused, not asked again); on_plan(spec) is called before the render and again if the render
     stops after the AI wrote its words, so the next try resumes from them."""
     history = load_history()
-    if planned and planned.get("format"):
+    if planned and planned.get("format") and planned.get("campaign") == campaign:
         spec = json.loads(json.dumps(planned))           # a copy: the kept spec stays as it was
         fmt, used = spec["format"], bool(spec.get("topic"))
         topic = spec.get("topic") or topic
         log(f"   Resuming the last try's Brain Snack '{fmt}' (kept words are not asked again)")
     else:
         seed = seed if seed is not None else int(time.time()) % 1_000_000
-        fmt = choose_format(history, fmt, made=made_formats(channel["id"]), topic=topic)
+        fmt = choose_format(history, "spot" if campaign else fmt, made=made_formats(channel["id"]), topic=topic)
         spec = new_spec(fmt, history, seed)
+        if campaign:
+            spec["campaign"] = campaign
         used = bool(topic) and fmt in TOPIC_FORMATS      # physics formats don't use (or use up) the planned topic
         if used and fmt == "ladder":                     # 22 Nov: the quiz is about the idea's own category
             from .ladder import category_for
@@ -565,11 +587,12 @@ def make(brain, channel: dict, topic: str | None = None, fmt: str | None = None,
     meta = write_meta(channel, spec, info, out_dir, extra_titles=ai_titles(brain, spec, shown, channel["id"], log))
     meta["used_topic"] = used
     save_cover(out_dir / "video.mp4", info.get("cover_at", max(0.0, info["total"] - 1.2)), out_dir / "cover.jpg")
-    try:
-        from ..reels import snack_reel
-        snack_reel(out_dir, meta, channel)              # Instagram version (never byte-identical)
-    except Exception as e:  # noqa: BLE001
-        log(f"Reel variant failed: {e}")
+    if not campaign:
+        try:
+            from ..reels import snack_reel
+            snack_reel(out_dir, meta, channel)          # Instagram version (never byte-identical)
+        except Exception as e:  # noqa: BLE001
+            log(f"Reel variant failed: {e}")
     history.append({**{k: spec.get(k) for k in ("format", "rule", "shape", "melody", "instrument", "palette",
                                                  "pair", "category")}, "at": time.time(), "dir": out_dir.name})
     save_history(history)

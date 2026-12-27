@@ -50,16 +50,16 @@ def strip_bait(text: str) -> tuple[str, list[str]]:
     return out.strip(), found
 
 
-def cap_hashtags(text: str, keep: int = KEEP_TAGS) -> str:
-    """Keep the first `keep` distinct hashtags, drop the rest (and repeats)."""
-    seen: list[str] = []
+def cap_hashtags(text: str, keep: int = KEEP_TAGS, must=()) -> str:
+    """Keep the first `keep` distinct hashtags, drop the rest (and repeats). The `must` ones always stay."""
+    need, seen = {t.lower() for t in must}, []
 
     def repl(m):
-        t = m.group(0)
-        if t.lower() in (x.lower() for x in seen) or len(seen) >= keep:
+        t = m.group(0).lower()
+        if t in seen or t not in need and len(need | set(seen)) >= keep:
             return ""
         seen.append(t)
-        return t
+        return m.group(0)
     out = HASHTAG.sub(repl, text or "")
     return re.sub(r"[ \t]{2,}", " ", out).strip()
 

@@ -51,7 +51,7 @@ Reply JSON only: {{"checks": {{{shape}}}}}"""
 
 FOOTAGE = ("The pictures and voices are the campaign owner's own recording. The editor added only the on-screen hook, the "
            "captions, the \"Ad\" label and the brand logo.")
-CARTOON = "It is our own cartoon with a narrator, drawn for this paid campaign."
+CARTOON = "It is our own animation with a narrator, drawn for this paid campaign."
 OWN_CHECKS = {**CHECKS, "clean_picture": "every frame is drawn cleanly: no person, object or word is cut off at an edge, "
                                          "covered by another one or unreadable, and the \"Ad\" label can be read"}
 

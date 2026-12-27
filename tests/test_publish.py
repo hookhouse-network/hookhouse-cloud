@@ -205,3 +205,13 @@ def test_captions_upload_builds_multipart(tmp_path, monkeypatch):
     act = publish.youtube_captions("ch", "vid1", srt, "hi", session=S(), dry_run=False)
     assert act.done and act.result["caption_id"] == "cap1"
     assert b'"videoId": "vid1"' in sent["data"] and b"hello" in sent["data"] and "multipart/related" in sent["headers"]["Content-Type"]
+
+
+def test_a_caption_at_the_hashtag_limit_keeps_the_brands_tags(monkeypatch):
+    from engine import campaign_gate, db
+    monkeypatch.setattr(db, "connect", lambda *a, **k: None)
+    monkeypatch.setattr(db, "get_campaign", lambda conn, cid: {"id": cid, "required_tags": ["#ad", "@Brand", "#BrandPartner"]})
+    said = publish._with_campaign_tags("Which one? #a #b #c #d #e", "brand-x", publish.IG_MAX_TAGS)
+    assert said.lower().startswith("#ad") and campaign_gate.has_tag(said, "#BrandPartner") and campaign_gate.has_tag(said, "@Brand")
+    assert len(publish.re.findall(r"#\w+", said)) == publish.IG_MAX_TAGS
+    assert publish._with_campaign_tags("Hi #a", None, publish.IG_MAX_TAGS) == "Hi #a"

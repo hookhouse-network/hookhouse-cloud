@@ -1,4 +1,6 @@
 """Tests for Brain Snack v3 (fast: physics and planning only, no video rendering)."""
+import re
+
 import numpy as np
 import pytest
 
@@ -119,8 +121,7 @@ def test_the_spiral_has_a_picture_as_its_goal(monkeypatch):
     monkeypatch.setattr(multiply, "_picture", lambda shape: art)
     spec = maker.new_spec("spiral", [], seed=3)
     assert spec["shape"] in multiply.PICTURES and spec["palette"] in range(len(multiply.PALETTES))
-    assert f"to reach the {spec['shape']}. Which try?" in maker.screen_hook(spec)
-    assert "the center. Which try?" in maker.screen_hook({"format": "spiral", "rule": "speed"})
+    assert maker.screen_hook(spec).startswith(f"Which try reaches the {spec['shape']}? Each try, the ")
     assert all(spec["shape"] in t for t in maker.titles_for(spec))
     assert f"{spec['shape']} in the center" in maker.describe(spec, {"attempts": 3, "win_at": 24, "total": 30})
 
@@ -131,7 +132,7 @@ def test_the_spiral_has_a_picture_as_its_goal(monkeypatch):
             else:
                 self.append(None)
     frames = Frames()
-    info = spiral.render(dict(spec, attempts=3), frames, 10, None, log=lambda *_: None)
+    info = spiral.render(dict(spec, attempts=3), frames, 10, log=lambda *_: None)
     assert len(frames) == int(info["total"] * 10)
     won = [t for t, what in info["sfx"] if what == "win"]
     assert len(won) == 1 and 0 <= won[0] - info["win_at"] < 0.11 and info["win_at"] < info["cover_at"] < info["total"]
@@ -156,3 +157,58 @@ def test_the_ball_video_opens_on_the_full_picture_and_loops(monkeypatch):
     assert min(t for t, _ in info["clones"]) > 0.7 and info["t_fill"] < info["cover_at"] < info["total"]
     mix = multiply.soundtrack(info, {"instrument": "bell"})
     assert abs(len(mix) - int(info["total"] * au.SR)) <= au.SR // 10 and np.isfinite(mix).all()
+
+
+def test_every_scam_round_is_clear_and_the_voice_names_the_right_card():
+    from engine.snack import spot
+    address = re.compile(r"[\w-]+\.[a-z]{2,}\b")
+    for rid, r in spot.rounds().items():
+        for kind in ("link", "plain", "real"):
+            c = r[kind]
+            assert c["mark"] in c["text"] and len(c["text"]) <= 72 and c["clue"] and c["say"].endswith("."), (rid, kind)
+            assert bool(address.search(c["text"])) == (kind == "link"), (rid, kind)
+        assert all("_" in a for a in address.findall(r["link"]["text"])), rid
+    places = set()
+    for seed in range(12):
+        spec = {"seed": seed, "shape": "toll"}
+        kinds, lines = spot.order(spec), spot.spoken(spec)
+        places.add(kinds.index("real"))
+        for line, kind in zip(lines[1:], ("plain", "link", "real")):
+            assert line.startswith(f"Number {spot.NUMBERS[kinds.index(kind)]} is ") and ("scam" in line.split(".")[0]) == (kind != "real")
+    assert places == {0, 1, 2}
+
+
+def test_a_scam_round_is_not_repeated_on_any_channel(tmp_path, monkeypatch):
+    from engine.snack import spot
+    monkeypatch.setattr(maker, "ROOT", tmp_path)
+    ids = list(spot.rounds())
+    for i, s in enumerate(ids[:-1]):
+        channel = ("hot_take_hq", "brain_snack")[i % 2]
+        (tmp_path / "output" / channel / f"20261228_1010{i:02d}_{s}_spot").mkdir(parents=True)
+    assert maker.new_spec("spot", [], seed=1)["shape"] == ids[-1]
+    (tmp_path / "output" / "hot_take_hq" / f"20261229_101010_{ids[-1]}_spot").mkdir()
+    (tmp_path / "output" / "hot_take_hq" / f"20261229_111010_{ids[0]}_spot").mkdir()
+    assert maker.new_spec("spot", [], seed=1)["shape"] == ids[1]
+    assert "spot" not in maker.READY
+
+
+def test_a_campaign_video_is_the_scam_game_with_its_ad_label(tmp_path, monkeypatch):
+    drawn, kept = [], []
+
+    def fake_render(spec, out_dir, brain=None, channel=None, memory=None, log=print):
+        drawn.append(dict(spec))
+        return {"total": 24.0, "ai_voice": True, "cover_at": 4.6, "beats": [{"narration": "Number one is real."}]}
+    monkeypatch.setattr(maker, "ROOT", tmp_path)
+    monkeypatch.setattr(maker, "HISTORY", tmp_path / "history.json")
+    monkeypatch.setattr(maker, "render_spec", fake_render)
+    monkeypatch.setattr(maker.ffmpeg, "duration", lambda p: 24.0)
+    monkeypatch.setattr(maker, "save_cover", lambda video, at, dest: kept.append(at))
+    hot = {"id": "hot_take_hq", "name": "Hot Take HQ", "type": "clips", "hashtags": ["#podcast"]}
+    old = {"format": "spiral", "seed": 1}
+    out, meta = maker.make(None, hot, planned=old, campaign="brand-x")
+    assert drawn[0]["format"] == "spot" and drawn[0]["campaign"] == "brand-x" and out.name.endswith("_spot")
+    assert meta["disclosure"] and meta["ai_label"] and meta["beats"] and kept == [4.6]
+    assert "#podcast" not in meta["description"] and "#scamalert" in meta["description"]
+    assert "scams" in meta["description"] and not (out / "reel.mp4").exists()
+    maker.make(None, hot, planned=drawn[0], campaign="brand-x")
+    assert drawn[1]["shape"] == drawn[0]["shape"] and drawn[1]["seed"] == drawn[0]["seed"]

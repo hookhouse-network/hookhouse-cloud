@@ -51,7 +51,7 @@ campaigns:
     score: 100
     pool_usd: 1000
     drain_at: "2027-01-18T14:00:00Z"
-    fit_reasons: ["Best chance of a first payout: every view counts, and on 27 Dec nobody had an approved video. I make scam-spotting videos."]
+    fit_reasons: ["My first choice: a shared pool, and nobody had an approved video on 27 Dec. The full rules open only after joining."]
   - id: topps-pool-campaign
     name: "Topps Pool Campaign"
     brand: Topps
@@ -60,7 +60,7 @@ campaigns:
     source: contentrewards
     campaign_type: clipping
     niche: trading cards
-    status: eligible
+    status: ended
     fit: OK
     account: hot_take_hq
     allowed_sources: ["Brand footage only"]
@@ -70,4 +70,4 @@ campaigns:
     budget_left_pct: 100
     drain_at: "2027-01-15T14:00:00Z"
     score: 9
-    fit_reasons: ["Every view counts, no minimum; on 27 Dec only 2 creators shared the $10,000"]
+    fit_reasons: ["Out: its brief forbids the ad label, wants a page only about cards and 5,000 views on each video"]

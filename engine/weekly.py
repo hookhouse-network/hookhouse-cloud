@@ -1428,13 +1428,14 @@ def make_item(plan: dict, item: dict, brain, memory=None, log=print) -> None:
         except Exception as _swallowed:  # noqa: BLE001
             noted("weekly.py:1138", _swallowed)
             pass
-    elif ch["type"] == "brainrot":
+    elif ch["type"] == "brainrot" or ch["type"] == "clips" and item.get("campaign"):
         from .snack import maker as snack              # Brain Snack v3: five rotating game formats
         if item.get("status") == "redo" and item.get("gate_note"):
             log(f"Brain Snack remake; the last version's findings are fixed in the formats: {item['gate_note'][:160]}")
         ck = checkpoint(item)                          # 27 Nov (P3): a stopped try resumes from its kept spec
         out, meta = snack.make(brain, ch, topic=snack_theme(item) or None, memory=memory, log=log,
-                               planned=(ck or {}).get("script"), on_plan=lambda sp: save_checkpoint(item, sp))
+                               planned=(ck or {}).get("script"), on_plan=lambda sp: save_checkpoint(item, sp),
+                               campaign=item.get("campaign"))
         clear_checkpoint(item)
         item["out_dir"], item["file"] = str(out), (sorted(out.glob("*.mp4")) or [Path("")])[0].name
         if Path(out).name.count("_") >= 2:             # P8: the format bandit learns from this video's views

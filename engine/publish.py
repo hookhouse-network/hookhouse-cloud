@@ -1022,14 +1022,21 @@ def dailymotion_upload(channel_id: str, video: Path, meta: dict, item_id: str = 
 
 # ---------- the approved week ----------
 
-def _with_campaign_tags(caption: str, campaign_id) -> str:
-    """A tag the brand asked for after the clip was made is still in the post."""
+def _with_campaign_tags(caption: str, campaign_id, most: int = 0) -> str:
+    """A tag the brand asked for after the clip was made is still in the post. most: the platform's hashtag limit, which
+    never costs a tag the brief asks for."""
     if not campaign_id:
         return caption
     try:
         from . import campaign_gate, db
         campaign = db.get_campaign(db.connect(), campaign_id)
-        return campaign_gate.fix_caption(caption, campaign) if campaign else caption
+        if not campaign:
+            return caption
+        caption = campaign_gate.fix_caption(caption, campaign)
+        if most:
+            from .reach_gate import HASHTAG, cap_hashtags
+            caption = cap_hashtags(caption, most, must=HASHTAG.findall(" ".join(campaign_gate.caption_block(campaign))))
+        return caption
     except Exception as e:  # noqa: BLE001 - the campaign gate still checks the caption before posting
         print(f"campaign tags not checked: {type(e).__name__}: {e}")
         return caption
@@ -1238,6 +1245,7 @@ def upload_item(it: dict, dry_run: bool = True, session=HTTP, platforms=("youtub
             cap = json.loads(rj.read_text(encoding="utf-8")).get("caption", "")
         else:
             cap = meta.get("description") or meta.get("title", "")
+        cap = _with_campaign_tags(cap, meta.get("campaign"), IG_MAX_TAGS)
         dur = _duration(reel_file)
         if "instagram" in platforms:
             if dur > 900:
