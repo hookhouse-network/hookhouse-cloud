@@ -11,7 +11,7 @@ import numpy as np
 from numba import njit
 
 from . import audio as au
-from .canvas import W, add_glow, blit, hue_bgr, radial_bg, rounded_rect, text_sprite, zoom
+from .canvas import W, add_glow, blit, fit_size, hue_bgr, radial_bg, rounded_rect, text_sprite, zoom
 
 CX, CY = 540.0, 960.0
 R_GUIDE, R_WIN = 486.0, 62.0
@@ -127,6 +127,11 @@ RULES = {
 }
 
 
+def hook_text(spec: dict) -> str:
+    hook = str(RULES.get(spec.get("rule"), {}).get("hook") or "")
+    return hook.replace("the center", f"the {spec['shape']}") if spec.get("shape") else hook
+
+
 def run_attempt(segs: np.ndarray, rule: str, value: float, seed: int, cap_s: float = CAP_S) -> Attempt:
     rng = np.random.default_rng(seed)
     speed, r, mult = 520.0, 13.0, 1.025
@@ -227,10 +232,17 @@ def render(spec: dict, writer, fps: int, mascot_sprite: np.ndarray | None, log=p
     win = attempts[-1]
     slow_len, slow_rate = 0.4, 0.35                        # last 0.4 s of the winning run in slow motion
     win_end = win.start + win.duration
-    total = win_end + slow_len / slow_rate - slow_len + 1.1
+    arrive = win_end - slow_len + slow_len / slow_rate
+    total = arrive + 1.4
     log(f"Spiral: {len(attempts)} attempts, outcomes {[a.outcome for a in attempts]}, {total:.1f}s")
 
-    bg = radial_bg("#1E1660", "#08061C")   # deep indigo keeps the glow, adds colour
+    from .multiply import PALETTES, _picture
+    _, bg_center, bg_edge, _ = PALETTES[int(spec.get("palette") or 0) % len(PALETTES)]
+    bg = radial_bg(bg_center, bg_edge)
+    goal = None
+    if spec.get("shape"):
+        goal = _picture(spec["shape"])[int(CY) - 540:int(CY) + 540]
+        goal = cv2.resize(goal, (600, 600), interpolation=cv2.INTER_AREA)
     cv2.circle(bg, (int(CX), int(CY)), int(R_GUIDE), (150, 150, 150), 3, cv2.LINE_AA)
     seg_cols = [hue_bgr(h) for h in segs[:, 4]]
     ends = []
@@ -256,8 +268,11 @@ def render(spec: dict, writer, fps: int, mascot_sprite: np.ndarray | None, log=p
     melody = au.MELODIES[spec["melody"]]
     note_i = 0
     label = RULES[rule]
-    rule_small = text_sprite(label["hook"], "Poppins Black", 50, stroke=7)
-    hook_big = text_sprite(label["hook"], "Poppins ExtraBold", 42, stroke=0, shadow=0, align="left")
+    hook = hook_text(spec)
+    line = max(hook.split("\n"), key=len)
+    rule_small = text_sprite(hook, "Poppins Black", fit_size(line, "Poppins Black", 990, 50, 30, 7), stroke=7)
+    hook_big = text_sprite(hook, "Poppins ExtraBold", fit_size(line, "Poppins ExtraBold", 760, 42, 26, 0), stroke=0,
+                           shadow=0, align="left")
     win_banner = text_sprite(f"MADE IT ON TRY {len(attempts)}!", "Poppins Black", 96, fill="#22C55E", stroke=10)
     fail_banner = {0: text_sprite("TIME'S UP!", "Poppins Black", 96, fill="#EF4444", stroke=10),
                    -1: text_sprite("STUCK!", "Poppins Black", 96, fill="#EF4444", stroke=10)}
@@ -288,6 +303,8 @@ def render(spec: dict, writer, fps: int, mascot_sprite: np.ndarray | None, log=p
             alive = np.zeros(len(segs), bool)
             alive[:shown] = True
         frame = static_frame(alive).copy()
+        if goal is not None:
+            blit(frame, goal, CX, CY, scale=0.19 + 0.012 * math.sin(tv * 5))
         dyn = np.zeros_like(frame)
         for j in broken_now:
             x0, y0, x1, y1, _h = segs[j]
@@ -316,17 +333,19 @@ def render(spec: dict, writer, fps: int, mascot_sprite: np.ndarray | None, log=p
             if banner is not None and g < 0.8:
                 from .canvas import pop_scale
                 blit(frame, banner, W / 2, CY, scale=pop_scale(g, 0.2, 1.12))
-        if is_win and tv >= win_end - slow_len:             # win: burst + camera push-in + banner
-            if not win_started:
+        if is_win and tv >= win_end - slow_len:             # win: camera push-in, then burst + banner on arrival
+            if not win_started and tv >= arrive:
                 win_started = True
                 sfx_events.append((tv, "win"))
                 parts.burst(CX, CY, 1200, lambda i: hue_bgr(i / 1200), rng, speed=(300, 1400), life=1.6, size=(4, 10))
             p = min(1.0, (tv - (win_end - slow_len)) / 0.8)
             frame = zoom(frame, 1 + 0.35 * (1 - (1 - p) ** 3), CX, CY)
-            bt_ = tv - (win_end - slow_len) - 0.35
+            bt_ = tv - arrive
+            if goal is not None and bt_ > 0:
+                blit(frame, goal, CX, CY - 60, scale=min(1.0, 0.25 + 2.2 * bt_))
             if bt_ > 0:
                 from .canvas import pop_scale
-                blit(frame, win_banner, W / 2, 1180, scale=pop_scale(bt_, 0.25, 1.12))
+                blit(frame, win_banner, W / 2, 1180 if goal is None else 1290, scale=pop_scale(bt_, 0.25, 1.12))
         idx = attempts.index(cur) + 1
         if tv < 3.0:                                        # hook card, then a smaller rule line
             card_a = 1.0 if tv < 2.6 else max(0.0, 1 - (tv - 2.6) / 0.4)
@@ -344,7 +363,7 @@ def render(spec: dict, writer, fps: int, mascot_sprite: np.ndarray | None, log=p
         blit(frame, text_sprite(stat, "Poppins ExtraBold", 38, stroke=4), W / 2, 428, alpha=0.8)
         writer.write(frame)
     return {"total": total, "events": events, "sfx": sfx_events, "attempts": len(attempts),
-            "win_at": win_end, "rule": rule, "cover_at": win_end + 0.5}
+            "win_at": arrive, "rule": rule, "cover_at": arrive + 0.8}
 
 
 def soundtrack(info: dict, spec: dict) -> np.ndarray:

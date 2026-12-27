@@ -838,6 +838,12 @@ def instagram_reel(channel_id: str, video: Path, caption: str, trial: bool = Fal
         _log(act)
         return act
     act.done, act.result = True, {"media_id": pub.get("id")}
+    try:
+        link = session.get(f"{host}/{pub['id']}", params={"fields": "permalink", "access_token": tok}, timeout=30).json()
+        if link.get("permalink"):
+            act.result["permalink"] = link["permalink"]
+    except Exception as e:  # noqa: BLE001
+        noted("publish.instagram_permalink", e)
     _log(act)
     return act
 

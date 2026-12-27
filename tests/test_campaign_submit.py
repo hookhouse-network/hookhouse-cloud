@@ -4,12 +4,34 @@ import time
 from engine import campaign_submit as cs
 
 
-def test_pick_link_follows_the_brief_platforms():
+def test_the_links_follow_the_brief_platforms():
     links = {"youtube": "https://www.youtube.com/shorts/abc", "instagram": "https://instagram.com/reel/x"}
-    assert cs.pick_link(links, ["YouTube", "TikTok"]) == links["youtube"]
-    assert cs.pick_link(links, ["Instagram"]) == links["instagram"]
-    assert cs.pick_link(links, ["TikTok"]) is None
-    assert cs.pick_link(links, []) == links["youtube"]
+    assert cs.pick_links(links, ["YouTube", "TikTok"]) == [links["youtube"]]
+    assert cs.pick_links(links, ["Instagram"]) == [links["instagram"]]
+    assert cs.pick_links(links, ["YouTube", "Instagram"]) == [links["instagram"], links["youtube"]]
+    assert cs.pick_links(links, ["TikTok"]) == []
+    assert cs.pick_links(links, []) == [links["youtube"]]
+
+
+def test_every_platforms_post_is_submitted_and_recorded(monkeypatch, tmp_path):
+    import sqlite3
+    monkeypatch.setattr("engine.db.connect", lambda *a: sqlite3.connect(tmp_path / "db.sqlite"))
+    told = []
+    monkeypatch.setattr("engine.heal.report", lambda *a, **k: told.append(a))
+    camp = {"id": "pool", "name": "Pool", "url": "https://contentrewards.com/c/campaigns/1",
+            "platforms": ["youtube_shorts", "instagram_reels"]}
+    links = {"youtube": "yt", "instagram": "ig", "telegram": "tg"}
+    calls, sent = [], []
+
+    def submitter(url, post, item):
+        calls.append(post)
+        return {"ok": post == "ig", "message": "submitted" if post == "ig" else "refused"}
+    res = cs.after_post({"id": "i1", "channel": "hot_take_hq"}, links, camp, submitter=submitter, notify=sent.append,
+                        log=lambda *a: None)
+    assert calls == ["ig", "yt"] and res["ok"] and res["post_url"] == "ig"
+    rows = sqlite3.connect(tmp_path / "db.sqlite").execute("SELECT post_url, status FROM submissions ORDER BY id").fetchall()
+    assert rows == [("ig", "submitted"), ("yt", "not_submitted")]
+    assert len(sent) == 2 and "NOT submitted (refused)" in sent[1] and len(told) == 1
 
 
 def test_after_post_submits_records_and_reports(monkeypatch, tmp_path):
@@ -56,9 +78,9 @@ def test_a_submitted_post_is_frozen(monkeypatch):
 
 def test_the_briefs_platform_names_match_the_posted_links():
     links = {"youtube": "yt", "instagram": "ig"}
-    assert cs.pick_link(links, ["tiktok", "instagram_reels", "youtube_shorts"]) == "yt"
-    assert cs.pick_link(links, ["instagram_reels"]) == "ig"
-    assert cs.pick_link(links, ["tiktok"]) is None
+    assert cs.pick_links(links, ["tiktok", "instagram_reels", "youtube_shorts"]) == ["ig", "yt"]
+    assert cs.pick_links(links, ["instagram_reels"]) == ["ig"]
+    assert cs.pick_links(links, ["tiktok"]) == []
 
 
 def test_a_quick_cloud_run_starts_the_signed_in_browser_before_submitting(monkeypatch):

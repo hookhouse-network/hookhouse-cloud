@@ -70,6 +70,8 @@ def test_maker_spec_titles_and_description():
     spec = maker.new_spec("colorsort", [], seed=11)
     assert spec["format"] == "colorsort" and spec["layout"] in range(len(cs.LAYOUTS)) and 0 <= spec["hue_shift"] < 1
     assert any("last tile" in t for t in maker.titles_for(spec))
+    shown = maker.describe(spec, {"tiles": 56, "swaps": 50, "t_done": 9, "total": 12})
+    assert "56 shuffled tiles" in shown and spec["shape"] not in shown + " ".join(maker.titles_for(spec))
     (q,) = maker.cta_for("colorsort")                       # 22 Nov: a question only, no "Send it to ..." ask
     assert q.endswith("👇")
     assert "no AI" in maker.MADE_WITH["colorsort"] and "collision" not in maker.MADE_WITH["colorsort"]
@@ -145,3 +147,32 @@ def test_render_and_soundtrack(tmp_path):
     assert info["t_done"] < info["cover_at"] < info["total"]
     mix = cs.soundtrack(info, SPEC)
     assert abs(len(mix) - int(info["total"] * au.SR)) <= au.SR // 10 and np.isfinite(mix).all() and np.abs(mix).max() > 0
+
+
+def test_the_picture_puzzle_lands_its_middle_last_and_names_the_answer(tmp_path, monkeypatch):
+    art = np.zeros((1920, 1080, 4), np.uint8)
+    art[400:1500, 60:1020] = (40, 60, 220, 255)
+    monkeypatch.setattr("engine.snack.multiply._picture", lambda shape: art)
+    spec = dict(SPEC, shape="owl")
+    p = cs.plan(spec)
+    assert (p["cols"], p["rows"]) in cs.PICTURE_LAYOUTS
+    cur = list(p["start"])
+    for mv in p["moves"]:
+        cur[mv["a"]], cur[mv["b"]] = cur[mv["b"]], cur[mv["a"]]
+    assert cur == list(range(p["n"]))
+    last, first = p["moves"][-1]["a"], p["moves"][0]["a"]
+    off = lambda q: abs(q // p["cols"] - (p["rows"] - 1) / 2) + abs(q % p["cols"] - (p["cols"] - 1) / 2)
+    assert off(last) < 3 < off(first)
+    assert 12 < p["t_done"] < 14 and [mv["d"] for mv in p["moves"][-3:]] == list(cs.SUSPENSE)
+
+    class FakeHF:
+        write_project = staticmethod(hf.write_project)
+
+        def render(self, project, out, log=print):
+            out.write_bytes(b"x" * 2048)
+    cs.render(spec, tmp_path, log=lambda *_: None, hf=FakeHF())
+    page = (tmp_path / "hf" / "index.html").read_text(encoding="utf-8")
+    assert "Owl!" in page and "100% sorted" not in page and cs.hook_for(spec) in cs.PICTURE_HOOKS
+    assert "top: 385px" in page and 385 + 120 * 1.2 < cs._xy(0, p["cols"], p["rows"])[1]
+    assert page.count("assets/picture.png") == p["n"] and (tmp_path / "hf" / "assets" / "picture.png").exists()
+    assert "100%{--n:0}" in page and hf.lint_html(page) == []

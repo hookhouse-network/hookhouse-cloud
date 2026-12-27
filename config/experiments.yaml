@@ -44,3 +44,8 @@ manual:
     kind: format
     what: "Shorts are acted cartoons (engine/media/toon.py): bright scenes where characters act out every line, instead of AI pictures and stock clips"
     since: "2026-12-25 14:23"
+  - id: brain_snack_pictures
+    channel: brain_snack
+    kind: format
+    what: "every ball, spiral and puzzle video has its own picture (79 of them) instead of 9 outlines, plain colour tiles and an empty center; no picture twice in a format until all were shown; no more quiz and fact videos"
+    since: "2026-12-28 03:00"

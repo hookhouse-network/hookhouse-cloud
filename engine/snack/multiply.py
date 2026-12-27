@@ -1,8 +1,9 @@
-"""Format 2, "Multiply & Reveal": one ball inside an original silhouette; every wall hit clones it. At 100%
-a shockwave recolours the balls into a picture, then everything collapses back to one ball. The last
-frame equals the first, so the Short loops seamlessly. 15-20 s."""
+"""Format 2, "Multiply & Reveal": a picture shrinks into one ball inside its own outline; every wall hit clones the
+ball. At 100% a shockwave turns the balls back into the picture. The last frame equals the first, so the Short loops
+seamlessly. 15-20 s."""
 from __future__ import annotations
 
+import functools
 import math
 
 import cv2
@@ -17,11 +18,32 @@ COLORS = ["#FF3B6B", "#FFC531", "#3BFF8A", "#31C8FF", "#B44CFF", "#FF7A1A"]
 SHAPES = ["heart", "star", "blob", "brain", "donut", "rocket", "bolt", "drop", "letter"]
 SHAPE_NAMES = {"heart": "heart", "star": "star", "blob": "blob", "brain": "brain", "donut": "donut",
                "rocket": "rocket", "bolt": "lightning bolt", "drop": "water drop"}
+PICTURES = {
+    "panda": "🐼", "cat": "🐱", "dog": "🐶", "fox": "🦊", "frog": "🐸", "lion": "🦁", "koala": "🐨", "pig": "🐷", "monkey": "🐵",
+    "penguin": "🐧", "owl": "🦉", "octopus": "🐙", "fish": "🐠", "blowfish": "🐡", "shark": "🦈", "turtle": "🐢", "dinosaur": "🦖",
+    "elephant": "🐘", "butterfly": "🦋", "pizza": "🍕", "burger": "🍔", "ice cream": "🍦", "cupcake": "🧁", "cookie": "🍪",
+    "popcorn": "🍿", "apple": "🍎", "pineapple": "🍍", "strawberry": "🍓", "avocado": "🥑", "watermelon": "🍉", "lemon": "🍋",
+    "pear": "🍐", "tomato": "🍅", "mushroom": "🍄", "cactus": "🌵", "tree": "🌲", "pumpkin": "🎃", "ghost": "👻", "skull": "💀",
+    "alien": "👽", "robot": "🤖", "snowman": "⛄", "crown": "👑", "diamond": "💎", "bell": "🔔", "light bulb": "💡", "gift": "🎁",
+    "moon": "🌙", "cloud": "☁️", "flame": "🔥", "planet": "🪐", "full moon": "🌕", "earth": "🌍", "volcano": "🌋", "house": "🏠",
+    "castle": "🏰", "car": "🚗", "bus": "🚌", "guitar": "🎸", "soccer ball": "⚽", "basketball": "🏀", "football": "🏈",
+    "baseball": "⚾", "tennis ball": "🎾", "eight ball": "🎱", "puzzle piece": "🧩", "clock": "🕛", "backpack": "🎒", "teapot": "🫖",
+    "money bag": "💰", "shield": "🛡️", "magnet": "🧲", "honey pot": "🍯", "top hat": "🎩", "sun": "🌞", "tooth": "🦷", "bread": "🍞",
+    "chestnut": "🌰", "camera": "📷", "game controller": "🎮", "tent": "⛺",
+}
+PALETTES = [
+    (COLORS, "#1E1660", "#08061C", 0.70),
+    (["#00E5FF", "#2979FF", "#1DE9B6", "#B2FF59", "#FFFFFF", "#FFD740"], "#06405A", "#020D16", 0.50),
+    (["#FF5252", "#FF9100", "#FFD740", "#FF4081", "#FFF3E0", "#D500F9"], "#541028", "#14040A", 0.96),
+    (["#76FF03", "#00E676", "#FFEA00", "#18FFFF", "#FFFFFF", "#FF6D00"], "#0E4527", "#03120A", 0.36),
+    (["#FFFFFF", "#80D8FF", "#EA80FC", "#8C9EFF", "#A7FFEB", "#FF80AB"], "#33364F", "#0B0C14", 0.58),
+]
 HOOK_S = 2.6          # the hook question is on screen for the first 2.6 s
 
 
 def shape_name(spec: dict) -> str:
-    return SHAPE_NAMES.get(spec.get("shape"), f"letter {spec.get('letter', '')}".strip())
+    shape = spec.get("shape")
+    return shape if shape in PICTURES else SHAPE_NAMES.get(shape, f"letter {spec.get('letter', '')}".strip())
 
 
 def hook_lines(spec: dict) -> tuple[str, str]:
@@ -42,7 +64,33 @@ def _smooth(m: np.ndarray, k: int = 31) -> np.ndarray:
     return (cv2.GaussianBlur(m, (k, k), 0) > 127).astype(np.uint8) * 255
 
 
+@functools.lru_cache(maxsize=2)
+def _picture(shape: str) -> np.ndarray:
+    """The emoji as a full-frame BGRA picture, as large as the stage allows, on its own mean colour."""
+    from ..media.stickers import emoji_png
+    path = emoji_png(PICTURES[shape])
+    if path is None:
+        raise RuntimeError(f"the picture of the {shape} could not be loaded")
+    img = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
+    ys, xs = np.where(img[..., 3] > 127)
+    img = img[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+    k = min(960 / img.shape[1], 1080 / img.shape[0])
+    img = cv2.resize(img, None, fx=k, fy=k, interpolation=cv2.INTER_CUBIC).astype(np.float32)
+    a = img[..., 3:] / 255
+    mean = (img[..., :3] * a).sum((0, 1)) / a.sum()
+    out = np.zeros((H, W, 4), np.uint8)
+    out[..., :3] = mean
+    y, x = CY - img.shape[0] // 2, CX - img.shape[1] // 2
+    out[y:y + img.shape[0], x:x + img.shape[1]] = np.dstack([img[..., :3] * a + mean * (1 - a), img[..., 3:]])
+    return out
+
+
 def silhouette(shape: str, letter: str = "B") -> np.ndarray:
+    if shape in PICTURES:
+        parts, _ = cv2.findContours(_smooth(_picture(shape)[..., 3]), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+        m = np.zeros((H, W), np.uint8)
+        cv2.drawContours(m, [max(parts, key=cv2.contourArea)], -1, 255, -1)
+        return m
     t = np.linspace(0, 2 * np.pi, 400)
     if shape == "heart":
         x = 16 * np.sin(t) ** 3
@@ -98,6 +146,8 @@ def silhouette(shape: str, letter: str = "B") -> np.ndarray:
 
 def reveal_art(shape: str, mask: np.ndarray, seed: int) -> np.ndarray:
     """The picture the balls turn into (BGR, full frame; only inside the mask matters)."""
+    if shape in PICTURES:
+        return _picture(shape)[..., :3].copy()
     rng = np.random.default_rng(seed)
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
     art = np.zeros((H, W, 3), np.uint8)
@@ -262,8 +312,6 @@ class Sim:
         sm = cv2.GaussianBlur(self.sd, (9, 9), 0)
         self.gx = cv2.Sobel(sm, cv2.CV_32F, 1, 0, ksize=3)
         self.gy = cv2.Sobel(sm, cv2.CV_32F, 0, 1, ksize=3)
-        area = float((mask > 0).sum())
-        self.target = int(min(2400, 0.80 * area / (math.pi * r * r)))
         rng = np.random.default_rng(seed)
         cap = 2600
         self.px, self.py = np.zeros(cap), np.zeros(cap)
@@ -273,6 +321,10 @@ class Sim:
         ys, xs = np.where(self.sd > 60)                     # start well inside the shape, near its middle
         k = int(np.argmin(np.hypot(xs - CX, ys - CY)))
         self.start = (float(xs[k]), float(ys[k]))
+        ball = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * int(r) + 1, 2 * int(r) + 1))
+        _, room = cv2.connectedComponents(cv2.erode(mask, ball))
+        area = float((cv2.dilate((room == room[ys[k], xs[k]]).astype(np.uint8), ball) > 0).sum())
+        self.target = int(min(2400, 0.80 * area / (math.pi * r * r)))
         self.px[0], self.py[0] = self.start
         a = rng.uniform(0, 2 * np.pi)
         self.vx[0], self.vy[0] = speed * math.cos(a), speed * math.sin(a)
@@ -306,25 +358,27 @@ class Sim:
 def render(spec: dict, writer, fps: int, log=print) -> dict:
     shape = spec["shape"]
     mask = silhouette(shape, spec.get("letter", "B"))
+    r = int(spec.get("ball") or 9)
+    ball_colors, bg_center, bg_edge, base_hue = PALETTES[int(spec.get("palette") or 0) % len(PALETTES)]
     speed = 760.0
     for _attempt in range(4):                     # tune speed so the fill takes ~11-13 s
-        sim = Sim(mask, spec["seed"], speed=speed, fps=fps)
+        sim = Sim(mask, spec["seed"], r=r, speed=speed, fps=fps)
         sim.events = []
         frames = sim.run()
         t_fill = len(frames) / fps
         if 10.5 <= t_fill <= 13.5 or _attempt == 3:
             break
         speed *= max(0.55, min(1.8, t_fill / 12.0))
-    log(f"Multiply: shape {shape}, {sim.target} balls, fill in {t_fill:.1f}s (speed {speed:.0f})")
+    log(f"Multiply: shape {shape}, {len(frames[-1][0])} of {sim.target} balls, fill in {t_fill:.1f}s (speed {speed:.0f})")
     art = reveal_art(shape, mask, spec["seed"])
-    bg = radial_bg("#1E1660", "#08061C")   # deep indigo keeps the glow, adds colour
+    bg = radial_bg(bg_center, bg_edge)
     contours, _ = cv2.findContours(mask, cv2.RETR_LIST, cv2.CHAIN_APPROX_NONE)
-    colors = [bgr(c) for c in COLORS]
-    base_hue = 0.70                                   # violet outline (#9B8CFF), drifting +-20 degrees
+    colors = [bgr(c) for c in ball_colors]
     shock_v, cross, hold, collapse = 2600.0, 0.5, 1.6, 0.45
     max_r = float(np.hypot(*np.subtract(mask.shape[::-1], (CX, CY))))
     t_shock = max_r / shock_v
-    total = t_fill + t_shock + cross + hold + collapse
+    lead = 0.25 + collapse
+    total = lead + t_fill + t_shock + cross + hold
     n_frames = int(round(total * fps))
     line1, line2 = hook_lines(spec)
     hook1 = text_sprite(line1, "Poppins Black", fit_size(line1, "Poppins Black", 990, 100, 48, 10), stroke=10)
@@ -353,22 +407,34 @@ def render(spec: dict, writer, fps: int, log=print) -> dict:
     last_frame = None
     for fi in range(n_frames):
         t = fi / fps
+        run = t - lead
         frame = bg.copy()
         layer = np.zeros_like(frame)
         if fi >= n_frames - 1 and first is not None:
             writer.write(first)                       # seamless loop: the last frame IS the first frame
             last_frame = first
             continue
-        if t < t_fill:
-            px, py, col = frames[min(fi, len(frames) - 1)]
+        if run < 0:
+            p = max(0.0, 1 + run / collapse)
+            sx, sy = sim.start
+            outline(layer, t)
+            if p < 0.98:
+                small = cv2.resize(art_masked, None, fx=1 - p, fy=1 - p)
+                roi = frame[int(sy * p):int(sy * p) + small.shape[0], int(sx * p):int(sx * p) + small.shape[1]]
+                np.maximum(roi, small[:roi.shape[0], :roi.shape[1]], out=roi)
+            cv2.circle(layer, (int(sx), int(sy)), max(1, int(r * p)), colors[int(frames[0][2][0])], -1, cv2.LINE_AA)
+            add_glow(frame, layer, passes=((6, 0.5), (22, 0.3)))
+            meter(frame, 0, t)
+        elif run < t_fill:
+            px, py, col = frames[min(int(run * fps + 1e-6), len(frames) - 1)]
             outline(layer, t)
             for x, y, c in zip(px.astype(np.int32), py.astype(np.int32), col):
-                cv2.circle(layer, (int(x), int(y)), 9, colors[c], -1, cv2.LINE_AA)
+                cv2.circle(layer, (int(x), int(y)), r, colors[c], -1, cv2.LINE_AA)
             add_glow(frame, layer, passes=((6, 0.5), (22, 0.3)))
             meter(frame, min(99, int(100 * len(px) / sim.target)), t)
         else:
             px, py, col = frames[-1]
-            tt = t - t_fill
+            tt = run - t_fill
             radius = tt * shock_v
             outline(layer, t)
             if tt < t_shock + cross:
@@ -376,36 +442,22 @@ def render(spec: dict, writer, fps: int, log=print) -> dict:
                 fade = 0.0 if tt < t_shock else (tt - t_shock) / cross
                 for x, y, c, hit in zip(px.astype(np.int32), py.astype(np.int32), col, inside_ring):
                     color = tuple(int(v) for v in art[min(max(y, 0), H - 1), min(max(x, 0), W - 1)]) if hit else colors[c]
-                    cv2.circle(layer, (int(x), int(y)), 9, color, -1, cv2.LINE_AA)
+                    cv2.circle(layer, (int(x), int(y)), r, color, -1, cv2.LINE_AA)
                 if tt < t_shock:
                     cv2.circle(layer, (CX, CY), int(radius), (255, 255, 255), 10, cv2.LINE_AA)
                 add_glow(frame, layer, passes=((6, 0.45), (22, 0.25)))
                 if fade > 0:
                     cv2.addWeighted(frame, 1 - fade, np.maximum(frame, art_masked), fade, 0, dst=frame)
                 meter(frame, 100, t)
-            elif tt < t_shock + cross + hold:
+            else:
                 np.maximum(frame, art_masked, out=frame)
                 add_glow(frame, layer)
                 meter(frame, 100, t)
-            else:                                     # collapse back to one ball
-                p = min(1.0, (tt - t_shock - cross - hold) / collapse)
-                k = 1 - p
-                if k > 0.02:
-                    small = cv2.resize(art_masked, None, fx=k, fy=k)
-                    sh, sw = small.shape[:2]
-                    y0, x0 = int(CY - CY * k), int(CX - CX * k)
-                    roi = frame[y0:y0 + sh, x0:x0 + sw]
-                    np.maximum(roi, small[:roi.shape[0], :roi.shape[1]], out=roi)
-                sx, sy = sim.start
-                cv2.circle(layer, (int(sx), int(sy)), max(1, int(9 * p)), colors[int(frames[0][2][0])], -1, cv2.LINE_AA)
-                add_glow(frame, layer, passes=((6, 0.5), (22, 0.3)))
-                meter(frame, int(100 * k), t)
         if fi == 0:
             first = frame.copy()
         writer.write(frame)
-    clone_events = sim.events
-    return {"total": total, "clones": clone_events, "t_fill": t_fill, "t_shock": t_shock, "balls": sim.target,
-            "cover_at": t_fill + t_shock + cross + 0.5}
+    return {"total": total, "clones": [(lead + at, y) for at, y in sim.events], "t_fill": lead + t_fill,
+            "t_shock": t_shock, "balls": sim.target, "cover_at": lead + t_fill + t_shock + cross + 0.5}
 
 
 def soundtrack(info: dict, spec: dict) -> np.ndarray:
@@ -416,6 +468,7 @@ def soundtrack(info: dict, spec: dict) -> np.ndarray:
         k = int((1 - (y - 360) / 1200) * (len(scale) - 1))
         events.append((t, scale[min(max(k, 0), len(scale) - 1)], 0.55))
     mix = au.render_notes(events, total, spec["instrument"], min_gap=1 / 28, dur=0.6)
+    au.place(mix, au.whoosh(0.5), 0.2, 0.5)
     at = info["t_fill"]
     au.place(mix, au.sweep_up(0.6), at - 0.45, 0.5)
     au.place(mix, au.chord([60, 64, 67, 72, 76], 2.4, "bell", 0.9), at, 0.7)

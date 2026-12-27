@@ -191,7 +191,9 @@ def _ts(iso: str) -> float:
 def _line(i: int, c: dict) -> str:
     mark = "⭐" if c.get("own_work") else "✅" if c.get("fit") == "OK" else "⚠️"
     bits = []
-    if c.get("cpm_usd"):
+    if c.get("pool_usd"):
+        bits.append(f"${c['pool_usd']:,} shared by views")
+    elif c.get("cpm_usd"):
         bits.append(f"${c['cpm_usd']}/1K views")
     if c.get("budget_left_pct") is not None:
         bits.append(f"{c['budget_left_pct']:.0f}% budget left")

@@ -9,8 +9,8 @@ before it was posted (that is what the checkbox affirms).
 
 - submit(campaign_url, post_url): drives the logged-in HookHouse Chrome (port 9333; the cloud tick has the same
   session), returns {"ok", "message", "proof"}; a screenshot of the result is the proof.
-- after_post(it, links): called by the publish queue right after a campaign clip is posted; submits the first link the
-  brief allows, records the submission (campaign_safety.submissions) and tells the owner the outcome in plain words.
+- after_post(it, links): called by the publish queue right after a campaign clip is posted; submits every link the
+  brief allows, records each submission (campaign_safety.submissions) and tells the owner the outcome in plain words.
 - A submitted post is frozen: nothing may edit, re-title, re-upload or delete it (see is_frozen)."""
 from __future__ import annotations
 
@@ -38,14 +38,13 @@ def supported(campaign_url: str) -> bool:
     return any(h in (campaign_url or "") for h in SUBMIT_HOSTS)
 
 
-def pick_link(links: dict[str, str], platforms: list[str] | None) -> str | None:
-    """The first posted link on a platform the brief allows (YouTube first: Content Rewards tracks it best)."""
+def pick_links(links: dict[str, str], platforms: list[str] | None) -> list[str]:
+    """Every posted link on a platform the brief allows, Instagram first: the site limits how many posts may wait for a
+    review, and up to 28 Dec our clips had about 110 views there and 0 to 4 on YouTube."""
     from .platforms import CAMPAIGN_NAMES
     allowed = [p.lower() for p in (platforms or [])] or ["youtube"]
-    for p in ("youtube", "tiktok", "instagram", "x", "facebook"):
-        if (p in allowed or CAMPAIGN_NAMES.get(p) in allowed) and links.get(p):
-            return links[p]
-    return None
+    return [links[p] for p in ("instagram", "youtube", "tiktok", "x", "facebook")
+            if (p in allowed or CAMPAIGN_NAMES.get(p) in allowed) and links.get(p)]
 
 
 async def _submit(campaign_url: str, post_url: str, item_id: str, press: bool = True) -> dict:
@@ -272,9 +271,14 @@ def _wait_a_day(camp: str, now: float, log=print) -> None:
 
 def after_post(it: dict, links: dict[str, str], campaign: dict, posted_at: float | None = None, submitter=None,
                notify=None, log=print) -> dict:
-    """Right after a campaign clip is posted: submit it, record it, tell the owner."""
+    """Right after a campaign clip is posted: submit each platform's post, record it, tell the owner."""
     posted_at = posted_at or time.time()
-    url = pick_link(links, campaign.get("platforms"))
+    done = [_send_link(it, url, campaign, posted_at, submitter, notify, log)
+            for url in pick_links(links, campaign.get("platforms")) or [None]]
+    return next((r for r in done if r.get("ok")), done[0])
+
+
+def _send_link(it: dict, url: str | None, campaign: dict, posted_at: float, submitter, notify, log) -> dict:
     if not url:
         res = {"ok": False, "message": "posted on no platform this campaign allows"}
     elif time.time() - posted_at > WINDOW_S:

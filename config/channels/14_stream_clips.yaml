@@ -1,5 +1,6 @@
 id: stream_clips
 number: 14
+active: false
 name: Stream Clips GTA
 backup_names: [Clutch Clips Live, Stream Moments]
 market: US

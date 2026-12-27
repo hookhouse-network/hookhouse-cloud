@@ -74,27 +74,36 @@ def _combo_key(spec: dict) -> str:
     return "|".join(str(spec.get(k, "")) for k in keys)
 
 
-def made_formats(channel_id: str = "brain_snack") -> list[str]:
-    """The formats really made, oldest first, from the video folders (<YYYYmmdd_HHMMSS>_<format>) on this machine
-    and in the week plans. 18 Nov: the PC helper made spiral, spiral, versus, ladder, spiral because its
+def made_names(channel_id: str = "brain_snack", weeks: int = 3) -> list[str]:
+    """The video folders (<YYYYmmdd_HHMMSS>_<format>, or _<shape>_<format>) on this machine and in the week plans,
+    oldest first. 18 Nov: the PC helper made spiral, spiral, versus, ladder, spiral because its
     snack_history.json is replaced by the cloud's copy on every loop (the PC never sends state back), so the
     'never twice in a row' rule saw an empty history. Folder names survive on both machines."""
     names = set()
     folder = ROOT / "output" / channel_id
     if folder.exists():
         names |= {p.name for p in folder.iterdir() if p.is_dir()}
-    for plan in sorted((ROOT / "data" / "weeks").glob("*/plan.json"))[-3:]:
+    for plan in sorted((ROOT / "data" / "weeks").glob("*/plan.json"))[-weeks:]:
         try:
             items = json.loads(plan.read_text(encoding="utf-8")).get("items", [])
         except (OSError, ValueError):
             continue
         names |= {Path(it["out_dir"]).name for it in items if it.get("channel") == channel_id and it.get("out_dir")}
-    out = []
-    for n in sorted(names):                                     # the name starts with the time it was made
-        fmt = n.rsplit("_", 1)[-1]
-        if fmt in FORMATS and n[:8].isdigit():
-            out.append(fmt)
-    return out
+    return sorted(n for n in names if n[:8].isdigit() and n.rsplit("_", 1)[-1] in FORMATS)
+
+
+def made_formats(channel_id: str = "brain_snack") -> list[str]:
+    return [n.rsplit("_", 1)[-1] for n in made_names(channel_id)]
+
+
+def new_shape(rng: random.Random, fmt: str, history: list[dict], channel_id: str = "brain_snack") -> str:
+    """A picture this format has not shown yet; when all were shown, the one shown longest ago."""
+    from .multiply import PICTURES
+    seen = [n.split("_")[2].replace("-", " ") for n in made_names(channel_id, weeks=9)
+            if n.count("_") == 3 and n.endswith("_" + fmt)]
+    seen = [s for s in seen + [h.get("shape") for h in history if h.get("format") == fmt] if s in PICTURES]
+    left = [s for s in PICTURES if s not in seen]
+    return rng.choice(left) if left else seen[0]
 
 
 TOPIC_FORMATS = {"readfast", "ladder"}          # the formats that are ABOUT a subject (fact / quiz)
@@ -147,6 +156,7 @@ def choose_format(history: list[dict], wanted: str | None = None, made: list[str
 
 def new_spec(fmt: str, history: list[dict], seed: int) -> dict:
     """A rule combination not used in the last 60 videos."""
+    from .multiply import PALETTES
     rng = random.Random(seed)
     used = {_combo_key(h) for h in history[-60:]}
     for _ in range(200):
@@ -155,12 +165,11 @@ def new_spec(fmt: str, history: list[dict], seed: int) -> dict:
                 "transpose": rng.choice([0, 2, 5, -3])}
         if fmt == "spiral":
             spec.update(rule=rng.choice(["speed", "size", "boost"]), attempts=rng.choice([3, 4, 4]),   # 15 Dec: was 4-6
-                        hue_shift=round(rng.random(), 3))
+                        hue_shift=round(rng.random(), 3), shape=new_shape(rng, fmt, history),
+                        palette=rng.randrange(len(PALETTES)))
         elif fmt == "multiply":
-            from .multiply import SHAPES
-            spec.update(shape=rng.choice(SHAPES))
-            if spec["shape"] == "letter":
-                spec["letter"] = rng.choice("ABCDEFGHKMNPRSWXYZ23456789?!")
+            spec.update(shape=new_shape(rng, fmt, history), ball=rng.choice([8, 9, 11, 13]),
+                        palette=rng.randrange(len(PALETTES)))
         elif fmt == "versus":
             from .versus import pick_pair
             spec.update(pair="|".join(pick_pair(spec["seed"])))
@@ -169,7 +178,8 @@ def new_spec(fmt: str, history: list[dict], seed: int) -> dict:
             spec.update(category=rng.choice(list(CATEGORIES)))
         elif fmt == "colorsort":
             from .colorsort import LAYOUTS
-            spec.update(layout=rng.randrange(len(LAYOUTS)), hue_shift=round(rng.random(), 3))
+            spec.update(shape=new_shape(rng, fmt, history), layout=rng.randrange(len(LAYOUTS)),
+                        hue_shift=round(rng.random(), 3))
         if _combo_key(spec) not in used:
             return spec
     return spec
@@ -255,6 +265,9 @@ def titles_for(spec: dict) -> list[str]:
         name = shape_name(spec)
         return [f"1 bounce = 2 balls inside a {name} (wait for the reveal) 🧠",
                 f"Filling a {name} with multiplying balls 😳", "Watch it hit 100%… 🤯"]
+    if fmt == "spiral" and spec.get("shape"):
+        return [f"Which try reaches the {spec['shape']}? 😭", f"Can the ball get to the {spec['shape']}? 🧠",
+                f"The last try goes for the {spec['shape']} 😳"]
     if fmt == "ladder":
         quiz = spec.get("quiz") or {}
         n = len(quiz.get("questions", [])) or 10
@@ -269,6 +282,9 @@ def titles_for(spec: dict) -> list[str]:
     if fmt == "versus":
         a, b = spec["pair"].split("|")
         return [f"{a} vs {b}: who wins? 🔴🔵", f"{a} gets stronger every hit… 😳", f"{b} vs {a}, rematch time 🏆"]
+    if fmt == "colorsort" and spec.get("shape"):
+        return ["What is it? Guess before the last tile 👀", "At what percent did you see it? 🧩",
+                "Can you guess the picture in time? 🤔"]
     if fmt == "colorsort":
         return ["Wait for the last tile 😳", "Guess the last colour to land 🌈", "The last swap is so satisfying 😌"]
     return TITLES.get(fmt, {}).get(spec.get("rule"), ["Satisfying physics 🧠"])
@@ -286,10 +302,10 @@ CTA = {
     "versus": ("Who were you rooting for, and why? 👇",),
     "spiral": ("Which try did you think would make it? 👇",),
     "multiply": ("Did you guess when it would fill up? 👇",),
-    "colorsort": ("Which colour did you watch the whole time? 👇",),
+    "colorsort": ("At what percent did you know what it was? 👇",),
 }
 MADE_WITH = {   # the description's "how it was made" line (true per format)
-    "colorsort": "Drawn and animated from scratch in code, no AI. Every note is played by a swap.",
+    "colorsort": "Animated from scratch in code, no AI. Every note is played by a swap.",
 }
 CTA_DEFAULT = ("Which rule should we try next? 👇",)
 CAP_S_TEXT = "9-second"           # spiral.CAP_S: the per-try clock the viewer sees
@@ -315,19 +331,20 @@ def describe(spec: dict, info: dict) -> str:
     if fmt == "spiral":
         rule = {"speed": "starts faster", "size": "is smaller", "boost": "gets a bigger boost"}.get(spec.get("rule"),
                                                                                                     "changes")
+        goal = f"{spec['shape']} in the center" if spec.get("shape") else "center"
         return (f"0:00 A glowing ball drops into a neon spiral with the question on screen. It tries to reach the "
-                f"center {info.get('attempts', 'several')} times, with a {CAP_S_TEXT} clock on screen for each try "
+                f"{goal} {info.get('attempts', 'several')} times, with a {CAP_S_TEXT} clock on screen for each try "
                 f"(a try fails when the clock hits 0 or the ball stops); every try the ball {rule}, ricocheting off the "
                 f"rings. "
-                f"The last try breaks through to the center at {_mmss(info.get('win_at'))}: a flash and a chord.{tune} "
+                f"The last try breaks through to the {goal} at {_mmss(info.get('win_at'))}: a flash and a chord.{tune} "
                 f"{total:.0f} s, the end loops back to the start.")
     if fmt == "multiply":
         from .multiply import hook_lines, shape_name
         name, (line1, line2) = shape_name(spec), hook_lines(spec)
-        return (f"0:00 Big words on screen: \"{line1}\" and \"{line2}\" over a {name} outline with one ball inside. "
-                f"Every bounce makes a new ball, so the count keeps doubling, a meter counts up to 100% and the "
-                f"{name} fills up live. At {_mmss(info.get('t_fill'))} it is full with {info.get('balls')} "
-                f"balls and the shape bursts.{tune} {total:.0f} s.")
+        return (f"0:00 Big words on screen: \"{line1}\" and \"{line2}\" over a bright {name} that shrinks into one "
+                f"ball inside its own outline. Every bounce makes a new ball, so the count keeps doubling, a meter counts "
+                f"up to 100% and the {name} fills up live. At {_mmss(info.get('t_fill'))} it is full with "
+                f"{info.get('balls')} balls and they turn back into the {name}.{tune} {total:.0f} s.")
     if fmt == "versus":
         a, b = str(spec.get("pair", "Red|Blue")).split("|")
         return (f"0:00 {a} vs {b}: two spinning fighters battle in an arena, each with a health bar; every hit makes "
@@ -356,6 +373,13 @@ def describe(spec: dict, info: dict) -> str:
         return (f"0:00 \"READ IT IF YOU CAN\" fills the screen in big yellow letters. Then a surprising fact flashes "
                 f"one word at a time, faster and faster ({info.get('words', 'many')} words), daring you to keep "
                 f"reading; a glowing ball bounces on every word." + (f" The fact: {fact}" if fact else ""))
+    if fmt == "colorsort" and spec.get("shape"):
+        from .colorsort import hook_for
+        return (f"0:00 Big words on screen: \"{hook_for(spec)}\" over a picture cut into {info.get('tiles')} shuffled "
+                f"tiles that already swap fast ({info.get('swaps')} swaps), each swap a pluck that climbs higher. The "
+                f"edges land first and the middle of the picture last, a counter runs up to 100%, the last three swaps "
+                f"slow down; at {_mmss(info.get('t_done'))} the picture is complete with a chord and the answer appears "
+                f"in words, then the tiles fly back so the Short loops. {total:.0f} s.")
     if fmt == "colorsort":
         from .colorsort import hook_for
         return (f"0:00 Big words on screen: \"{hook_for(spec)}\" over a shuffled grid of {info.get('tiles')} colour "
@@ -370,8 +394,8 @@ def screen_hook(spec: dict) -> str:
     e.g. 'Venus vs. Birthday: Food Edition', instead of what the viewer meets first)."""
     fmt = spec["format"]
     if fmt == "spiral":
-        from .spiral import RULES
-        return str(RULES.get(spec.get("rule"), {}).get("hook") or "").replace("\n", " ")
+        from .spiral import hook_text
+        return hook_text(spec).replace("\n", " ")
     if fmt == "multiply":
         from .multiply import hook_lines
         return " ".join(hook_lines(spec))
@@ -469,6 +493,8 @@ def write_meta(channel: dict, spec: dict, info: dict, out_dir: Path, extra_title
     made = MADE_WITH.get(fmt) or ("Simulated and rendered from scratch with our own physics engine. "
                                   "Every note is played by a collision"
                                   + (f" (melody: {melody}, public domain)." if melody else "."))
+    from .multiply import PICTURES
+    made += " Picture: Noto Emoji." if spec.get("shape") in PICTURES else ""
     desc = (f"{titles[0]}\n"                     # searchable first line (title words), then how it was made
             + made
             + "\n\n" + "\n".join(cta_for(fmt))
@@ -522,7 +548,8 @@ def make(brain, channel: dict, topic: str | None = None, fmt: str | None = None,
             spec["topic"] = topic
         if on_plan:
             on_plan(spec)
-    out_dir = ROOT / "output" / channel["id"] / f"{time.strftime('%Y%m%d_%H%M%S')}_{fmt}"
+    name = "_".join(filter(None, [time.strftime("%Y%m%d_%H%M%S"), str(spec.get("shape") or "").replace(" ", "-"), fmt]))
+    out_dir = ROOT / "output" / channel["id"] / name
     out_dir.mkdir(parents=True, exist_ok=True)
     log(f"Brain Snack v3: format '{fmt}', spec {spec}")
     try:

@@ -17,6 +17,8 @@ from . import audio as au
 
 W, H = 1080, 1920
 LAYOUTS = [(6, 9), (7, 11), (8, 13)]
+PICTURE_LAYOUTS = [(6, 7), (7, 8), (8, 9)]
+PICTURE_SWAPS_S = 11.0
 TOP, BOTTOM, SIDE, GAP = 420, 150, 70, 12
 # 15 Dec: colour sort kept 20 % of viewers past the start (multiply / spiral 42-43 %; 30 days, YouTube). It opened
 # on a still grid for 0.55 s and its first swaps were its slowest (0.40 s); viewers decide in the first 1-3 s. Now the
@@ -28,8 +30,14 @@ FAST, SLOW = 0.16, 0.085                        # first and fastest swap length 
 HOOKS = ("Which colour lands LAST?", "Guess the LAST tile to land", "Can you call the last colour?")
 
 
+PICTURE_HOOKS = ("What is it? Guess before 50%", "Guess the picture before 100%", "Who sees what it is first?")
+
+
 def hook_for(spec: dict) -> str:
-    return str(spec.get("hook") or HOOKS[int(spec.get("seed") or 0) % len(HOOKS)])
+    hooks = PICTURE_HOOKS if spec.get("shape") else HOOKS
+    return str(spec.get("hook") or hooks[int(spec.get("seed") or 0) % len(hooks)])
+
+
 SUSPENSE = (0.38, 0.55, 0.8)                    # the last three swaps
 
 
@@ -54,7 +62,8 @@ def colour(k: int, n: int, hue_shift: float) -> str:
 def plan(spec: dict) -> dict:
     """Swap sequence and timings. order[p] = the tile standing at position p; tile k belongs at position k."""
     rng = random.Random(spec["seed"])
-    cols, rows = LAYOUTS[int(spec.get("layout", 0)) % len(LAYOUTS)]
+    layouts = PICTURE_LAYOUTS if spec.get("shape") else LAYOUTS
+    cols, rows = layouts[int(spec.get("layout", 0)) % len(layouts)]
     n = cols * rows
     order = list(range(n))
     while True:
@@ -65,7 +74,10 @@ def plan(spec: dict) -> dict:
     swaps = []                                       # (position a, position b): selection by position
     cur = list(order)
     where = {k: p for p, k in enumerate(cur)}
-    for p in range(n):
+    turn = list(range(n))
+    if spec.get("shape"):
+        turn.sort(key=lambda p: -abs(p // cols - (rows - 1) / 2) - abs(p % cols - (cols - 1) / 2) + rng.random())
+    for p in turn:
         if cur[p] != p:
             q = where[p]
             swaps.append((p, q))
@@ -79,6 +91,9 @@ def plan(spec: dict) -> dict:
             lengths.append(SUSPENSE[i - (m - len(SUSPENSE))])
         else:
             lengths.append(FAST * (SLOW / FAST) ** (i / max(1, m - len(SUSPENSE) - 1)))
+    if spec.get("shape"):
+        k = PICTURE_SWAPS_S / sum(lengths[:-len(SUSPENSE)])
+        lengths = [d * k for d in lengths[:-len(SUSPENSE)]] + lengths[-len(SUSPENSE):]
     moves, t = [], INTRO_S
     for (a, b), d in zip(swaps, lengths):
         d = round(d, 3)                              # rounded first, so one move ends exactly where the next starts
@@ -115,13 +130,30 @@ def tracks(p: dict) -> dict[int, list[tuple[float, float, float, float]]]:
     return keys
 
 
+def picture(shape: str, p: dict):
+    """The finished picture behind the tiles, on a bright two-colour ground (BGR, as large as the grid)."""
+    import cv2
+    import numpy as np
+
+    from .canvas import vertical_bg
+    from .multiply import _picture
+    w, h = (p["cols"] * (p["size"] + GAP) - GAP, p["rows"] * (p["size"] + GAP) - GAP)
+    img = cv2.resize(_picture(shape), None, fx=0.88, fy=0.88, interpolation=cv2.INTER_AREA)
+    y, x = (img.shape[0] - h) // 2, (img.shape[1] - w) // 2
+    img = img[y:y + h, x:x + w].astype(np.float32)
+    a = img[..., 3:] / 255
+    ground = vertical_bg(colour(0, 10, p["hue_shift"]), colour(3, 10, p["hue_shift"]), w, h)
+    return (img[..., :3] * a + ground * (1 - a)).astype(np.uint8)
+
+
 def _mid(a: int, b: int, cols: int, rows: int) -> tuple[float, float]:
     (xa, ya), (xb, yb) = _xy(a, cols, rows), _xy(b, cols, rows)
     return round((xa + xb) / 2, 1), round((ya + yb) / 2 - 18, 1)     # a small hop over the grid
 
 
-def html(p: dict, hook: str = HOOKS[0]) -> str:
+def html(p: dict, hook: str = HOOKS[0], answer: str = "") -> str:
     total, s = p["total"], p["size"]
+    x0, y0 = _xy(0, p["cols"], p["rows"])
     css, tiles = [], []
     for k, keys in tracks(p).items():
         frames, last = [], -1.0
@@ -133,12 +165,17 @@ def html(p: dict, hook: str = HOOKS[0]) -> str:
             frames.append(f"{pct}%{{transform:translate({x}px,{y}px) scale({sc});"
                           "animation-timing-function:cubic-bezier(.45,0,.25,1)}")
         css.append(f"@keyframes k{k}{{{''.join(frames)}}}")
+        x, y = _xy(k, p["cols"], p["rows"])
+        face = f"url(assets/picture.png) {x0 - x:.1f}px {y0 - y:.1f}px" if answer else colour(k, p["n"], p["hue_shift"])
         tiles.append(f'<div id="t{k}" class="clip tile" data-start="0" data-duration="{total}" '
-                     f'style="background:{colour(k, p["n"], p["hue_shift"])};animation:k{k} {total}s linear 0s 1 both">'
-                     "</div>")
+                     f'style="background:{face};animation:k{k} {total}s linear 0s 1 both"></div>')
     m = len(p["moves"])
     bar = " ".join(f"{round(100.0 * (mv['t'] + mv['d']) / total, 4)}%{{width:{round(100.0 * (i + 1) / m, 2)}%}}"
                    for i, mv in enumerate(p["moves"]))
+    count = " ".join(f"{round(100.0 * (mv['t'] + mv['d']) / total, 4)}%{{--n:{100 * (i + 1) // m}}}"
+                     for i, mv in enumerate(p["moves"]))
+    meter = f'<p id="meter" class="clip" data-start="0" data-duration="{total}"></p>' if answer else ""
+    done_top, done_size = (385, min(120, 1500 // len(answer))) if answer else (300, 64)
     done_pct = round(100.0 * p["t_done"] / total, 4)
     back_pct = round(100.0 * (total - BACK_S) / total, 4)            # loop: the last frame = the first frame
     gone_pct = round(100.0 * (total - BACK_S / 2) / total, 4)
@@ -159,8 +196,14 @@ def html(p: dict, hook: str = HOOKS[0]) -> str:
               background: rgba(255,255,255,.12); overflow: hidden; }}
     #fill {{ height: 100%; width: 0; border-radius: 8px; background: linear-gradient(90deg,#ff5e7e,#ffd23f,#3ee08f,#4cc3ff,#a46bff);
              animation: bar {total}s steps(1, end) 0s 1 both; }}
-    #done {{ position: absolute; left: 0; right: 0; top: 300px; text-align: center; color: #ffd23f; margin: 0;
-             font-family: "Montserrat", sans-serif; font-weight: 900; font-size: 64px;
+    @property --n {{ syntax: "<integer>"; inherits: false; initial-value: 0; }}
+    #meter {{ position: absolute; left: 0; right: 0; bottom: 100px; text-align: center; color: #fff; margin: 0;
+              font-family: "Montserrat", sans-serif; font-weight: 900; font-size: 84px;
+              counter-reset: n var(--n); animation: count {total}s steps(1, end) 0s 1 both; }}
+    #meter::after {{ content: counter(n) "%"; }}
+    @keyframes count {{ 0%{{--n:0}} {count} {back_pct}%{{--n:100;animation-timing-function:linear}} 100%{{--n:0}} }}
+    #done {{ position: absolute; left: 0; right: 0; top: {done_top}px; text-align: center; color: #ffd23f; margin: 0;
+             font-family: "Montserrat", sans-serif; font-weight: 900; font-size: {done_size}px;
              animation: pop {total}s linear 0s 1 both; }}
     @keyframes bar {{ 0%{{width:0%}} {bar} {back_pct}%{{width:100%;animation-timing-function:linear}} 100%{{width:0%}} }}
     @keyframes pop {{ 0%{{opacity:0;transform:scale(.6)}} {done_pct}%{{opacity:0;transform:scale(.6)}}
@@ -175,8 +218,9 @@ def html(p: dict, hook: str = HOOKS[0]) -> str:
        data-width="{W}" data-height="{H}">
     <div id="bg" class="clip" data-start="0" data-duration="{total}"></div>
     <h1 id="hook" class="clip" data-start="0" data-duration="{total}">{hook}</h1>
-    <p id="done" class="clip" data-start="0" data-duration="{total}">100% sorted</p>
+    <p id="done" class="clip" data-start="0" data-duration="{total}">{answer or "100% sorted"}</p>
     {''.join(tiles)}
+    {meter}
     <div id="track" class="clip" data-start="0" data-duration="{total}"><div id="fill"></div></div>
   </div>
 </body>
@@ -188,8 +232,14 @@ def render(spec: dict, work: Path, log=print, hf=None) -> dict:
     """Silent video at work/anim.mp4 (HyperFrames); returns the info the soundtrack and the maker need."""
     if hf is None:
         from ..media import hyperframes as hf
-    p = plan(spec)
-    project = hf.write_project(work / "hf", html(p, hook_for(spec)))
+    p, shape, assets = plan(spec), spec.get("shape"), None
+    if shape:
+        import cv2
+        work.mkdir(parents=True, exist_ok=True)
+        cv2.imwrite(str(work / "picture.png"), picture(shape, p))
+        assets = {"picture.png": work / "picture.png"}
+    answer = f"{shape.capitalize()}!" if shape else ""
+    project = hf.write_project(work / "hf", html(p, hook_for(spec), answer), assets)
     hf.render(project, work / "anim.mp4", log=log)
     log(f"  colour sort: {p['n']} tiles, {len(p['moves'])} swaps, sorted at {p['t_done']}s of {p['total']}s")
     return {"total": p["total"], "t_done": p["t_done"], "swaps": len(p["moves"]), "tiles": p["n"],

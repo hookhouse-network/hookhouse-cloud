@@ -295,6 +295,31 @@ def _post_one(item_id, js, found, led, gov, worker, counts, log) -> None:
     _settle(start, it, acts, new_done, dead, waits, led, log, notify)
 
 
+def _submit_campaign(start, it, done, log, later: bool = False) -> str:
+    """Each platform's post of a campaign video goes to its campaign (owner 21 Nov: submitting is the system's job,
+    within 30 minutes). Returns the line for the owner's message."""
+    from . import autopilot, campaign_submit, db
+    from .publish import item_meta
+    camp = item_meta(it).get("campaign")
+    if not camp:
+        return ""
+    try:
+        campaign = db.get_campaign(db.connect(), camp) or {"id": camp}
+        links = {p: (r or {}).get("url") or (r or {}).get("permalink") for p, r in done}
+        if "youtube" in links and it.get("youtube_id"):
+            links["youtube"] = f"https://www.youtube.com/shorts/{it['youtube_id']}"
+        if later and not campaign_submit.pick_links(links, campaign.get("platforms")):
+            return ""
+        res = campaign_submit.after_post(it, links, campaign, log=log)
+        if res.get("ok"):
+            autopilot.update_item(start, it["id"], campaign_submitted_at=time.time(),
+                                  campaign_post_url=res.get("post_url"))
+        return "💰 Campaign: " + ("submitted automatically" if res.get("ok") else f"not submitted ({res.get('message')})")
+    except Exception as e:  # noqa: BLE001
+        log(f"campaign submit: {type(e).__name__}: {e}")
+        return f"💰 Campaign clip: automatic submit failed ({type(e).__name__}); campaign {camp}"
+
+
 def _settle(start, it, acts, new_done, dead, waits, led, log, notify) -> None:
     """Item status + one owner message per video: when it first goes out, and when a platform gives up."""
     from . import autopilot, heal
@@ -318,26 +343,9 @@ def _settle(start, it, acts, new_done, dead, waits, led, log, notify) -> None:
             lines.append(f"{p.title()}: retrying by itself ({why[:80]})")
         for p, why in dead:
             lines.append(f"{p.title()}: {why[:120]}")
-        from .publish import item_meta
-        camp = item_meta(it).get("campaign")
-        if camp:
-            try:                                        # owner 21 Nov: submitting is the system's job, within 30 min
-                from . import campaign_submit, db
-                campaign = db.get_campaign(db.connect(), camp) or {"id": camp}
-                links = {"youtube": f"https://www.youtube.com/shorts/{it['youtube_id']}"} if it.get("youtube_id") else {}
-                for p, r in new_done:
-                    url = (r or {}).get("url") or (r or {}).get("permalink") if isinstance(r, dict) else None
-                    if p != "youtube" and url:
-                        links[p] = url
-                res = campaign_submit.after_post(it, links, campaign, log=log)
-                if res.get("ok"):
-                    it = autopilot.update_item(start, item_id, campaign_submitted_at=time.time(),
-                                               campaign_post_url=res.get("post_url"))
-                lines.append("💰 Campaign: " + ("submitted automatically" if res.get("ok")
-                                                else f"not submitted ({res.get('message')})"))
-            except Exception as e:  # noqa: BLE001 - the post itself succeeded; tell the owner
-                log(f"campaign submit: {type(e).__name__}: {e}")
-                lines.append(f"💰 Campaign clip: automatic submit failed ({type(e).__name__}); campaign {camp}")
+        campaign = _submit_campaign(start, it, new_done + [("youtube", {})] * bool(it.get("youtube_id")), log)
+        if campaign:
+            lines.append(campaign)
             try:
                 from . import share_packs
                 share_packs.send_now(it, log)
@@ -350,6 +358,7 @@ def _settle(start, it, acts, new_done, dead, waits, led, log, notify) -> None:
     if it.get("status") == "posted":                         # a later platform: quiet unless it gave up
         for p, r in new_done:
             log(f"{item_id}: also posted on {p}")
+        _submit_campaign(start, it, new_done, log, later=True)
         if dead:
             notify(f"⚠️ {it['channel_name']}: {', '.join(p.title() for p, _ in dead)} gave up after "
                    f"{MAX_ATTEMPTS} tries ({dead[0][1][:120]}). It is in the heal list.")

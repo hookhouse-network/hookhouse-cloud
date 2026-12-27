@@ -48,8 +48,8 @@ def _uploader(monkeypatch, results, calls):
             if r is None:
                 continue
             a = publish.Action(p, it["channel"], it["id"], f"publish {p}")
-            if r == "ok":
-                a.done, a.result = True, {"media_id": f"M-{p}"}
+            if r == "ok" or isinstance(r, dict):
+                a.done, a.result = True, {"media_id": f"M-{p}"} if r == "ok" else r
             else:
                 a.result = {"error": r}
             publish._log(a)
@@ -277,3 +277,25 @@ def test_a_public_campaign_clip_is_submitted_whatever_the_other_checks_say(env, 
     assert it["status"] == "posted" and it["campaign_submitted_at"]
     autopilot._post_due(lambda m: None)
     assert len(links) == 1
+
+
+def test_a_platform_that_posts_later_is_submitted_to_the_campaign_too(env, monkeypatch):
+    from engine import campaign_submit
+    links = []
+    _uploader(monkeypatch, {"instagram": "ConnectionError: reset", "facebook": "ConnectionError: reset"}, [])
+    monkeypatch.setattr(publish, "item_meta", lambda it: {"campaign": "pool"})
+    monkeypatch.setattr("engine.db.connect", lambda *a: None)
+    monkeypatch.setattr("engine.db.get_campaign", lambda c, i: {"id": i, "platforms": ["youtube_shorts", "instagram_reels"]})
+    monkeypatch.setattr(campaign_submit, "after_post", lambda it, ls, c, **k: links.append(ls) or {"ok": True})
+    monkeypatch.setattr("engine.share_packs.send_now", lambda *a, **k: None)
+    monkeypatch.setattr(gv, "MIN_GAP_S", {})
+    autopilot._post_due(lambda m: None)
+    assert links == [{"youtube": "https://www.youtube.com/shorts/YT1"}]
+    _uploader(monkeypatch, {"instagram": {"media_id": "M1", "permalink": "https://www.instagram.com/reel/x/"}}, [])
+    _force_due()
+    autopilot._post_due(lambda m: None)
+    assert links[1:] == [{"instagram": "https://www.instagram.com/reel/x/"}]
+    _uploader(monkeypatch, {"facebook": "ok"}, [])
+    _force_due()
+    autopilot._post_due(lambda m: None)
+    assert len(links) == 2

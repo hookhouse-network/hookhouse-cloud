@@ -105,6 +105,27 @@ def test_instagram_limit_guard_and_trial_reel(sandbox):
     assert created["media_type"] == "REELS" and "trial_params" in created
 
 
+def test_a_reel_brings_its_public_link_and_a_failed_link_never_undoes_the_post(sandbox):
+    tmp, video = sandbox
+    (tmp / "secrets" / "meta_ch.json").write_text(json.dumps({"ig_user_id": "17", "access_token": "t", "page_id": "9"}))
+
+    class WithLink(FakeSession):
+        def get(self, url, **kw):
+            if url.endswith("/media1"):
+                return FakeResp({"id": "media1", "permalink": "https://www.instagram.com/reel/abc/"})
+            return super().get(url, **kw)
+
+    class Broken(FakeSession):
+        def get(self, url, **kw):
+            if url.endswith("/media1"):
+                raise OSError("connection reset")
+            return super().get(url, **kw)
+    ok = publish.instagram_reel("ch", video, "cap", session=WithLink(), dry_run=False, poll_s=0)
+    assert ok.done and ok.result == {"media_id": "media1", "permalink": "https://www.instagram.com/reel/abc/"}
+    bad = publish.instagram_reel("ch", video, "cap", session=Broken(), dry_run=False, poll_s=0)
+    assert bad.done and bad.result == {"media_id": "media1"}
+
+
 def test_only_approved_items_are_planned(sandbox, monkeypatch):
     tmp, video = sandbox
     monkeypatch.setattr(weekly, "WEEKS_DIR", tmp / "weeks")

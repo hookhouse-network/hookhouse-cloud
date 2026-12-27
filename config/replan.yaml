@@ -711,3 +711,26 @@ requests:
     replace_scheduled: true
     redo: [1228_0500_money_cheat_codes_short]
     note: "remake: a true story from the article Carolyn Davidson (graphic designer). Line 1 is a statement: a student designed the Nike Swoosh logo for 35 dollars. Say once that Phil Knight's company Blue Ribbon Sports later became Nike. Every figure, year and name stands as the article gives it: the company paid her. The last line is one whole sentence: in September 1983 Knight gave her 500 shares of Nike, worth about $3 million in 2023. The title has the word Nike. Carolyn Davidson is a woman, Phil Knight is a man in a suit who teaches accounting."
+  - id: "2026-12-28-stream-clips-pause"
+    set:
+      0101_0500_stream_clips_short: {status: not_built}
+      0101_0630_stream_clips_short: {status: not_built}
+      0101_2230_stream_clips_short: {status: not_built}
+      0102_0100_stream_clips_short: {status: not_built}
+      0102_0500_stream_clips_short: {status: not_built}
+      0102_0630_stream_clips_short: {status: not_built}
+      0103_0500_stream_clips_short: {status: not_built}
+      0103_0630_stream_clips_short: {status: not_built}
+      0103_2230_stream_clips_short: {status: not_built}
+      1228_0500_stream_clips_short: {status: not_built}
+      1228_0630_stream_clips_short: {status: not_built}
+      1228_2230_stream_clips_short: {status: not_built}
+      1229_0500_stream_clips_short: {status: not_built}
+      1229_0630_stream_clips_short: {status: not_built}
+      1229_2230_stream_clips_short: {status: not_built}
+      1230_0100_stream_clips_short: {status: not_built}
+      1230_0500_stream_clips_short: {status: not_built}
+      1230_0630_stream_clips_short: {status: not_built}
+      1231_0500_stream_clips_short: {status: not_built}
+      1231_0630_stream_clips_short: {status: not_built}
+      1231_2230_stream_clips_short: {status: not_built}
