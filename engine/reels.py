@@ -33,7 +33,7 @@ def trimmed_variant(video: Path, out: Path, trim_end: float = 0.5) -> Path:
 def snack_reel(out_dir: Path, meta: dict, channel: dict) -> dict:
     """Brain Snack: trimmed re-encode (loops keep their full length), second title, own cover."""
     video = out_dir / "video.mp4"
-    loop = meta.get("snack_format") in ("multiply", "gear")
+    loop = meta.get("snack_format") in ("multiply", "gear", "swarm")
     reel = out_dir / "reel.mp4"
     if loop:
         ffmpeg.run(["-i", str(video), "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p",

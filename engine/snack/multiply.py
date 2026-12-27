@@ -27,7 +27,7 @@ PICTURES = {
     "alien": "👽", "robot": "🤖", "snowman": "⛄", "crown": "👑", "diamond": "💎", "bell": "🔔", "light bulb": "💡", "gift": "🎁",
     "moon": "🌙", "cloud": "☁️", "flame": "🔥", "planet": "🪐", "full moon": "🌕", "earth": "🌍", "volcano": "🌋", "house": "🏠",
     "castle": "🏰", "car": "🚗", "bus": "🚌", "guitar": "🎸", "soccer ball": "⚽", "basketball": "🏀", "football": "🏈",
-    "baseball": "⚾", "tennis ball": "🎾", "eight ball": "🎱", "puzzle piece": "🧩", "clock": "🕛", "backpack": "🎒", "teapot": "🫖",
+    "baseball": "⚾", "tennis racket": "🎾", "eight ball": "🎱", "puzzle piece": "🧩", "clock": "🕛", "backpack": "🎒", "teapot": "🫖",
     "money bag": "💰", "shield": "🛡️", "magnet": "🧲", "honey pot": "🍯", "top hat": "🎩", "sun": "🌞", "tooth": "🦷", "bread": "🍞",
     "chestnut": "🌰", "camera": "📷", "game controller": "🎮", "tent": "⛺",
 }

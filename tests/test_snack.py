@@ -194,15 +194,48 @@ def test_the_gear_crushes_all_the_time_grows_until_it_locks_and_loops(monkeypatc
     assert maker.screen_hook(spec) == f"Every ball makes the {spec['shape']} BIGGER ...until it locks into the ring"
 
 
+def test_one_ball_wakes_the_crowd_and_it_becomes_the_picture(monkeypatch):
+    from engine.snack import swarm
+    from engine.uniq import repeat_ratio
+    art = np.zeros((500, 640, 4), np.uint8)
+    art[40:460, 60:580] = (40, 60, 220, 255)
+    monkeypatch.setattr(swarm, "_emoji", lambda shape: art)
+    monkeypatch.setattr(swarm, "N", 900)
+    monkeypatch.setattr(swarm, "SPREAD_S", 2.0)
+    spec = maker.new_spec("swarm", [], seed=3)
+    assert spec["shape"] in multiply.PICTURES
+    places, gap, colors = swarm.picture(spec["shape"])
+    assert len(places) == len(swarm.crowd()[0]) == 900 and np.hypot(places[:, 0], places[:, 1]).max() <= swarm.ARENA
+    assert np.abs(colors.astype(int) - (62, 62, 220)).max() <= 1
+    frames = []
+
+    class Sink:
+        def write(self, f):
+            frames.append(f[::4, ::4].copy())
+    info = swarm.render(spec, Sink(), 20, log=lambda *_: None)
+    count = info["count"]
+    assert count[0] == 0 and count == sorted(count) and count[-1] == 900 and info["t_all"] < 5
+    assert (frames[0] == frames[-1]).all() and len(frames) == int(round(info["total"] * 20))
+    red = lambda f: int(((f[..., 2] > 170) & (f[..., 0] < 100) & (f[..., 1] < 100)).sum())
+    assert red(frames[int((info["t_done"] + 1) * 20)]) > 8000 > 900 > red(frames[0])
+    mix = swarm.soundtrack(info, spec)
+    assert abs(len(mix) - int(info["total"] * au.SR)) <= au.SR // 10 and np.isfinite(mix).all()
+
+    titles, shown = maker.titles_for(spec), maker.describe(spec, info)
+    assert not any(spec["shape"] in t.lower() for t in titles + [shown, maker.screen_hook(spec)])
+    assert all(maker.true_to(t, shown) and len(t) <= 80 for t in titles)
+    assert max(repeat_ratio(a, b) for i, a in enumerate(titles) for b in titles[i + 1:]) < 0.8
+
+
 def test_the_instagram_version_of_a_loop_keeps_its_full_length(tmp_path, monkeypatch):
     from engine import reels
     cuts = []
     monkeypatch.setattr(reels, "trimmed_variant", lambda src, out, trim: cuts.append(trim))
     monkeypatch.setattr(reels.ffmpeg, "run", lambda args: cuts.append("full"))
     monkeypatch.setattr(reels, "_cover_from", lambda *a: None)
-    for fmt in ("multiply", "gear", "spiral"):
+    for fmt in ("multiply", "gear", "swarm", "spiral"):
         reels.snack_reel(tmp_path, {"snack_format": fmt, "title": "One small gear"}, {"id": "brain_snack"})
-    assert cuts == ["full", "full", 0.35]
+    assert cuts == ["full", "full", "full", 0.35]
 
 
 def test_every_scam_round_is_clear_and_the_voice_names_the_right_card():
