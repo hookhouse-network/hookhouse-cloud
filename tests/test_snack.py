@@ -159,6 +159,52 @@ def test_the_ball_video_opens_on_the_full_picture_and_loops(monkeypatch):
     assert abs(len(mix) - int(info["total"] * au.SR)) <= au.SR // 10 and np.isfinite(mix).all()
 
 
+def test_the_gear_crushes_all_the_time_grows_until_it_locks_and_loops(monkeypatch):
+    from engine.snack import gear
+    from engine.uniq import repeat_ratio
+    spec = maker.new_spec("gear", [], seed=3)
+    assert spec["shape"] in multiply.PICTURES and spec["teeth"] in gear.TEETH and spec["ball"] in (11, 12, 13)
+    done = gear.plan(spec)
+    times, sizes = [h[0] for h in done["hits"]], [f[4] for f in done["frames"]]
+    assert times[0] < 1 and max(b - a for a, b in zip(times, times[1:])) < 1.2
+    assert sum(t < 4 for t in times) > 15 and done["crushed"] == len(times) > 1500
+    assert sizes[0] == gear.START and sizes[-1] == gear.RING and sizes == sorted(sizes)
+    assert abs(done["t_fit"] - gear.GROW_S) < 1
+
+    art = np.zeros((640, 640, 4), np.uint8)
+    art[...] = (40, 60, 220, 255)
+    monkeypatch.setattr(gear, "_emoji", lambda shape: art)
+    monkeypatch.setattr(gear, "GROW_S", 1.5)
+    frames = []
+
+    class Sink:
+        def write(self, f):
+            frames.append(f[::4, ::4].copy())
+    info = gear.render(spec, Sink(), 30, log=lambda *_: None)
+    middle = [tuple(int(v) for v in f[gear.CY // 4, gear.CX // 4]) for f in (frames[0], frames[int((info["t_fit"] + 1) * 30)])]
+    assert middle[0] != middle[1] == (40, 60, 220)
+    assert (frames[0] == frames[-1]).all() and len(frames) == int(round(info["total"] * 30))
+    assert len(info["hits"]) == info["crushed"] and info["cover_at"] < info["t_fit"] < info["total"]
+    mix = gear.soundtrack(info, spec)
+    assert abs(len(mix) - int(info["total"] * au.SR)) <= au.SR // 10 and np.isfinite(mix).all()
+
+    titles, shown = maker.titles_for(spec), maker.describe(spec, info)
+    assert all(maker.true_to(t, shown) and len(t) <= 80 for t in titles)
+    assert max(repeat_ratio(a, b) for i, a in enumerate(titles) for b in titles[i + 1:]) < 0.8
+    assert maker.screen_hook(spec) == f"Every ball makes the {spec['shape']} BIGGER ...until it locks into the ring"
+
+
+def test_the_instagram_version_of_a_loop_keeps_its_full_length(tmp_path, monkeypatch):
+    from engine import reels
+    cuts = []
+    monkeypatch.setattr(reels, "trimmed_variant", lambda src, out, trim: cuts.append(trim))
+    monkeypatch.setattr(reels.ffmpeg, "run", lambda args: cuts.append("full"))
+    monkeypatch.setattr(reels, "_cover_from", lambda *a: None)
+    for fmt in ("multiply", "gear", "spiral"):
+        reels.snack_reel(tmp_path, {"snack_format": fmt, "title": "One small gear"}, {"id": "brain_snack"})
+    assert cuts == ["full", "full", 0.35]
+
+
 def test_every_scam_round_is_clear_and_the_voice_names_the_right_card():
     from engine.snack import spot
     address = re.compile(r"[\w-]+\.[a-z]{2,}\b")

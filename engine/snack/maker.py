@@ -8,6 +8,7 @@ Formats (research: Report 1, Brain Snack specs):
   ladder    "Brain Quiz Ladder" 10 timed questions, 45-65 s
   readfast  "Read it if you can" a fact revealed one word per bounce, speeding up, 20-35 s
   spot      "Only one text is real" two scams and a real message, about 25 s, only for a campaign
+  gear      "The growing gear" crushes balls until it fits its ring, seamless loop, about 36 s
 """
 from __future__ import annotations
 
@@ -25,8 +26,8 @@ from . import audio as au
 from .encode import FrameWriter, mux
 
 HISTORY = ROOT / "data" / "snack_history.json"
-FORMATS = ["spiral", "multiply", "versus", "ladder", "readfast", "colorsort", "spot"]
-READY = {"spiral", "multiply", "versus", "ladder", "readfast"}
+FORMATS = ["spiral", "multiply", "versus", "ladder", "readfast", "colorsort", "spot", "gear"]
+READY = {"spiral", "multiply", "versus", "ladder", "readfast", "gear"}
 PC_FORMATS = {"colorsort"}          # HyperFrames formats (P3r, S3): only where HyperFrames is installed (the PC)
 
 
@@ -174,6 +175,10 @@ def new_spec(fmt: str, history: list[dict], seed: int) -> dict:
                         palette=rng.randrange(len(PALETTES)))
         elif fmt == "spot":
             spec.update(shape=new_shape(rng, fmt, history))
+        elif fmt == "gear":
+            from .gear import TEETH
+            spec.update(shape=new_shape(rng, fmt, history), ball=rng.choice([11, 12, 13]), teeth=rng.choice(TEETH),
+                        palette=rng.randrange(len(PALETTES)))
         elif fmt == "versus":
             from .versus import pick_pair
             spec.update(pair="|".join(pick_pair(spec["seed"])))
@@ -207,6 +212,12 @@ def render_spec(spec: dict, out_dir: Path, brain=None, channel: dict | None = No
         with FrameWriter(silent, fps, (1080, 1920)) as w:
             info = multiply.render(spec, w, fps, log=log)
         mix = multiply.soundtrack(info, spec)
+    elif fmt == "gear":
+        from . import gear
+        fps = 60
+        with FrameWriter(silent, fps, (1080, 1920)) as w:
+            info = gear.render(spec, w, fps, log=log)
+        mix = gear.soundtrack(info, spec)
     elif fmt == "versus":
         from . import versus
         fps = 60
@@ -274,6 +285,11 @@ def titles_for(spec: dict) -> list[str]:
     if fmt == "spot":
         from .spot import rounds
         return [rounds()[spec["shape"]]["title"], "Two scams, one real text: can you tell? 📱", "Only one text is real 👀"]
+    if fmt == "gear":
+        name = spec["shape"]
+        return [f"This {name} gear grows with every ball it crushes ⚙️", f"Can the {name} grow big enough to fit the ring? 🧠",
+                f"Wait until the {name} locks in 😳", f"One small gear, one big ring, one {name} 🤯",
+                f"Crushing balls until the {name} fits 😌"]
     if fmt == "spiral" and spec.get("shape"):
         return [f"Which try reaches the {spec['shape']}? 😭", f"Can the ball get to the {spec['shape']}? 🧠",
                 f"The last try goes for the {spec['shape']} 😳"]
@@ -313,10 +329,12 @@ CTA = {
     "multiply": ("Did you guess when it would fill up? 👇",),
     "colorsort": ("At what percent did you know what it was? 👇",),
     "spot": ("Which one did you pick? 👇",),
+    "gear": ("How many balls did you think it would crush? 👇",),
 }
 MADE_WITH = {   # the description's "how it was made" line (true per format)
     "colorsort": "Animated from scratch in code, no AI. Every note is played by a swap.",
     "spot": "Two of these texts are scams. The names and web addresses in them are made up.",
+    "gear": "Simulated and rendered from scratch with our own physics engine. Every note is a crushed ball.",
 }
 CTA_DEFAULT = ("Which rule should we try next? 👇",)
 CAP_S_TEXT = "9-second"           # spiral.CAP_S: the per-try clock the viewer sees
@@ -389,6 +407,14 @@ def describe(spec: dict, info: dict) -> str:
                 f"the other. A countdown runs, then the voice gives the answers one by one, each with a stamp (SCAM or REAL) "
                 f"and the clue marked in the message: " + " ".join(b["narration"] for b in info.get("beats") or [])
                 + f" {total:.0f} s.")
+    if fmt == "gear":
+        line1, line2 = screen_lines(spec)
+        return (f"0:00 Big words on screen: \"{line1}\" and \"{line2}\" while a small metal gear with a {spec['shape']} on it "
+                f"rolls along the inside of a big toothed ring. Colourful balls pour in, the gear crushes every ball it "
+                f"catches (each one plays a note and bursts) and grows a little each time; two counters show its size in "
+                f"percent and the balls crushed. At {_mmss(info.get('t_fit'))} its teeth lock into the ring after "
+                f"{info.get('crushed')} balls: a flash, a chord and the words IT FITS!, then it shrinks back so the Short "
+                f"loops. {total:.0f} s.")
     if fmt == "colorsort" and spec.get("shape"):
         from .colorsort import hook_for
         return (f"0:00 Big words on screen: \"{hook_for(spec)}\" over a picture cut into {info.get('tiles')} shuffled "
@@ -405,16 +431,17 @@ def describe(spec: dict, info: dict) -> str:
     return f"{fmt}: {total:.0f} s satisfying animation drawn in code."
 
 
+def screen_lines(spec: dict) -> tuple[str, str]:
+    from . import gear, multiply, spiral
+    return {"spiral": spiral, "multiply": multiply, "gear": gear}[spec["format"]].hook_lines(spec)
+
+
 def screen_hook(spec: dict) -> str:
     """The words on screen at 0:00, for the potential judge's 'HOOK / FIRST LINE' (22 Nov: it was given the title,
     e.g. 'Venus vs. Birthday: Food Edition', instead of what the viewer meets first)."""
     fmt = spec["format"]
-    if fmt == "spiral":
-        from .spiral import hook_lines
-        return " ".join(hook_lines(spec))
-    if fmt == "multiply":
-        from .multiply import hook_lines
-        return " ".join(hook_lines(spec))
+    if fmt in ("spiral", "multiply", "gear"):
+        return " ".join(screen_lines(spec))
     if fmt == "versus":
         a, b = str(spec.get("pair", "Red|Blue")).split("|")
         return f"WHO WINS? {a} or {b}? Comment now"

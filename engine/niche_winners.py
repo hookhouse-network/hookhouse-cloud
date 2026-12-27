@@ -34,7 +34,7 @@ QUERIES = {   # what a viewer of each channel searches for (first = Shorts, seco
     "itihaas_ke_raaz": ("mahabharat ki kahani", "itihaas ke rahasya"),
     "cricket_ke_kisse": ("cricket ke kisse", "cricket story hindi"),
     "picture_abhi_baaki_hai": ("bollywood facts", "bollywood ke kisse"),
-    "brain_snack": ("would you rather", "quiz"),
+    "brain_snack": ("ball simulation satisfying", "satisfying simulation"),
     "bloop_and_friends": ("counting song for kids", "nursery rhymes for kids"),
     "cosmos_unboxed": ("space facts", "space documentary"),
     "deep_blue_files": ("deep sea creatures", "ocean documentary"),
