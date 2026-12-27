@@ -25,9 +25,9 @@ PROPS = ("money", "coin", "box", "phone", "laptop", "server", "robot", "bulb", "
          "ship", "ice", "puddle", "newspaper", "sketch", "crown", "wagon", "sack")
 SINCE = {"bulb": 1880, "bolt": 1880, "vending": 1885, "fan": 1890, "can": 1890, "cereal": 1895, "chips": 1900, "vacuum": 1905, "truck": 1910,
          "gamer": 1980, "plane": 1925, "airport": 1930, "trolley": 1937, "tv": 1945, "jet": 1950, "power_plant": 1955, "card": 1958,
-         "robot": 1960, "server": 1965, "data_center": 1965, "barcode": 1974, "laptop": 1990, "phone": 1995}
+         "robot": 1960, "server": 1965, "data_center": 1965, "barcode": 1974, "laptop": 1990, "phone": 1880}
 BEFORE = {"airport": "harbour", "power_plant": "factory", "data_center": "office", "gamer": "person", "truck": "wagon", "type": "write",
-          "phone": "talk", "laptop": "sketch", "plane": "ship", "jet": "ship"}
+          "phone": "envelope", "laptop": "sketch", "plane": "ship", "jet": "ship"}
 EVENTS = ("", "money_rain", "sparks", "blackout", "shrink", "slim", "snow")
 TIMES = ("day", "sunset", "night")
 FPS = 20
@@ -158,7 +158,7 @@ def check(scene, narration: str, seed: int = 0) -> dict | None:
     place, actors = _then(scene["place"], year), []
     for k, a in enumerate(x for x in (scene.get("actors") or [])[:3] if isinstance(x, dict)):
         say = _spelled(str(a.get("say") or "").strip(), narration)
-        look, act, hold = a.get("look"), _then(_one(a.get("act"), ACTS, "talk"), year), _then(_one(a.get("hold"), PROPS, ""), year)
+        look, act, hold = a.get("look"), _one(_then(_one(a.get("act"), ACTS, "talk"), year), ACTS, "talk"), _then(_one(a.get("hold"), PROPS, ""), year)
         actors.append({"role": _then(_one(a.get("role"), ROLES, "person"), year), "act": "talk" if act == "carry" and not hold else act,
                        "mood": _one(a.get("mood"), MOODS, "calm"), "flip": k > 0,
                        "look": look % LOOKS if isinstance(look, int) else k, "hold": hold,

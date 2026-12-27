@@ -87,6 +87,9 @@ def test_toon_scene_keeps_to_its_year():
     assert [(a["role"], a["act"], a["hold"]) for a in old["actors"]] == [("person", "write", ""), ("boss", "carry", "sketch"), ("boss", "talk", "")]
     assert (now["place"], now["props"], now["event"]) == ("airport", ["plane", "truck"], "") and now["actors"][0]["act"] == "type"
     assert toon.check(old, line) == old
+    call = {"place": "office", "props": ["phone"], "actors": [{"role": "boss", "act": "phone", "hold": "phone"}]}
+    then = {y: toon.check(dict(call, year=y), line) for y in (1806, 1984)}
+    assert {y: (s["props"], s["actors"][0]["act"]) for y, s in then.items()} == {1806: (["envelope"], "talk"), 1984: (["phone"], "phone")}
     assert toon.check(dict(scene, event="shrink"), line)["event"] == "shrink"
     assert toon.check(dict(scene, event="shrink", props=[]), line)["event"] == ""
     assert "show the thing" in " ".join(toon.dull([dict(old, props=[], actors=old["actors"][:1])] * 4))

@@ -3501,7 +3501,7 @@ def _writing_plan(channel: dict, topic: str | None, fmt: str, log=print) -> dict
     ref = {"titles": [], "rule": ""}
     if channel.get("content_rules", {}).get("fact_check"):     # grounded writing: facts first, then words
         try:
-            ref = reference_notes(topic or "", chars=8000 if fmt == "long" else 4000)
+            ref = reference_notes(topic or "", chars=9000)
         except Exception as e:  # noqa: BLE001 - the writer still works from its own knowledge
             log(f"Script: reference notes skipped ({type(e).__name__})")
         if ref["rule"]:
