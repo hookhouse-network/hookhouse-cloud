@@ -95,3 +95,25 @@ def test_toon_plan_needs_a_scene_for_every_line():
     script = {"beats": beats()}
     assert not toon.plan(Brain([0]), script, log=lambda *_: None)
     assert [b["visual"] for b in script["beats"]] == ["photo", "chart"]
+
+
+def test_toon_line_without_a_scene_carries_on_the_one_before():
+    from engine.media import toon
+    lines = ["The shop is empty.", "Nobody buys.", "She cuts the price to 1,200 dollars.", "People run in."]
+
+    class Brain:
+        def ask_json(self, *_a, **_k):
+            return {"scenes": [{"i": i, "place": p, "sign": s, "actors": [{"role": "seller", "act": "sad", "look": look},
+                                                                         {"role": "customer", "act": "walk", "look": look}]}
+                               for i, p, s, look in ((0, "shop", "", 1), (2, "street", "1200 dollars", 4), (3, "shop", "", 2))]}, None
+    script = {"beats": [{"narration": x} for x in lines]}
+    assert toon.plan(Brain(), script, log=lambda *_: None)
+    scenes = [b["toon"] for b in script["beats"]]
+    assert scenes[1]["place"] == "shop" and scenes[2]["sign"] == "$1,200"
+    assert {tuple(a["look"] for a in s["actors"]) for s in scenes} == {(1, 0)}
+
+
+def test_toon_signs_write_big_numbers_with_commas():
+    from engine.media import toon
+    assert toon._figures("1253000 MILES") == "1,253,000 MILES" and toon._figures("3140 dollars") == "$3,140"
+    assert toon._figures("MAY 1999") == "MAY 1999" and toon._figures("$2.99") == "$2.99" and toon._figures("12,150 CUPS") == "12,150 CUPS"

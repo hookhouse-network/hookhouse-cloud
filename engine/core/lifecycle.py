@@ -34,7 +34,7 @@ TRANSITIONS: dict[str | None, set[str]] = {
     "not_built": {"planned", "missed"},
     "planned": _MAKE_AGAIN | {"made", "not_built"},       # made: the PC maker hands a finished video over
     "making": {"made", "failed", "needs_source", "planned", "redo", "missed"},   # planned: stuck worker reset
-    "failed": _MAKE_AGAIN | {"made"},
+    "failed": _MAKE_AGAIN | {"made", "redo", "not_built"},
     "needs_source": _MAKE_AGAIN | {"made"},
     "redo": {"making", "failed", "made", "missed", "needs_source", "planned"},
     "made": {"approved", "rejected", "redo", "making", "missed", "posted", "planned"},

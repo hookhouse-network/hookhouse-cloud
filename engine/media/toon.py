@@ -12,14 +12,14 @@ from . import ffmpeg as ff
 from . import html_scene
 
 PLACES = ("street", "city", "shop", "restaurant", "office", "home", "factory", "power_plant", "data_center", "bank", "field", "stage",
-          "airport")
+          "airport", "court")
 ROLES = ("boss", "worker", "engineer", "seller", "banker", "scientist", "customer", "gamer", "person")
 ACTS = ("stand", "talk", "point", "think", "shock", "cheer", "sad", "wave", "walk", "run", "type", "phone", "carry")
 MOODS = ("calm", "happy", "sad", "angry", "shock")
 PROPS = ("money", "coin", "box", "phone", "laptop", "server", "robot", "bulb", "bolt", "bill", "house", "truck", "cart",
          "lock", "clock", "chart_up", "chart_down", "contract", "fan", "card", "bag", "pizza", "trophy", "cereal", "chips", "bottle",
          "cookies", "menu", "steak", "chicken", "burger", "star", "pudding", "plane", "shoe", "rock", "paperclip", "can", "vacuum",
-         "trolley", "ticket", "tv")
+         "trolley", "ticket", "tv", "pencil", "envelope", "gavel", "vending", "chocolate", "pin", "scissors", "barcode", "jet")
 EVENTS = ("", "money_rain", "sparks", "blackout", "shrink", "slim")
 TIMES = ("day", "sunset", "night")
 FPS = 20
@@ -86,6 +86,28 @@ def _priced(words: str, narration: str) -> str:
         (c + m[0] for c in "$€£₹" if c + m[0].rstrip(".,") in narration), m[0]), words)
 
 
+def _figures(words: str) -> str:
+    words = re.sub(r"(?<![$\d.,])(\d[\d.,]*)\s+dollars?\b", r"$\1", words, flags=re.I)
+    return re.sub(r"(\$)(\d{4,})(?![\d,])|(?<![\d.,$])(\d{5,})(?![\d,])",
+                  lambda m: f"{m[1] or ''}{int(m[2] or m[3]):,}", words)
+
+
+def same_people(scenes: list[dict]) -> None:
+    looks: dict[tuple[str, int], int] = {}
+    for s in scenes:
+        taken: list[int] = []
+        roles: list[str] = []
+        for a in s["actors"]:
+            key = (a["role"], roles.count(a["role"]))
+            look = looks.get(key, a["look"])
+            if look in taken:
+                look = next(x for x in range(LOOKS) if x not in taken)
+            looks.setdefault(key, look)
+            a["look"] = look
+            taken.append(look)
+            roles.append(a["role"])
+
+
 def dull(scenes: list[dict]) -> list[str]:
     """Why a scene plan would bore: people alone in most lines, or one place for four lines in a row."""
     out = []
@@ -115,7 +137,7 @@ def check(scene, narration: str, seed: int = 0) -> dict | None:
                        "mood": _one(a.get("mood"), MOODS, "calm"), "flip": k > 0,
                        "look": look % LOOKS if isinstance(look, int) else k, "hold": hold,
                        "say": say if say and len(say.split()) <= 5 and _said(say, narration) else ""})
-    sign = _priced(str(scene.get("sign") or "").strip(), narration)
+    sign = _figures(_priced(str(scene.get("sign") or "").strip(), narration))
     for a in actors:
         a["say"] = "" if _tokens(a["say"]) == _tokens(sign) else _priced(a["say"], narration)
     crowd = scene.get("crowd")
@@ -158,6 +180,14 @@ def plan(brain, script: dict, log=print) -> bool:
                 ok = check(s, beats[i].get("narration", ""), seed=i)
                 if ok:
                     scenes[i] = ok
+    gaps = [i for i in range(len(beats)) if i not in scenes]
+    if gaps and len(gaps) * 4 <= len(beats):
+        for i in gaps:
+            near = scenes.get(i - 1) or scenes.get(i + 1)
+            ok = near and check(dict(near, event=""), beats[i].get("narration", ""), seed=i)
+            if ok:
+                scenes[i] = ok
+        log(f"  cartoon: {len(gaps)} line(s) without a scene of their own carry on the one next to them")
     if not beats or len(scenes) < len(beats):
         log(f"  cartoon: only {len(scenes)}/{len(beats)} lines have a scene; made with pictures instead")
         return False
@@ -177,6 +207,7 @@ def plan(brain, script: dict, log=print) -> bool:
                 scenes = new
         except Exception as e:  # noqa: BLE001
             log(f"  cartoon: second plan failed ({type(e).__name__}); keeping the first")
+    same_people([scenes[i] for i in range(len(beats))])
     for i, b in enumerate(beats):
         b["toon"], b["see"] = scenes[i], describe(scenes[i])
         b["visual"], b["chart"] = "toon", None

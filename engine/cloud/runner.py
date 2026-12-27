@@ -364,6 +364,17 @@ def run_replans(log=_log) -> int:
     today = autopilot._now().date()
     monday = today - timedelta(days=today.weekday())
     n = 0
+
+    def change(rid: str, week: str, item_id: str, **new) -> bool:
+        from .. import heal
+        from ..core.lifecycle import IllegalTransition
+        try:
+            autopilot.update_item(week, item_id, **new)
+            return True
+        except IllegalTransition as e:
+            log(f"not changed {rid}: {e}")
+            heal.report("plan", f"replan {rid}: {e}")
+            return False
     for r in reqs:
         rid, chans = str(r.get("id") or ""), list(r.get("channels") or [])
         redo = [str(x) for x in r.get("redo") or []]
@@ -385,18 +396,17 @@ def run_replans(log=_log) -> int:
                 gone = youtube_delete(it["channel"], it["youtube_id"])
                 log(f"scheduled upload of {it['id']}: {'taken back' if gone else 'could not be taken back, it stays'}")
                 if gone:
-                    autopilot.update_item(s, it["id"], youtube_id=None, auto_approved=None, approved_at=None)
+                    change(rid, s, it["id"], youtube_id=None, auto_approved=None, approved_at=None)
         for s, it in autopilot.items(7, 14) if fields else []:
             if it["id"] in fields and (not it.get("youtube_id") or "campaign_submitted_at" in fields[it["id"]]):
-                autopilot.update_item(s, it["id"], **fields[it["id"]])
-                log(f"changed {rid}: {it['id']} {fields[it['id']]}")
+                if change(rid, s, it["id"], **fields[it["id"]]):
+                    log(f"changed {rid}: {it['id']} {fields[it['id']]}")
         if redo:          # 20 Nov: made videos that no longer meet the brief are made again (never posted ones only)
             for s, it in autopilot.items(7, 14):
                 if it["id"] in redo and it["status"] in ("made", "approved", "missed", "failed") and not it.get("youtube_id"):
                     # (26 Nov: an approved video blocked at upload was skipped here: the Hot Take letterbox remake never ran)
-                    autopilot.update_item(s, it["id"], status="redo", note=str(r.get("note") or "remake"),
-                                          attempts=0, retry_at=None)
-                    log(f"re-make {rid}: {it['id']}")
+                    if change(rid, s, it["id"], status="redo", note=str(r.get("note") or "remake"), attempts=0, retry_at=None):
+                        log(f"re-make {rid}: {it['id']}")
             n += 1
         if not chans:
             continue

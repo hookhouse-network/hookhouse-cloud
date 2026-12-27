@@ -305,3 +305,220 @@ requests:
       0103_0630_money_cheat_codes_short: {status: not_built}
       0103_1430_money_cheat_codes_short: {status: not_built}
       0103_2345_money_cheat_codes_short: {status: not_built}
+  - id: "2026-12-28-ice-king"
+    replace_scheduled: true
+    redo: [1228_1430_money_cheat_codes_short]
+    set:
+      1228_1430_money_cheat_codes_short:
+        topic: "Frederic Tudor: the Ice King who went to prison for his debts before ice made him rich"
+        angle: "In 1806, at 23, Frederic Tudor of Boston filled a ship with ice cut from his father's farm and sailed it 1,500 miles to hot Martinique. A newspaper wrote: No joke. Much of it melted and he lost $4,500. In 1812 and 1813 he sat in debtor's prison. Sawdust, which cost nothing, kept the ice cold. In 1815 he sailed for Havana with the sheriffs behind him and built an ice house there. In the end he sold ice as far away as India and made a fortune."
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+    note: "remake: a true story from the article Frederic Tudor; every figure as the article gives it; two people react in most scenes; the last line is a whole sentence"
+  - id: "2026-12-28-money-true-stories"
+    set:
+      1228_0500_money_cheat_codes_short:
+        status: planned
+        topic: "Carolyn Davidson: the student who drew the Nike Swoosh for $35"
+        angle: "In 1971 Carolyn Davidson was a design student in Portland who could not afford oil painting supplies. Phil Knight taught accounting there and gave her work. She drew five designs; he picked the Swoosh and said he did not love it, but it would grow on him. She was paid $35. Years later the company gave her an envelope with 500 shares."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: null
+        error: null
+      1228_2230_money_cheat_codes_short:
+        status: planned
+        topic: "Press Your Luck scandal: the ice cream truck driver who memorized a TV game show's board"
+        angle: "Michael Larson from Ohio watched the show Press Your Luck on tape for weeks and saw that its lights moved in only five patterns. In 1984 he went on the show, won $110,237 and the TV bosses accused him of cheating."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: null
+        error: null
+      1229_0500_money_cheat_codes_short:
+        status: planned
+        topic: "Leonard v. Pepsico: the student who ordered a fighter jet with Pepsi points"
+        angle: "In 1996 a Pepsi ad showed a Harrier jet for 7,000,000 Pepsi Points. The student John Leonard saw that points could be bought for 10 cents each, found five investors and sent a check for $700,008.50. Pepsi said it was a joke. He sued, and the judge sided with Pepsi."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: null
+        error: null
+      1229_2230_money_cheat_codes_short:
+        status: planned
+        topic: "Fixed price of Coca-Cola from 1886 to 1959: why a bottle cost one nickel for over seventy years"
+        angle: "Two lawyers bought the bottling rights for one dollar, with a contract that never ended and a fixed price for the syrup. The vending machines took only one coin, a nickel, and could not give change. So the price stayed at five cents until the 1950s, although the company wanted to raise it."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: null
+        error: null
+      1230_0500_money_cheat_codes_short:
+        status: planned
+        topic: "AAirpass: the $250,000 ticket for free first class flights for life"
+        angle: "In 1981 American Airlines was short of cash and sold a pass for unlimited first class flights for life for $250,000. 66 were sold. Some holders flew so much that two of them cost the airline more than $1 million a year. It stopped selling the pass in 1994. Name no pass holder."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: null
+        error: null
+      1230_2230_money_cheat_codes_short:
+        status: planned
+        topic: "Pet Rock: the man who sold plain rocks and became a millionaire"
+        angle: "Gary Dahl heard his friends in a bar complain about their pets, so he offered the perfect pet: a rock that needs no food, walks or baths. He bought the rocks for less than a penny each and sold them in a box with air holes and straw for just under $4. In 1975 he sold nearly 1.5 million. The craze lasted about six months."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: null
+        error: null
+      1231_0500_money_cheat_codes_short:
+        status: planned
+        topic: "One red paperclip: 14 trades from a paperclip to a house"
+        angle: "In 2005 the Canadian blogger Kyle MacDonald traded a red paperclip for a fish-shaped pen, the pen for a doorknob, the doorknob for a camp stove, and on: a generator, a snowmobile, a truck, a role in a film. The fourteenth trade was a two-story house in Kipling, Saskatchewan."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: null
+        error: null
+      1231_2230_money_cheat_codes_short:
+        status: planned
+        topic: "Hoover free flights promotion: the vacuum cleaner that came with two plane tickets"
+        angle: "In 1992 the British company Hoover had too many unsold machines, so it gave two free flights to the United States to anyone who spent £100. The tickets were worth about £600. Far more people bought one than it expected, just for the flights. It could not pay for them all, customers sued, and the European part of the company was sold."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: null
+        error: null
+      0101_0500_money_cheat_codes_short:
+        status: planned
+        topic: "Sylvan Goldman: the grocer who hired models to push his shopping carts"
+        angle: "Sylvan Goldman and his mechanic Fred Young built the first shopping cart from the idea of a folding chair with baskets and wheels. Shoppers did not want it. He hired men and women to push carts around his store and greeters to explain them. Then everybody used one, and he became a multimillionaire from a royalty on every folding cart."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: null
+        error: null
+      0101_2230_money_cheat_codes_short:
+        status: planned
+        topic: "Phoebus cartel: the companies that fined each other when a light bulb lasted too long"
+        angle: "From 1925 the biggest light bulb makers agreed that a bulb should last 1,000 hours, down from 2,500 hours. They tested each other's bulbs and a maker whose bulbs lasted longer paid a fine. The deal ended in 1939."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: null
+        error: null
+      0102_0500_money_cheat_codes_short:
+        status: planned
+        topic: "Ronald Wayne: the third founder of Apple who left after 12 days"
+        angle: "In 1976 Ronald Wayne drew the first Apple logo, wrote the partnership agreement and held 10% of the company. Steve Jobs borrowed $15,000 for the first order, and Wayne was the only one with things a lender could take. After 12 days he took his name off. He was paid $800 for his part."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: null
+        error: null
+      0102_2230_money_cheat_codes_short:
+        status: planned
+        topic: "The Million Dollar Homepage: the student who sold one million pixels for $1 each"
+        angle: "In 2005 Alex Tew was 21 and afraid of student debt. He made a web page with one million pixels and sold them for $1 each to anyone who wanted a tiny picture there. The last 1,000 went to an auction. The page made $1,037,100 in five months."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: null
+        error: null
+      0103_0500_money_cheat_codes_short:
+        status: planned
+        topic: "Ruth Graves Wakefield: the cook who gave away the chocolate chip cookie for $1"
+        angle: "Ruth Wakefield ran the Toll House Inn and broke a chocolate bar into bits for a new cookie. So many people asked for the recipe that Nestlé wanted it on its chocolate. She got $1, chocolate for life and a job as an adviser."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: null
+        error: null
+      0103_2230_money_cheat_codes_short:
+        status: planned
+        topic: "Walter Hunt inventor: he sold the safety pin for $400 to pay a $15 debt"
+        angle: "In 1849 the New York inventor Walter Hunt owed a draftsman $15. He bent a wire into the safety pin, patented it and sold the patent for $400. Others made millions of dollars from it, and he never became wealthy."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: null
+        error: null
+      1227_0500_money_cheat_codes_short: {status: not_built}
+      1228_2345_money_cheat_codes_short: {status: not_built}
+      1229_0630_money_cheat_codes_short: {status: not_built}
+      1229_1430_money_cheat_codes_short: {status: not_built}
+      1229_2345_money_cheat_codes_short: {status: not_built}
+      1230_0400_money_cheat_codes_short: {status: not_built}
+      1230_0630_money_cheat_codes_short: {status: not_built}
+      1230_2345_money_cheat_codes_short: {status: not_built}
+      1231_0630_money_cheat_codes_short: {status: not_built}
+      1231_1430_money_cheat_codes_short: {status: not_built}
+      1231_2345_money_cheat_codes_short: {status: not_built}
+      0101_0630_money_cheat_codes_short: {status: not_built}
+      0101_1430_money_cheat_codes_short: {status: not_built}
+      0101_2345_money_cheat_codes_short: {status: not_built}
+      0102_0400_money_cheat_codes_short: {status: not_built}
+      0102_0630_money_cheat_codes_short: {status: not_built}
+      0102_2345_money_cheat_codes_short: {status: not_built}
+      0103_0630_money_cheat_codes_short: {status: not_built}
+      0103_1430_money_cheat_codes_short: {status: not_built}
+      0103_2345_money_cheat_codes_short: {status: not_built}

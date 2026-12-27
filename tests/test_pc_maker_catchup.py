@@ -167,3 +167,26 @@ def test_a_scheduled_upload_is_taken_back_only_before_it_is_public(tmp_path, mon
     assert asked == ["va", "vd"]
     assert [its[k]["status"] for k in "abcd"] == ["redo", "approved", "posted", "approved"]
     assert its["a"]["youtube_id"] is None and its["d"]["youtube_id"] == "vd"
+
+
+def test_one_refused_change_does_not_stop_the_others(tmp_path, monkeypatch):
+    from engine import autopilot, heal
+    from engine.core import lifecycle
+    cfg = tmp_path / "config"
+    cfg.mkdir()
+    (cfg / "replan.yaml").write_text("requests:\n  - {id: r4, set: {a: {status: posted}, b: {topic: new}}}\n", encoding="utf-8")
+    monkeypatch.setattr("engine.config.CONFIG_DIR", cfg)
+    state, changed, told = {}, [], []
+    monkeypatch.setattr(autopilot, "_load", lambda: state)
+    monkeypatch.setattr(autopilot, "_update_state", lambda fn: fn(state) or state)
+    monkeypatch.setattr(autopilot, "items", lambda *a: [("w", {"id": "a", "status": "failed"}), ("w", {"id": "b", "status": "planned"})])
+    monkeypatch.setattr(heal, "report", lambda area, error, **k: told.append(error))
+
+    def update(week, item_id, **new):
+        if new.get("status") == "posted":
+            raise lifecycle.IllegalTransition(f"{item_id}: failed -> posted")
+        changed.append((item_id, new))
+    monkeypatch.setattr(autopilot, "update_item", update)
+    runner.run_replans(log=lambda m: None)
+    assert changed == [("b", {"topic": "new"})] and len(told) == 1 and "r4" in told[0]
+    assert lifecycle.allowed("failed", "redo") and lifecycle.allowed("failed", "not_built")
