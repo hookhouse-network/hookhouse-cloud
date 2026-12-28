@@ -314,13 +314,12 @@ def _send_link(it: dict, url: str | None, campaign: dict, posted_at: float, subm
 
 
 def due_times(now: float | None = None) -> str:
-    """When approved campaign clips go out in the next two days ("epoch,epoch"): the Worker starts a run at each, so the
-    clip is submitted inside the 30 minutes (24 Dec: a 19:00 clip waited for the 22:30 run)."""
+    """When approved videos go out in the next two days ("epoch,epoch"): the Worker starts a run at each, so a campaign
+    clip is submitted inside its 30 minutes and Instagram, Facebook, Threads and the others post at the planned time
+    (28 Dec: by day, when the PC makes nothing, a 10:30 post waited until 13:24)."""
     from . import autopilot
-    from .publish import item_meta
     now = now or time.time()
-    due = {int(autopilot._when(it).timestamp()) for _, it in autopilot.items(3, 1)
-           if it.get("status") == "approved" and item_meta(it).get("campaign")}
+    due = {int(autopilot._when(it).timestamp()) for _, it in autopilot.items(3, 1) if it.get("status") == "approved"}
     return ",".join(str(t) for t in sorted(due) if now - 1500 < t < now + 2 * 86400)
 
 

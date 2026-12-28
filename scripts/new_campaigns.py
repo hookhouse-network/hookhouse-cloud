@@ -11,6 +11,7 @@ import json
 import re
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -67,10 +68,13 @@ def main(days: float) -> None:
     rows = re.findall(r"<url>(.*?)</url>", HTTP.get(LIST, timeout=60).text, re.S)
     ids = [re.search(r"campaigns/([0-9a-f-]{36})", u).group(1) for u in rows
            if "campaigns/" in u and (re.search(r"<lastmod>([^<]+)", u) or [0, ""])[1] >= since[:10]]
-    good, out = [], {}
-    for i in ids:
-        rec = record(HTTP.get(PAGE + i, timeout=60).text)
-        time.sleep(2)
+    good, out, pages = [], {}, []
+    with ThreadPoolExecutor(6) as pool:
+        for i in ids:
+            pages.append(pool.submit(HTTP.get, PAGE + i, timeout=60))
+            time.sleep(2)
+    for page in pages:
+        rec = record(page.result().text)
         if not rec:
             out["page not readable"] = out.get("page not readable", 0) + 1
         elif (rec.get("launchDate") or since) >= since:
