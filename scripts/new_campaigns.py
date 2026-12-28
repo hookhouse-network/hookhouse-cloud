@@ -89,7 +89,7 @@ def main(days: float) -> None:
         pays = (f"pool of ${rec['budgetCents'] / 100:,.0f}, {(m.get('poolSplit') or {}).get('creatorCount') or 0} joined, "
                 f"counts from {rec.get('minClipViews') or 0:,} views a clip and {rec.get('minCreatorViews') or 0:,} in all"
                 if rec["payoutType"] == "pool" else ", ".join(f"{k} from {'?' if v is None else f'{v:,.0f}'} views" for k, v in views_needed(rec).items())
-                + f", ${(rec.get('cpmMinRateCents') or rec.get('primaryPayoutCents') or 0) / 100:g} per 1,000")
+                + f", ${(rec.get('cpmMinRateCents') or rec.get('primaryPayoutCents') or 0) / 100:g} per {'post' if rec['payoutType'] == 'perPost' else '1,000'}")
         print(f"\n{rec['name']} ({rec.get('organizationName')}) | {'/'.join(rec['contentTypes'])} | {pays} | "
               f"{m.get('approvedSubmissionCount') or 0} approved, {m.get('totalViews') or 0:,} views | ends {str(rec.get('endDate') or '-')[:10]}\n"
               f"  {PAGE}{rec['id']}\n  {' '.join(str(rec.get('description') or '').split())[:300]}")

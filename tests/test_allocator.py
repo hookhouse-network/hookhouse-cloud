@@ -103,6 +103,19 @@ def test_volume_ramps_week_by_week_instead_of_jumping_to_the_budget(tmp_path, mo
     assert "ramping" in d["reason"]
 
 
+def test_a_channel_with_its_own_maximum_rises_above_the_common_one(tmp_path, monkeypatch):
+    chans = _two_channels(tmp_path, monkeypatch)
+    chans[0]["schedule"]["max_per_day"] = 8
+    (tmp_path / "allocation.json").write_text(json.dumps({"at": time.time(), "total": 40, "channels": {
+        "a": {"shorts_per_day": 4}, "b": {"shorts_per_day": 4}}}))
+    c = _conn([("a", f"i{i}", "youtube", 900) for i in range(9)] + [("b", f"j{i}", "youtube", 100) for i in range(9)])
+    got = []
+    for _ in range(3):
+        d = al.build(log=lambda m: None, conn=c, now=datetime.now(weekly._zone()), plan_items=[])["channels"]
+        got.append((d["a"]["shorts_per_day"], d["b"]["shorts_per_day"]))
+    assert got == [(6, 4), (8, 4), (8, 4)]
+
+
 def test_one_channel_rises_at_most_two_a_day_per_week(tmp_path, monkeypatch):
     _two_channels(tmp_path, monkeypatch)
     (tmp_path / "allocation.json").write_text(json.dumps({"at": time.time(), "total": 10, "channels": {

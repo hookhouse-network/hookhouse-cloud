@@ -15,7 +15,8 @@ Now, once a week before planning:
    grows by RAMP_FAST. YouTube's upload budget (videos.insert bucket, 100 a day per project, 80 with our safety stop,
    minus what clip/kids channels and long videos use) stays the ceiling.
 3. Every channel keeps at least 1 a day (exploration: you can't learn about a channel you stop posting on); the rest
-   goes to the best scorers (largest-remainder rounding), capped by the channel's peak posting times.
+   goes to the best scorers (largest-remainder rounding), at most MAX_PER_CHANNEL each or the channel's own
+   schedule.max_per_day.
 Clip channels keep their configured number: their volume depends on campaign footage, not on this budget.
 The result is data/state/allocation.json; weekly.slots_for uses it for shorts_per_day."""
 from __future__ import annotations
@@ -176,7 +177,7 @@ def build(log=print, conn=None, now: datetime | None = None, plan_items: list[di
     for c in chans:
         cid = c["id"]
         was = int((prev_ch.get(cid) or {}).get("shorts_per_day") or c["schedule"]["shorts_per_day"])
-        cap = min(MAX_PER_CHANNEL, was + RAMP_PER_CHANNEL)
+        cap = min(int(c["schedule"].get("max_per_day") or MAX_PER_CHANNEL), was + RAMP_PER_CHANNEL)
         p = prev_ch.get(cid) or {}
         if (p.get("rose") and p.get("n", 0) >= 5 and scores[cid]["n"] >= 5 and p.get("median")
                 and scores[cid]["median"] < (1 - STEP_BACK) * float(p["median"])):

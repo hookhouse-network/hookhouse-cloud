@@ -12,7 +12,7 @@ earns_from: [youtube_ads]
 # Owner 24 Nov ("do as you recommendations"): 3 a day. Its Shorts got 1,050-1,350 views each after 48 h (16-21 Nov),
 # about 10x a story Short, and need no AI pictures (the PC's scarce resource); this week gets the extra slots from
 # weekly.top_up_week, next weeks from the planner
-schedule: {shorts_per_day: 3, long_per_week: 0}
+schedule: {shorts_per_day: 3, max_per_day: 8, long_per_week: 0}
 test_channel: true
 voice: {engine: kokoro, id: af_bella, backup: {engine: kokoro, id: af_sky}}
 style:

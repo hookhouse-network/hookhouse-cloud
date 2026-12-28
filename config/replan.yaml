@@ -860,3 +860,16 @@ requests:
       1228_2230_deep_blue_files_short: {publish_at: "2026-12-29T22:30:00+05:30", retry_at: 1798495500}
       1229_2230_deep_blue_files_short: {publish_at: "2027-01-01T06:00:00+05:30"}
       0101_0600_deep_blue_files_short: {publish_at: "2027-01-04T06:00:00+05:30"}
+  - id: "2026-12-28-brain-snack-six-a-day"
+    set:
+      1230_1030_brain_snack_short: {status: planned}
+      1230_2345_brain_snack_short: {status: planned}
+      1231_1030_brain_snack_short: {status: planned}
+      1231_2345_brain_snack_short: {status: planned}
+      0101_1030_brain_snack_short: {status: planned}
+      0101_2345_brain_snack_short: {status: planned}
+      0102_1030_brain_snack_short: {status: planned}
+      0102_1430_brain_snack_short: {status: planned}
+      0102_2345_brain_snack_short: {status: planned}
+      0103_1030_brain_snack_short: {status: planned}
+      0103_2345_brain_snack_short: {status: planned}

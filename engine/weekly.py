@@ -660,7 +660,7 @@ def plan_week(brain, start: date | None = None, only: list[str] | None = None, m
         if kind_type == "kids":                         # counting lessons from the kids module, never trivia
             from .kids import plan_topics
             topics = plan_topics(len(slots), seed=int(start.strftime("%Y%m%d")), kinds=[k for _, k in slots])
-        elif kind_type in BUILDABLE and kind_type != "clips" and brain is not None:
+        elif kind_type in BUILDABLE and kind_type not in ("clips", *TOP_UP_TYPES) and brain is not None:
             cluster: dict | None = {} if kind_type == "story" and any(k == "long" for _, k in slots) else None
             try:
                 topics = pick_topics(brain, ch, len(slots), memory=memory, hints=(hints or {}).get(ch["id"]),
