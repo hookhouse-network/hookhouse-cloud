@@ -26,7 +26,7 @@ def load() -> dict:
     return json.loads(BANK.read_text(encoding="utf-8")) if BANK.exists() else {}
 
 
-def hints(channel_id: str, avoid: list[str] | None = None, k: int = 8, top: int = 40, seed: int | None = None) -> list[str]:
+def hints(channel_id: str, avoid: list[str] | None = None, k: int = 20, top: int = 80, seed: int | None = None) -> list[str]:
     """Up to k high-demand subjects for this channel, skipping ones already in past topics."""
     rows = load().get(NICHE_OF.get(channel_id, ""), [])
     seen = " ".join(avoid or []).lower()

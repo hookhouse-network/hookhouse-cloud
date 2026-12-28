@@ -320,6 +320,10 @@ def test_a_busy_library_is_asked_again_and_an_empty_answer_expires(monkeypatch):
     monkeypatch.setattr(visuals, "_get", lambda *a, **k: SimpleNamespace(json=lambda: answers.pop(0)))
     monkeypatch.setattr("time.sleep", lambda s: None)
     assert "query" in visuals.commons({})
+    answers[:] = [{"error": {"code": "cirrussearch-too-busy-error"}}, {"query": {"search": [{"title": "Emperor Norton"}]}}]
+    assert story._wiki_hits("Emperor Norton") == ["Emperor Norton"] and not answers
+    answers[:] = [{"error": {"code": "cirrussearch-too-busy-error"}}] * 2 + [{"query": {"pages": {"5": {"title": "Argonaut (animal)"}}}}]
+    assert story._wiki_hits("Argonaut (animal)") == ["Argonaut (animal)"] and not answers
     monkeypatch.setattr(story, "_SEARCH_CACHE", {})
     calls = []
     find = lambda: calls.append(1) or ([] if len(calls) == 1 else ["clip"])

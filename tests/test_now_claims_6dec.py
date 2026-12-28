@@ -8,6 +8,8 @@ Ending Decoded 6 Dec 'The Last of Us Season 2 Finale' (now_hook 'season 2 premie
 description put the Season 1 hospital ending in Season 2."""
 import inspect
 
+import pytest
+
 from engine import story, weekly
 
 SCOOT = {"topic": "Scoot Henderson’s 50‑point triple‑double in his rookie season (Nov 27 2026)",
@@ -77,8 +79,11 @@ def test_the_picker_drops_an_unbacked_event_and_asks_again(monkeypatch):
     assert "an invented current event" in brain.prompts[-1][1]
 
 
-def test_a_sourced_channel_drops_topics_whose_figures_no_article_gives(monkeypatch):
+@pytest.mark.parametrize("rule", ["sourced_numbers", "own_article"])
+def test_a_sourced_channel_drops_topics_whose_figures_no_article_gives(monkeypatch, rule):
     _quiet_picker(monkeypatch)
+    monkeypatch.setattr("engine.story._wiki_hits", lambda q, n=3, lang="en": ["Earth"])
+    monkeypatch.setattr("engine.topic_proof.proof", lambda topic, ch, log=print: {"tier": "none", "top": []})
     text = "[Pet Rock] Dahl sold nearly 1.5 million Pet Rocks for just under $4 each; the price in 2,025 cents"
     monkeypatch.setattr("engine.story.reference_notes", lambda topic, chars=4000: {
         "text": text if topic.startswith("Pet Rock") else "", "titles": ["Pet Rock"] if topic.startswith("Pet Rock") else []})
@@ -86,9 +91,21 @@ def test_a_sourced_channel_drops_topics_whose_figures_no_article_gives(monkeypat
     invented = {"topic": "Pet Rock: the $300 million rock", "angle": "b", "scroll_stop": 9}
     unknown = {"topic": "The $12 Billion Gift Card Trap", "angle": "c", "scroll_stop": 9}
     brain, logs = _Brain([{"topics": [invented, unknown, good]}, {"topics": []}]), []
-    ch = {"id": "x", "name": "X", "niche": "money", "market": "US", "type": "story", "content_rules": {"sourced_numbers": True}}
+    ch = {"id": "x", "name": "X", "niche": "money", "market": "US", "type": "story", "content_rules": {rule: True}}
     assert [t["topic"] for t in weekly.pick_topics(brain, ch, 2, log=logs.append)] == [good["topic"]]
     assert any("does not give $300" in m for m in logs) and any("no Wikipedia article" in m for m in logs)
+
+
+def test_a_topic_needs_the_article_it_names(monkeypatch):
+    monkeypatch.setattr("engine.story.reference_notes", lambda topic, chars=4000: {"text": "in 1995", "titles": ["New York Knicks"]})
+    assert "no Wikipedia article is called '1995 Eastern" in weekly.source_gap({"topic": "1995 Eastern Conference Semifinals: eight points"})
+    assert weekly.source_gap({"topic": "New York Knicks: the longest night"}) == ""
+
+
+def test_topics_are_kept_while_wikipedia_does_not_answer(monkeypatch):
+    monkeypatch.setattr("engine.story.reference_notes", lambda topic, chars=4000: {"text": "", "titles": []})
+    monkeypatch.setattr("engine.story._wiki_hits", lambda q, n=3, lang="en": [])
+    assert weekly.source_gap({"topic": "Kick Six: the last second at Auburn", "angle": "a"}) == ""
 
 
 NARRATION = ["In that last season ending, Joel didn't save Ellie out of love.", "He saved her because he was selfish.",

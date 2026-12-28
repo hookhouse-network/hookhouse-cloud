@@ -473,7 +473,7 @@ def problems(it: dict, ch: dict, meta: dict, brain_fn=None, led=None) -> list[st
         if brain is None:
             return [f"{PREFIX}: not judged yet (no AI judge available here); it tries again"]
         evidence = ""
-        if it.get("topic") and _ctype(ch, meta, it) != "clips":   # a clip slot's planned topic says nothing about it
+        if it.get("topic") and _ctype(ch, meta, it) == "story":   # only stories are scored on demand_fit
             try:
                 from .topic_proof import evidence_text, proof
                 evidence = evidence_text(proof(str(it["topic"]), ch))

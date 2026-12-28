@@ -13,6 +13,19 @@ events:
   - {date: 2027-01-21, title: "Border-Gavaskar Trophy vs Australia begins (Nagpur 21-25 Jan; 5 Tests to 3 Mar)", channels: [cricket_ke_kisse]}
   - {date: 2027-01-26, title: "Republic Day", channels: [itihaas_ke_raaz, cricket_ke_kisse]}
   - {date: 2027-02-01, title: "US tax season: how taxes really work (deadline 15 Apr)", channels: [money_cheat_codes]}
+  - {date: 2027-01-03, title: "The Comeback (American football): the day the Bills won after being 32 points down", channels: [clutch_tales]}
+  - {date: 2027-01-06, title: "Double Doink: the last kick of the Bears' season hit the upright, then the crossbar", channels: [clutch_tales]}
+  - {date: 2027-01-10, title: "The Catch (American football): Joe Montana threw it where only Dwight Clark could reach it", channels: [clutch_tales]}
+  - {date: 2027-01-11, title: "The Drive (American football): John Elway, 98 yards from the end zone, in the last minutes", channels: [clutch_tales]}
+  - {date: 2027-01-14, title: "Minneapolis Miracle: ten seconds left, 61 yards to go, and one missed tackle", channels: [clutch_tales]}
+  - {date: 2027-01-17, title: "The Fumble: Earnest Byner loses the ball a few steps from tying the game", channels: [clutch_tales]}
+  - {date: 2027-01-30, title: "Kurt Warner: from stocking grocery shelves for $5.50 an hour to Super Bowl MVP", channels: [clutch_tales]}
+  - {date: 2027-02-01, title: "Malcolm Butler: the undrafted rookie who won the Super Bowl at the goal line", channels: [clutch_tales]}
+  - {date: 2027-02-03, title: "Helmet Catch: the ball he pressed against his helmet to stop a perfect season", channels: [clutch_tales]}
+  - {date: 2027-02-04, title: "Philly Special: the backup quarterback who caught a touchdown in the Super Bowl", channels: [clutch_tales]}
+  - {date: 2027-02-11, title: "Mike Tyson vs. Buster Douglas: the 42-1 underdog who had just lost his mother", channels: [clutch_tales]}
+  - {date: 2027-02-15, title: "Jason McElwain: the team manager who got four minutes on the court and scored 20 points", channels: [clutch_tales]}
+  - {date: 2027-02-16, title: "Steven Bradbury: last in the final, and the Olympic gold medal", channels: [clutch_tales]}
   - {date: 2027-02-14, title: "Super Bowl LXI at SoFi Stadium (Valentine's Day)", channels: [clutch_tales, money_cheat_codes]}
   - {date: 2027-03-06, title: "Maha Shivratri", channels: [itihaas_ke_raaz]}
   - {date: 2027-03-10, title: "IPL 2027 may start (proposed, check BCCI)", channels: [cricket_ke_kisse]}

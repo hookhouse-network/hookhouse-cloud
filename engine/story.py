@@ -299,18 +299,14 @@ def wikipedia_summaries(titles: list[str], lang: str = "en", limit: int = 6, cha
     for t in titles[:limit]:
         t = t.split("wiki/")[-1].replace("_", " ").strip()
         try:
-            r = visuals._get(f"https://{lang}.wikipedia.org/w/api.php", timeout=30,   # waits politely on 429
-                             params={"action": "query", "format": "json", "prop": "extracts", "explaintext": 1,
-                                     "redirects": 1, "titles": t})
-            pages = r.json().get("query", {}).get("pages", {})
+            pages = visuals.commons({"action": "query", "format": "json", "prop": "extracts", "explaintext": 1,
+                                     "redirects": 1, "titles": t}, f"{lang}.wikipedia.org").get("query", {}).get("pages", {})
             text = next(iter(pages.values()), {}).get("extract", "") if pages else ""
             if not text:                                # 21 Nov: "Dwarka (mythology)" is no exact title, so a whole
                 hit = _wiki_search(t, lang)              # Hindi video had "no sources"; Wikipedia's search finds it
                 if hit and hit != t:
-                    r = visuals._get(f"https://{lang}.wikipedia.org/w/api.php", timeout=30,
-                                     params={"action": "query", "format": "json", "prop": "extracts",
-                                             "explaintext": 1, "redirects": 1, "titles": hit})
-                    pages = r.json().get("query", {}).get("pages", {})
+                    pages = visuals.commons({"action": "query", "format": "json", "prop": "extracts", "explaintext": 1,
+                                             "redirects": 1, "titles": hit}, f"{lang}.wikipedia.org").get("query", {}).get("pages", {})
                     text = next(iter(pages.values()), {}).get("extract", "") if pages else ""
                     t = hit
             if text:
@@ -323,10 +319,8 @@ def wikipedia_summaries(titles: list[str], lang: str = "en", limit: int = 6, cha
 def _wiki_search(query: str, lang: str = "en") -> str | None:
     """The title of Wikipedia's top search hit for `query`, or None."""
     try:
-        r = visuals._get(f"https://{lang}.wikipedia.org/w/api.php", timeout=30,
-                         params={"action": "query", "format": "json", "list": "search", "srsearch": query,
-                                 "srlimit": 1})
-        hits = r.json().get("query", {}).get("search", [])
+        hits = visuals.commons({"action": "query", "format": "json", "list": "search", "srsearch": query, "srlimit": 1},
+                               f"{lang}.wikipedia.org").get("query", {}).get("search", [])
         return hits[0]["title"] if hits else None
     except (requests.RequestException, ValueError, KeyError, IndexError):
         return None
@@ -372,12 +366,15 @@ def unsaid_names(topic: str, script: dict) -> list[str]:
 def ref_queries(topic: str) -> list[str]:
     """Wikipedia searches for a brief's reference article, best first. 24 Nov: Wikipedia's search needs every word
     to match, so the whole brief (angle, feeling, why-now) found no article for any of the PC's 100 scripts, and a
-    long title alone finds few; its lead phrase ("Challenger Deep", "The Skylab 4 'mutiny'") is tried first."""
+    long title alone finds few; its lead phrase ("Challenger Deep", "The Skylab 4 'mutiny'") is tried first. The words
+    before a colon come before all others exactly as they stand (28 Dec: "The Catch (American football): ..." was
+    searched without its brackets and found nothing)."""
     plain = re.sub(r"\s*\([^)]*\)", " ", core_topic(topic)).strip()          # dates and notes in brackets
     lead = re.split(r"\s*(?:[:?!,—–|]|\s-\s)\s*", plain, maxsplit=1)[0]
     words = [re.sub(r"['’]s$", "", w) for w in re.sub(r"[^\w\s'’-]", " ", lead).split()
              if w.lower() not in REF_STOP | {"a", "an", "of"}]
-    out: list[str] = []
+    name, colon, _ = core_topic(topic).partition(": ")
+    out: list[str] = [name] if colon and _ref_words(name) else []
     # then the lead's first 3 and first 2 words ("Komodo dragon swallows"; "Nvidia Stock" finds Nvidia, the whole
     # "Why Nvidia's Stock Crashed 14% Despite Record Earnings" only an AI-bubble article)
     for q in (lead, plain, " ".join(words[:3]), " ".join(words[:2])):
@@ -394,7 +391,10 @@ def ref_about(title: str, topic: str) -> bool:
     title of 2+ words that are all in the topic ("Pete Rose" for "The 8-Day Tragedy That Locked Pete Rose Out of
     Baseball Forever"); a one-word title still needs the first check ("Storm" is no article for a Mariner 9 topic
     that mentions a dust storm). "(American football)"-style qualifiers don't count. A number or Roman numeral in
-    the title must be in the topic too ("Mariner 10" is no article for Mariner 9, nor "Super Bowl LII" for LI)."""
+    the title must be in the topic too ("Mariner 10" is no article for Mariner 9, nor "Super Bowl LII" for LI). The
+    article named before the topic's colon always counts, however short its words are ("Yo-yo: ...")."""
+    if title.lower() == core_topic(topic).partition(": ")[0].lower():
+        return True
     topic_list = _ref_words(re.sub(r"[^\w\s'-]", " ", core_topic(topic)))
     words = set(topic_list)
     tw = _ref_words(re.sub(r"\s*\([^)]*\)", "", title))
@@ -408,12 +408,18 @@ def ref_about(title: str, topic: str) -> bool:
 
 
 def _wiki_hits(query: str, n: int = 3, lang: str = "en") -> list[str]:
-    """The titles of Wikipedia's top `n` search hits for `query`."""
+    """The page named exactly `query`, if Wikipedia has one, then the titles of its top search hits; at most `n`.
+    28 Dec: a search for "The Fumble" ranks the article on fumbles in general first. While the search stays busy, the
+    page itself is still found by its name."""
+    page, host = {"action": "query", "format": "json", "titles": query}, f"{lang}.wikipedia.org"
     try:
-        r = visuals._get(f"https://{lang}.wikipedia.org/w/api.php", timeout=30,
-                         params={"action": "query", "format": "json", "list": "search", "srsearch": query,
-                                 "srlimit": n})
-        return [h["title"] for h in r.json().get("query", {}).get("search", [])][:n]
+        try:
+            got = visuals.commons({**page, "list": "search", "srsearch": query, "srlimit": n}, host)
+        except visuals.RateLimited:
+            got = visuals.commons(page, host)
+        got = got.get("query", {})
+        exact = [p["title"] for p in got.get("pages", {}).values() if not {"missing", "invalid"} & set(p)]
+        return list(dict.fromkeys(exact + [h["title"] for h in got.get("search", [])]))[:n]
     except (requests.RequestException, ValueError, KeyError, TypeError):
         return []
 
@@ -463,6 +469,12 @@ REF_WORK = re.compile(r"\b(film|movie|television series|tv series|web series|nov
 def _ref_words(s: str) -> list[str]:
     return [w for w in re.findall(r"[a-z0-9]{4,}", s.lower().replace("'s", "").replace("’s", ""))
             if w not in REF_STOP]
+
+
+def named_article(topic: str, titles: list[str]) -> bool:
+    """Is the first article read the one the topic names before its colon? (28 Dec: while the search was busy, "Miracle at
+    the Meadowlands: ..." got the article "Miracle".)"""
+    return bool(titles) and set(_ref_words(core_topic(topic).partition(": ")[0])) == set(_ref_words(titles[0]))
 
 
 def ground_sources(script: dict, titles: list[str], brief: str = "") -> dict:
@@ -3705,7 +3717,8 @@ SPONSOR_RULE = ("PAID VIDEO: a brand pays for this Short. Tell a good story firs
 
 def _writing_plan(channel: dict, topic: str | None, fmt: str, log=print) -> dict:
     """What a fresh script is written from: the series, the viral pattern and the grounded reference notes. Kept for
-    a rewrite, so the judge's fixes apply to the same structure."""
+    a rewrite, so the judge's fixes apply to the same structure. A channel whose topics have their own article waits
+    when that article cannot be read (28 Dec: a third of the scripts in the PC's log had no source at all)."""
     from . import patterns, series             # S8 A13 named series + A1 viral pattern library
     ser, pat = series.pick(channel["id"]), patterns.pick(channel["id"])
     extra = "\n".join(x for x in (series.rule(ser), patterns.rule(pat)) if x)
@@ -3715,6 +3728,9 @@ def _writing_plan(channel: dict, topic: str | None, fmt: str, log=print) -> dict
             ref = reference_notes(topic or "", chars=9000)
         except Exception as e:  # noqa: BLE001 - the writer still works from its own knowledge
             log(f"Script: reference notes skipped ({type(e).__name__})")
+        if ({"own_article", "sourced_numbers"} & set(channel["content_rules"]) and ": " in core_topic(topic or "")
+                and not named_article(topic, ref["titles"])):
+            raise RuntimeError(f"the article for '{core_topic(topic)[:70]}' was not reached: written later, never from memory")
         if ref["rule"]:
             extra = "\n".join(x for x in (extra, ref["rule"]) if x)
     if channel.get("sponsor"):

@@ -1,8 +1,10 @@
 """Connect a YouTube channel in Content Rewards (Settings > Accounts > Connect account > YouTube), owner 20 Nov 2026
 "do all the steps by yourself". Drives the Google pop-up in the HookHouse Chrome: picks the HookHouse account, the named
-channel, then Continue/Allow. Never types a password.  python -m scripts.cr_connect_youtube "Stream Clips GTA" """
+channel, then Continue/Allow. Never types a password, and stops when the pop-up asks for more than to view or see.
+Needs the owner's yes for this channel first.  python -m scripts.cr_connect_youtube "Stream Clips GTA" """
 import asyncio
 import json
+import re
 import sys
 import urllib.request
 
@@ -31,12 +33,16 @@ def pages() -> list:
 
 async def main(channel: str) -> None:
     async with _Tab("https://contentrewards.com/c/settings") as tab:
-        await asyncio.sleep(10)
-        for lab in ("Accounts", "Connect account", "YouTube"):
-            say(f"{lab}: {await tab.click_text(lab)}")
-            await asyncio.sleep(4)
         before = {t["id"] for t in pages()}
-        say(f"Open YouTube: {await tab.click_text('Open YouTube')}")
+        for lab in ("Accounts", "Connect account", "YouTube", "Open YouTube"):
+            for _ in range(20):
+                await asyncio.sleep(4)
+                if await tab.click_text(lab):
+                    break
+            else:
+                say(f"'{lab}' did not appear: stopped, nothing was changed")
+                return
+            say(f"pressed {lab}")
         pop = None
         for _ in range(15):
             await asyncio.sleep(2)
@@ -65,7 +71,10 @@ async def main(channel: str) -> None:
                     if await p.js("!!document.querySelector('input[type=password]')"):
                         say("Google asks for the password: owner must sign in")
                         return
-                    say(f"step {step}: " + " / ".join(x for x in text.splitlines() if x.strip())[:300])
+                    say(f"step {step}: " + " / ".join(x for x in text.splitlines() if x.strip())[:1500])
+                    if re.search(r"\b(manage|edit|upload|delete|create|publish|send|post)\b", text, re.I):
+                        say("Google asks for more than reading the channel's numbers: stopped, nothing was allowed")
+                        return
                     if "Select what" in text:          # tick every unticked permission box, then Continue
                         boxes = await p.js("""[...document.querySelectorAll('input[type=checkbox]')].map(b => {
                           const r = (b.closest('label') || b.parentElement).getBoundingClientRect();
@@ -84,7 +93,7 @@ async def main(channel: str) -> None:
                         if now and all(now):
                             say(f"  pressed Continue: {await p.click_text('Continue')}")
                         continue
-                    picks = (channel, ACCOUNT) if "Choose" in text else ()
+                    picks = () if "Choose" not in text else (channel,) if channel in text or "brand" in text.lower() else (ACCOUNT,)
                     for lab in picks + (() if ticked else ("Select all",)) + ("Continue", "Allow"):
                         if lab in text and await p.click_text(lab):
                             ticked = ticked or lab == "Select all"   # a second press would untick them again

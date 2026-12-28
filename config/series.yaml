@@ -29,7 +29,7 @@ cosmos_unboxed:
   - {name: "Space Mysteries", promise: "a real unanswered question about space and what scientists actually know", hashtag: "#SpaceMysteries"}
   - {name: "Mission Files", promise: "a real space mission and the moment it almost failed", hashtag: "#MissionFiles"}
 deep_blue_files:
-  - {name: "Deep File", promise: "one strange animal of the deep sea, or one famous wreck or dive, and the oddest true thing about it", hashtag: "#DeepFile"}
+  - {name: "Deep File", promise: "one strange sea animal and the oddest true thing about it", hashtag: "#DeepFile"}
 wild_instinct:
   - {name: "Survival Mode", promise: "how one real animal survives something that should be impossible", hashtag: "#SurvivalMode"}
   - {name: "Animal Superpowers", promise: "a real animal ability that sounds made up but is proven", hashtag: "#AnimalSuperpowers"}

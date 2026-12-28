@@ -37,6 +37,7 @@ def test_the_lead_phrase_is_searched_first_then_the_title_then_its_first_words()
     ("Kobe Bryant's 81-point game", "Kobe Bryant's 81-Point Game against the Toronto Raptors", True),
     ("Skylab 4", "The Skylab 4 'mutiny': did astronauts really go on strike in space?", True),
     ("Super Bowl LI", "Super Bowl LI: The 28-3 Patriots Comeback", True),
+    ("Yo-yo", "Yo-yo: the toy that always came back", True),
     ("Storm", BRIEF, False),                                       # a word of the topic, not its subject
     ("Mariner 10", BRIEF, False),                                  # another mission
     ("Super Bowl LII", "Super Bowl LI: The 28-3 Patriots Comeback", False),
@@ -59,6 +60,20 @@ def test_the_first_hit_about_the_topic_wins_and_works_and_lists_are_skipped(monk
                                 "(angle: x)\nThe feeling this video must deliver: awe")
     assert ref["titles"] == ["Essex (whaleship)"] and "Nantucket" in ref["rule"]
     assert read == ["Moby-Dick", "Essex (whaleship)"]              # the novel was read once and skipped
+
+
+def test_the_article_named_before_the_colon_is_read_first(monkeypatch):
+    class Answer:
+        def json(self):
+            return {"query": {"pages": {"7": {"title": "The Fumble"}}, "search": [{"title": "Fumble"}, {"title": "The Fumble"}]}}
+    asked = []
+    monkeypatch.setattr(story.visuals, "_get", lambda url, **kw: asked.append(kw["params"]["titles"]) or Answer())
+    assert story._wiki_hits("The Fumble") == ["The Fumble", "Fumble"] and asked == ["The Fumble"]
+    monkeypatch.setattr(story.visuals, "_get", lambda url, **kw: type("A", (), {"json": lambda self: {
+        "query": {"pages": {"-1": {"title": "Nobody", "missing": ""}}, "search": [{"title": "Fumble"}]}}})())
+    assert story._wiki_hits("Nobody") == ["Fumble"]
+    assert story.ref_queries("The Catch (American football): the ball only one man could reach")[0] == "The Catch (American football)"
+    assert story.ref_queries("Nvidia: 14% in one day")[0] == "Nvidia"
 
 
 def test_a_topic_with_two_subjects_gets_both_articles(monkeypatch):

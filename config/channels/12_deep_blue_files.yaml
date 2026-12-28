@@ -9,6 +9,7 @@ data_story: true          # P3b: may tell a data story (charts) when the free pi
 niche: Ocean stories and documentaries (deep-sea creatures, shipwrecks, expeditions, ocean mysteries)
 bio: "95% of the ocean is unexplored. Let's go."
 earns_from: [youtube_ads, dubbing]
+news_trends: false
 schedule: {shorts_per_day: 1, long_per_week: 0}   # 4 Dec: long videos paused (0 of 29 story longs posted in 3 weeks; each try took the PC 4.5-8 h + half a day's cloud pictures); the Itihaas saga proves long videos first; 1 = back on
 voice: {engine: kokoro, id: af_sarah, backup: {engine: kokoro, id: af_heart}}
 style:
@@ -24,12 +25,11 @@ style:
 topic_hints:
   - "One strange sea animal with a habit that sounds like a joke about people: it marries for life by melting together, rents a night light, wears its food"
   - "A real deep-sea creature with an unbelievable survival trick"
-  - "A famous shipwreck and what divers or robots found"
-  - "An ocean expedition's biggest surprise"
 hashtags: ["#ocean", "#deepsea", "#marinelife"]
 content_rules:
   fact_check: true
   sources_in_description: true
+  own_article: true
   agency_footage: "NOAA / USGS footage: check each item is public domain; credit the agency; never imply endorsement."
   no_graphic_animal_violence: "describe predation without gore; no animal cruelty"
 look:
@@ -38,7 +38,7 @@ affiliate: {store: amazon_com, label: "Books about {subject}", query: "{subject}
 catchphrase: "The deep is still keeping secrets."   # signature sign-off, end of long videos only (brand recall)
 # Research targets (owner, 11 Nov: 'follow your research'). Source: documentary story Shorts 170-239 wpm, long 168-219 wpm
 spec: {short_words: "125-150 words (about 43-52 seconds)", short_wpm: 175, long_wpm: 172, shot_s: 2.2, hook_shot_s: 1.3, long_words: "2100-3000 words (12-17 minutes)", long_shot_s: 3.5}
-topic_style: "One strange sea animal per video: what it does and why that is clever. At most one topic in seven is a famous wreck or dive (Titanic, Trieste). Never a topic about research, a robot, a sound, water temperature or an expedition as such."
+topic_style: "One strange sea animal per video, with its own English Wikipedia article: what it does and why that is clever. Start the topic with the exact title of that article, then a colon and its trick in plain words. Use only figures that article gives. Never a topic about a wreck, a dive, research, a robot, a sound, water temperature or an expedition."
 caption: {accent: "#FFC247"}   # warm accent: cyan vanished on ocean-blue frames (contrast)
 # Channel page texts (YouTube About + keywords are written by the API after connecting; Instagram/Facebook bios
 # are shown with Copy buttons in the setup assistant). Copy sheet for people: docs/account_names_and_details.md

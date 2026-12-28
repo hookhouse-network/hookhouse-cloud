@@ -55,7 +55,8 @@ def session() -> requests.Session:
 def _get(url: str, **kwargs) -> requests.Response:
     """GET that respects 'too many requests' (HTTP 429). Waits up to 90 s are honoured and retried (skipping them
     made every picture search silently empty -> a video full of text cards); a long pause (Wikimedia sends
-    Retry-After: 600) is remembered and later calls to that host fail fast."""
+    Retry-After: 600) is remembered and later calls to that host fail fast. A dropped connection is tried twice more
+    (28 Dec: on the busy PC an article that exists was reported as missing)."""
     import time
     from urllib.parse import urlparse
     host = urlparse(url).netloc
@@ -67,7 +68,13 @@ def _get(url: str, **kwargs) -> requests.Response:
         if wait > 0:
             time.sleep(wait)
         _LAST_CALL[host] = time.time()
-        r = session().get(url, headers=headers, timeout=timeout, **kwargs)
+        try:
+            r = session().get(url, headers=headers, timeout=timeout, **kwargs)
+        except requests.ConnectionError:
+            if attempt == 2:
+                raise
+            time.sleep(2 + 3 * attempt)
+            continue
         if r.status_code != 429:
             return r
         try:
@@ -122,14 +129,16 @@ def _download(url: str, dest: Path, max_mb: int = 25) -> Path:
     return dest
 
 
-def commons(params: dict) -> dict:
+def commons(params: dict, host: str = "commons.wikimedia.org") -> dict:
+    """What Wikimedia Commons (or a Wikipedia) answers. A busy search is an error inside a normal answer: asked once more
+    (28 Dec: 7 of 281 answers; the source finder took them for "no such article")."""
     import time
     for wait in (0, 3):
         time.sleep(wait)
-        data = _get("https://commons.wikimedia.org/w/api.php", params=params, timeout=30).json()
+        data = _get(f"https://{host}/w/api.php", params=params, timeout=30).json()
         if "error" not in data:
             return data
-    raise RateLimited(f"Wikimedia Commons search: {data['error'].get('code')}")
+    raise RateLimited(f"{host} search: {data['error'].get('code')}")
 
 
 def license_ok(short_name: str) -> bool:

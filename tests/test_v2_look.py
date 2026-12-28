@@ -82,6 +82,26 @@ def test_brainsnack_sim_survives_escapes_and_particles():
     assert sim.escaped >= 1 and len(sim.balls) <= 36
 
 
+def test_a_dropped_connection_is_tried_again(monkeypatch):
+    import pytest
+    import requests
+    from engine.media import visuals
+    answers = [requests.exceptions.SSLError("EOF"), requests.ConnectionError("reset"), type("R", (), {"status_code": 200})()]
+
+    class FakeSession:
+        def get(self, *a, **k):
+            got = answers.pop(0)
+            if isinstance(got, Exception):
+                raise got
+            return got
+    monkeypatch.setattr(visuals, "session", lambda: FakeSession())
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    assert visuals._get("https://example.org/a").status_code == 200 and not answers
+    answers[:] = [requests.ConnectionError("down")] * 3
+    with pytest.raises(requests.ConnectionError):
+        visuals._get("https://example.org/a")
+
+
 def test_rate_limit_pause_fails_fast(monkeypatch):
     import time
     import pytest

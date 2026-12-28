@@ -456,11 +456,14 @@ TOPIC_FIGURE = re.compile(r"[$£€]\s?\d[\d,.]*|\d[\d,.]*\s?%|\d[\d,]{2,}")
 
 
 def source_gap(t: dict) -> str:
-    from .story import reference_notes
+    """Why no Wikipedia article can carry this topic ("" when one does, or when Wikipedia does not answer)."""
+    from .story import _wiki_hits, named_article, reference_notes
     topic, angle = str(t.get("topic") or ""), str(t.get("angle") or "")
     notes = reference_notes(f"{topic} (angle: {angle})", chars=30000)
     if not notes["titles"]:
-        return "no Wikipedia article tells this story"
+        return "no Wikipedia article tells this story" if _wiki_hits("Earth") else ""
+    if not named_article(topic, notes["titles"]):
+        return f"no Wikipedia article is called '{topic.partition(': ')[0][:60]}'"
     given = notes["text"].replace(",", "")
     figures = {f: re.sub(r"[^\d.]", "", f).rstrip(".") for f in TOPIC_FIGURE.findall(f"{topic} {angle}")}
     missing = [f.strip(" ,.") for f, bare in figures.items() if not re.search(rf"(?<!\d){re.escape(bare)}(?!\d)", given)]
@@ -469,9 +472,12 @@ def source_gap(t: dict) -> str:
 
 def pick_topics(brain, ch: dict, n: int, memory=None, hints: list[str] | None = None,
                 taken: list[str] | None = None, log=print, cluster_out: dict | None = None) -> list[dict]:
-    """cluster_out (a dict) asks for a hub topic (index, for the long video) and 2 spoke Shorts, filled in place."""
+    """cluster_out (a dict) asks for a hub topic (index, for the long video) and 2 spoke Shorts, filled in place.
+    A channel whose topics need their own article (content_rules own_article or sourced_numbers) tells timeless stories:
+    no topic of it is dropped because nobody made a video about it this month (28 Dec: true of 34 of 41 planned topics)."""
     if n <= 0:
         return []
+    from_article = bool({"own_article", "sourced_numbers"} & set(ch.get("content_rules") or {}))
     from .brain import main_route
     live = [str(h) for h in hints or []]               # the lines that can back a "happening now" claim (unbacked_now)
     avoid = past_topics(ch["id"])
@@ -550,13 +556,13 @@ def pick_topics(brain, ch: dict, n: int, memory=None, hints: list[str] | None = 
                 log(f"Topic dropped (repeats '{twin}'): {t.get('topic')}")
                 dropped.append(f"{t['topic']} (this channel already has it: {twin})")
                 continue
-            gap = source_gap(t) if (ch.get("content_rules") or {}).get("sourced_numbers") else ""
+            gap = source_gap(t) if from_article else ""
             if gap:
                 log(f"Topic dropped ({gap}): {t.get('topic')}")
                 dropped.append(f"{t['topic']} ({gap}: start with the exact title of an article that tells the story and "
                                "use only its figures)")
                 continue
-            if ch.get("type") == "story":               # 20 Nov: proof of demand now (engine/topic_proof.py)
+            if ch.get("type") == "story" and not from_article:   # 20 Nov: proof of demand now (engine/topic_proof.py)
                 try:
                     from .topic_proof import evidence_text, proof
                     pr = proof(str(t["topic"]), ch, log=log)

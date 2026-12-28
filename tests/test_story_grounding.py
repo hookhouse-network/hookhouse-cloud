@@ -1,6 +1,8 @@
 """22 Nov: five fact-check failures in one day (the writer wrote from memory, named its sources afterwards). Grounded
 writing: the topic's top Wikipedia article goes to the writer first, with the rule that every specific detail must
 match it, and it leads the script's sources so the fact-check reads the same text."""
+import pytest
+
 from engine import story
 
 
@@ -39,6 +41,21 @@ def test_an_article_about_someone_else_or_a_film_is_dropped(monkeypatch):
     assert story.reference_notes("The Fall of Daniel Jones: From #2 Overall Pick to Being Waived")["rule"] == ""
     assert story.reference_notes("MS Dhoni's 2011 World Cup Final Promotion")["rule"] == ""
     assert story.reference_notes("MS Dhoni: The Untold Story film facts")["titles"] == ["M.S. Dhoni: The Untold Story"]
+
+
+def test_a_channel_with_own_articles_never_writes_from_memory(monkeypatch):
+    monkeypatch.setattr(story, "reference_notes", lambda topic, chars=4000: {"text": "", "titles": [], "rule": ""})
+    ch = {"id": "x", "content_rules": {"fact_check": True, "own_article": True}}
+    with pytest.raises(RuntimeError, match="'Kick Six: the last second' was not reached"):
+        story._writing_plan(ch, "Kick Six: the last second (angle: x)\nWhy now: y", "short", log=lambda m: None)
+    assert story._writing_plan(ch, "How to plan a trip", "short", log=lambda m: None)["ref"]["titles"] == []
+    monkeypatch.setattr(story, "reference_notes", lambda topic, chars=4000: {"text": "x", "titles": ["Miracle"], "rule": "R"})
+    with pytest.raises(RuntimeError, match="was not reached"):
+        story._writing_plan(ch, "Miracle at the Meadowlands: one kneel would have won it", "short", log=lambda m: None)
+    assert story._writing_plan(ch, "Miracle: the day it rained", "short", log=lambda m: None)["ref"]["titles"] == ["Miracle"]
+    monkeypatch.setattr(story, "reference_notes", lambda topic, chars=4000: {"text": "", "titles": [], "rule": ""})
+    ch["content_rules"].pop("own_article")
+    assert story._writing_plan(ch, "Kick Six: the last second", "short", log=lambda m: None)["ref"]["titles"] == []
 
 
 def test_no_words_no_search(monkeypatch):

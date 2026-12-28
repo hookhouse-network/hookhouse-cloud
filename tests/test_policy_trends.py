@@ -90,7 +90,7 @@ def test_a_channel_can_opt_out_of_news_trends(monkeypatch, tmp_path):
     """4 Dec: Creepy Case Club (famous old cases) got 'DoorDash data breach' as a mystery topic from the news trends;
     `news_trends: false` keeps it out of the matching, also when the day's match was cached before it opted out."""
     ids = {p["id"] for p in trends.channel_profiles()}
-    assert "unsolved_after_dark" not in ids and "cosmos_unboxed" in ids
+    assert not {"unsolved_after_dark", "clutch_tales", "money_cheat_codes", "deep_blue_files"} & ids and "cosmos_unboxed" in ids
     monkeypatch.setattr(trends, "STATE", tmp_path)
     monkeypatch.setattr(trends, "collect", lambda day=None, log=print: {"day": "2099-01-01", "items": []})
     (tmp_path / "2099-01-01_channels.json").write_text(

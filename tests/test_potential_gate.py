@@ -60,6 +60,9 @@ def test_every_criterion_must_reach_nine(vid, monkeypatch):
     b2 = Brain(dict(ALL9, shareability=7, hook=8))
     probs = pg.problems(vid["it"], CH, vid["meta"], brain_fn=lambda: b2)
     assert probs and probs[0].startswith("potential: below 9/10 on shareability 7, hook 8") and "empty streets" in probs[0]
+    vid["it"]["made_at"] = 12.0
+    b3 = Brain({c: 9 for c in pg.DEFAULT_RUBRICS["brainrot"] + [pg.HUMAN]})       # no demand point: no YouTube search
+    assert pg.problems(vid["it"], dict(CH, type="brainrot"), vid["meta"], brain_fn=lambda: b3) == [] and "demand" not in b3.calls[0][1]
 
 
 @pytest.mark.parametrize("brain, expect", [
