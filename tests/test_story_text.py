@@ -162,6 +162,110 @@ def test_spoken_figures_without_a_source_are_reworded_or_deleted(monkeypatch):
     assert kept["beats"][0]["narration"] == told
 
 
+def test_every_spoken_line_is_checked_and_a_refuted_one_reaches_the_next_draft(monkeypatch):
+    asked, told = [], []
+
+    def check(brain, script, deep=False, news="", known=None):
+        asked.append(list(script["claims"]))
+        bad = [c for c in script["claims"] if "without a ring" in c]
+        return {"checked": True, "ok": not bad, "problems": [f"{c} - The reference says he won one in 1981." for c in bad],
+                "warnings": [], "bad_claims": bad}
+
+    class Brain:
+        def ask_json(self, role, prompt, **kw):
+            return {"edits": [{"i": 1, "old": "without a ring", "new": "for his first title as a manager"}], "claims": []}, None
+    monkeypatch.setattr(story, "fact_check", check)
+    draft = {"beats": [{"narration": "Dusty Baker lit a cigar."}, {"narration": "He managed for decades without a ring."}],
+             "claims": ["He debuted in 1968."]}
+    monkeypatch.setattr(story, "write_script", lambda b, c, topic, fmt, memory, extra_rules="": told.append(extra_rules) or
+                        {**draft, "beats": [dict(b) for b in draft["beats"]], "claims": list(draft["claims"])})
+    for name in ("fit_length", "_trim_after_fixes"):
+        monkeypatch.setattr(story, name, lambda b, c, s, log=None: s)
+    for name in ("phrase_early", "humanize_script"):
+        monkeypatch.setattr(story, name, lambda b, s, log=None: s)
+    monkeypatch.setattr("engine.legends.from_sources", lambda b, s, c, log=None: s)
+    plan = {"ser": None, "pat": None, "ref": {"titles": ["Dusty Baker"]}, "extra": "RULES"}
+    channel = {"id": "clutch_tales", "name": "Clutch Tales", "content_rules": {"fact_check": True}}
+    out = story._write_fresh(Brain(), channel, "t", "short", None, lambda m: None, plan)
+    assert asked[0] == ["He debuted in 1968.", "Dusty Baker lit a cigar.", "He managed for decades without a ring."]
+    assert out["beats"][1]["narration"] == "He managed for decades for his first title as a manager."
+    assert out["claims"] == ["He debuted in 1968."] and not {"_said", "_refuted"} & set(out)
+    story._write_fresh(Brain(), channel, "t", "short", None, lambda m: None, plan, notes="FIXES")
+    assert story.REFUTED_RULE not in told[0] and "won one in 1981" in told[1] and told[1].endswith("FIXES")
+
+
+def test_the_checker_reads_the_whole_article_of_the_story(monkeypatch):
+    read = []
+    monkeypatch.setattr(story, "wikipedia_summaries", lambda titles, focus="", chars=9000, **k: read.append((titles, chars)) or "x")
+    assert story._check_refs({"sources": ["Press Your Luck scandal", "CBS"], "grounded": ["Press Your Luck scandal"]}, "f") == "x\n\nx"
+    assert read == [(["Press Your Luck scandal"], 20000), (["CBS"], 9000)]
+
+
+def test_an_opening_the_article_does_not_say_gives_way_to_a_proven_one(monkeypatch):
+    notes = "[Frederic Tudor] His debts far outweighed his income, and he spent parts of 1812 and 1813 in debtor's prison."
+    monkeypatch.setattr(story, "wikipedia_summaries", lambda titles, focus="", chars=9000, **k: notes)
+
+    def check(brain, script, known=None, **k):
+        known.update({story._claim_key(c): "" if "prison" in c else "not mentioned" for c in script["claims"] if "rich" not in c})
+        return {"problems": [], "warnings": ["the article says debtor's prison"]}
+    monkeypatch.setattr(story, "fact_check", check)
+    offers = [("He spent forty years in prison for ice.", "forty years in a prison for ice"),
+              ("Did Frederic Tudor go to prison for ice?", "he spent parts of 1812 and 1813 in debtor's prison"),
+              ("Ice made Frederic Tudor a very rich man.", "he spent parts of 1812 and 1813 in debtor's prison"),
+              ("Ice sent Frederic Tudor to debtor's prison.", "He spent parts of 1812 and 1813 in debtor’s prison")]
+
+    class Brain:
+        def ask_json(self, role, prompt, **kw):
+            assert "went bankrupt" not in prompt and "2. In 1806 he bought a ship." in prompt and notes in prompt
+            assert "refused by the fact checker: the article says debtor's prison" in prompt
+            return {"openings": [{"line": a, "proof": b} for a, b in offers]}, None
+    script = {"beats": [{"narration": "He went bankrupt shipping ice, twice."}, {"narration": "In 1806 he bought a ship."}],
+              "grounded": ["Frederic Tudor"], "claims": ["He bought a ship."], "search_phrase": "frederic tudor"}
+    out = story.true_opening(Brain(), script, log=lambda m: None)
+    assert out["beats"][0]["narration"] == "Ice sent Frederic Tudor to debtor's prison." == out["claims"][-1]
+    assert script["beats"][0]["narration"].startswith("He went bankrupt")
+    assert story.true_opening(Brain(), out, log=lambda m: None) is out
+    offers[3] = ("Twelve months behind bars could not stop him.", offers[3][1])
+    assert story.true_opening(Brain(), script, log=lambda m: None)["beats"][0]["narration"].startswith("Twelve months")
+    del offers[3]
+    assert story.true_opening(Brain(), script, log=lambda m: None) is script
+
+
+def test_an_invented_detail_gives_way_to_what_the_article_tells(monkeypatch):
+    notes = "With no sleep and suffering from a hangover, he boarded the train at 8 am. Over 200 spectators stormed the floor."
+    monkeypatch.setattr(story, "wikipedia_summaries", lambda titles, focus="", chars=9000, **k: notes)
+
+    def check(brain, script, known=None, **k):
+        known.update({story._claim_key(c): "" if "train" in c else "not mentioned" for c in script["claims"]})
+        return {"problems": [], "warnings": []}
+    monkeypatch.setattr(story, "fact_check", check)
+    lines = ["Nobody filmed his 100 points.", "He came in party clothes, eyes red and heavy.", "That was only the start.",
+             "The scoreboard flickered and the arena shook.", "There is still no film of it."]
+    offers = [(lines[1], "He took the 8 am train with a hangover.", "suffering from a hangover, he boarded the train at 8 am"),
+              (lines[3], "Over 500 fans ran for the door.", "Over 200 spectators stormed the floor"),
+              (lines[0], "He took the train.", "he boarded the train at 8 am")]
+
+    class Brain:
+        def ask_json(self, role, prompt, **kw):
+            assert f"- {lines[1]} - not mentioned" in prompt and notes in prompt and f"- {lines[2]}" not in prompt
+            return {"lines": [{"old": a, "new": b, "proof": c} for a, b, c in offers]}, None
+    script = {"beats": [{"narration": x, "query": "red eyes", "emphasis": ["red"]} for x in lines], "grounded": ["The game"],
+              "_fact_check": {"ok": True, "warnings": [f"{x} - not mentioned" for x in (lines[0], lines[1], lines[3])]}}
+    out = story.true_details(Brain(), script, log=lambda m: None)
+    assert [b["narration"] for b in out["beats"]] == [lines[0], offers[0][1], *lines[2:]]
+    assert out["beats"][1]["query"] == "" and out["beats"][3]["query"] == "red eyes"
+    assert out["_fact_check"]["warnings"] == [f"{lines[0]} - not mentioned", f"{lines[3]} - not mentioned"]
+    assert script["beats"][1]["narration"] == lines[1]
+    clean = dict(script, _fact_check={"ok": True, "warnings": []})
+    assert story.true_details(None, script) is script and story.true_details(Brain(), clean) is clean
+
+
+def test_a_and_an_are_right_in_every_line():
+    said = ["How did an man beat CBS in an hour?", "200 people ran in a absolute frenzy.", "Serie A is a one-time deal with a unique user."]
+    out = story.normalize_script({"beats": [{"narration": x} for x in said]})
+    assert [b["narration"] for b in out["beats"]] == ["How did a man beat CBS in an hour?", "200 people ran in an absolute frenzy.", said[2]]
+
+
 def test_the_last_line_may_echo_the_opening_but_not_repeat_it():
     from engine import story
     first = "How do you lose a fortune on something that is free?"

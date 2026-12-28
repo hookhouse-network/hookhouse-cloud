@@ -40,7 +40,7 @@ def test_the_script_judge_rewrite_carries_it_only_when_human_feel_is_low(monkeyp
 
     def write(brain, channel, topic, fmt, memory, log, plan, notes_=None, **k):
         notes.append(k.get("notes", ""))
-        return {"title": f"draft {len(notes) + 1}", "beats": []}
+        return {"title": f"draft {len(notes) + 1}", "beats": [], "_fact_check": {"checked": True, "ok": len(notes) == 2}}
     monkeypatch.setattr(story, "_write_fresh", write)
     monkeypatch.setattr(story, "_script_judge_cfg", lambda: {"enabled": True, "rounds": 2})
     out = story._judge_loop(object(), STORY, {"title": "draft 1", "beats": []}, "pale blue dot", "short", None,

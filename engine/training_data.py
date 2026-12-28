@@ -61,7 +61,7 @@ def record(item: dict) -> dict | None:
                "title": up.get("title") or script.get("title") or "", "hook_text": script.get("hook_text") or "",
                "hook_type": script.get("hook_type") or "", "opening": beats[:3], "words": sum(len(b.split()) for b in beats),
                "beats": len(beats), "search_phrase": script.get("search_phrase") or "",
-               "language": up.get("language") or script.get("language") or ""}
+               "language": up.get("language") or script.get("language") or "", "written_by": script.get("_written_by") or ""}
         if not (rec["title"] or rec["opening"]):
             return None
         DIR.mkdir(parents=True, exist_ok=True)

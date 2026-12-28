@@ -48,17 +48,30 @@ def test_a_hit_must_be_about_the_topic(title, topic, ok):
 
 
 def test_the_first_hit_about_the_topic_wins_and_works_and_lists_are_skipped(monkeypatch):
-    searched = []
+    read = []
     hits = ["Moby-Dick", "Penny (disambiguation)", "Essex (whaleship)"]
     texts = {"Moby-Dick": "[Moby-Dick] Moby-Dick is an 1851 novel by Herman Melville about a whale.",
              "Essex (whaleship)": "[Essex (whaleship)] Essex was an American whaler from Nantucket, sunk in 1820 by a "
                                   "sperm whale."}
-    monkeypatch.setattr(story, "_wiki_hits", lambda q, n=3, lang="en": searched.append(q) or hits)
-    monkeypatch.setattr(story, "wikipedia_summaries", lambda titles, chars=9000, focus="", **k: texts[titles[0]])
+    monkeypatch.setattr(story, "_wiki_hits", lambda q, n=3, lang="en": hits)
+    monkeypatch.setattr(story, "wikipedia_summaries", lambda titles, chars=9000, focus="", **k: read.append(titles[0]) or texts[titles[0]])
     ref = story.reference_notes("The whaleship Essex, rammed by a sperm whale: the true story behind Moby-Dick "
                                 "(angle: x)\nThe feeling this video must deliver: awe")
     assert ref["titles"] == ["Essex (whaleship)"] and "Nantucket" in ref["rule"]
-    assert searched == ["The whaleship Essex"]                     # the novel was read and skipped, not searched again
+    assert read == ["Moby-Dick", "Essex (whaleship)"]              # the novel was read once and skipped
+
+
+def test_a_topic_with_two_subjects_gets_both_articles(monkeypatch):
+    texts = {"World Series": "[World Series] The World Series is the annual championship series of Major League Baseball.",
+             "Dusty Baker": "[Dusty Baker] He was a member of the 1981 World Series championship team."}
+    hits = {"Dusty Baker's 50-Year Wait for World Series Glory": ["World Series", "Selena Gomez"],
+            "Dusty Baker": ["Dusty Baker", "High five"]}
+    monkeypatch.setattr(story, "_wiki_hits", lambda q, n=3, lang="en": hits.get(q, []))
+    monkeypatch.setattr(story, "wikipedia_summaries", lambda titles, chars=9000, focus="", **k: texts[titles[0]])
+    ref = story.reference_notes("Dusty Baker's 50-Year Wait for World Series Glory: The Ultimate Baseball Redemption")
+    assert ref["titles"] == ["World Series", "Dusty Baker"] and "1981" in ref["rule"] and "annual" in ref["text"]
+    assert not story._names_more("Great White (band)", "Great white shark", "Great white shark off Florida")
+    assert not story._names_more("Underwater habitat", "Joseph Dituri", "The man who lived underwater: Joseph Dituri")
 
 
 def test_a_disambiguation_page_is_no_reference(monkeypatch):

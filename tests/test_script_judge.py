@@ -77,9 +77,17 @@ def test_a_weak_script_is_rewritten_with_the_fixes_until_it_passes(loop):
 
 def test_the_best_draft_is_kept_when_none_passes(loop):
     verdicts, writes = loop
-    verdicts += [_v(5, {"hook": 5}), _v(7, {"hook": 7}), _v(6, {"hook": 6})]
+    verdicts += [_v(5, {"hook": 5}), _v(7, {"hook": 7})]
     out = story._judge_loop(object(), CH, {"title": "draft 1"}, "Voyager", "short", None, lambda *a: None, {})
-    assert len(writes) == 2 and out["title"] == "draft 2"          # weakest point 7 beats 5 and 6
+    assert len(writes) == 1 and out["title"] == "draft 2"          # weakest point 7 beats 5; one rewrite is enough
+
+
+def test_a_second_rewrite_is_only_for_a_draft_the_gate_would_hold(loop):
+    verdicts, writes = loop
+    human = {potential_gate.HUMAN: 4}
+    verdicts += [_v(5, human), _v(5, human), _v(5, {"hook": 5})]
+    out = story._judge_loop(object(), CH, {"title": "draft 1"}, "Voyager", "short", None, lambda *a: None, {})
+    assert len(writes) == 2 and out["title"] == "draft 3"
 
 
 def test_no_verdict_renders_the_script_as_written(loop):

@@ -75,7 +75,8 @@ RULES = {
     # 24 Nov: the anime look test's "match on TV" for Cricket Ke Kisse came out as football: an image model turns an
     # unnamed match into football (soccer)
     "sport": "Every shot that shows play, a ground, a crowd, gear or a screen names THIS story's sport and its gear "
-             "(for cricket: a cricket ground, bat, stumps and whites; for American football: a gridiron and helmets).",
+             "(for cricket: a cricket ground, bat, stumps and whites; for American football: a gridiron and helmets; for "
+             "boxing: padded gloves, laced boots and a roped ring).",
     "myth": "Hindu epics: respectful, traditional iconography (e.g. Krishna blue-skinned with peacock feather, Karna with "
             "golden kavach armour and kundal earrings fused to his body); ancient Indian palaces, forests, chariots - "
             "never Mughal domes, minarets or modern objects; no invented rituals.",

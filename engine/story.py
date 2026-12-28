@@ -335,7 +335,9 @@ REF_RULE = ("REFERENCE NOTES (Wikipedia: the fact-check compares your claims wit
             "year or a company is checked alone: it names who did what the way the notes do (they say the company paid "
             "her: then never that its founder paid her) and adds no word such as 'only', 'personally' or 'instantly' "
             "that they do not have. A detail that is not in them: "
-            "leave it out or say it in general words. Never invent quotes or exact figures.\n")
+            "leave it out or say it in general words. Never invent quotes or exact figures. Every other spoken line is "
+            "checked alone too, the first line most strictly: what somebody felt, thought, said or did there is told only "
+            "when the notes tell it (no invented panic, cheers, whispers, doubts or thoughts).\n")
 REF_STOP = {"the", "and", "that", "this", "with", "from", "what", "when", "where", "which", "who", "why", "how",
             "story", "true", "real", "mystery", "case", "inside", "secret", "truth", "about", "after", "before"}
 
@@ -414,33 +416,43 @@ def _wiki_hits(query: str, n: int = 3, lang: str = "en") -> list[str]:
         return []
 
 
+def _names_more(title: str, first: str, topic: str) -> bool:
+    """Is `title` a second subject of the topic (all its words are in the topic, and the first article's name lacks some)?"""
+    words = set(_ref_words(re.sub(r"\s*\([^)]*\)", "", title)))
+    return words <= set(_ref_words(core_topic(topic))) and not words <= set(_ref_words(first))
+
+
 def reference_notes(topic: str, chars: int = 4000) -> dict:
     """Grounded writing (22 Nov: five fact-check failures in one day; the writer wrote from memory and named its
     sources only afterwards). The topic's Wikipedia article, given to the writer BEFORE it writes, with the rule that
     every specific detail must match it. Searched with the topic's lead phrase, then the whole topic (ref_queries);
     of the top hits, the first that is about the topic (ref_about) and is no film/novel/series article (unless the
-    topic is about one) and no disambiguation page; at most 3 articles read. {} parts empty when nothing fits: the
-    writer then works as before."""
+    topic is about one) and no disambiguation page; at most 3 articles read. A topic that names a second subject gets
+    its article too (28 Dec: "Dusty Baker's 50-Year Wait for World Series Glory" was written and checked with "World
+    Series" alone, so nobody saw that he had won one in 1981). {} parts empty when nothing fits: the writer then works
+    as before."""
     empty = {"text": "", "titles": [], "rule": ""}
     queries = ref_queries(topic)
     if not queries:
         return empty
     focus = re.sub(r"[^\w\s'-]", " ", str(topic or "").split("\n", 1)[0])     # topic + angle: the relevant paragraphs
-    seen, reads = set(), 0
-    for q in queries:
-        for title in _wiki_hits(q):
-            if title in seen or not ref_about(title, topic):
-                continue
-            seen.add(title)
-            text = wikipedia_summaries([title], chars=chars, focus=focus)
-            reads += 1
-            first = text[:200].lower()          # the definition ("... is a 2016 ... film"); not split at ". ":
-            work = REF_WORK.search(first) and not REF_WORK.search(core_topic(topic).lower())  # "M.S. Dhoni" has one
-            if text and not work and "may refer to" not in first:
-                return {"text": text[:chars], "titles": [title], "rule": REF_RULE + text[:chars]}
-            if reads >= 3:
-                return empty
-    return empty
+    seen, reads, found = set(), 0, {}
+    for title in (hit for q in queries for hit in _wiki_hits(q)):
+        if title in seen or not ref_about(title, topic) or (found and not _names_more(title, next(iter(found)), topic)):
+            continue
+        seen.add(title)
+        text = wikipedia_summaries([title], chars=chars, focus=focus)
+        reads += 1
+        first = text[:200].lower()          # the definition ("... is a 2016 ... film"); not split at ". ":
+        work = REF_WORK.search(first) and not REF_WORK.search(core_topic(topic).lower())  # "M.S. Dhoni" has one
+        if text and not work and "may refer to" not in first:
+            found[title] = text[:chars]
+        if len(found) == 2 or reads >= 3:
+            break
+    if not found:
+        return empty
+    text = "\n\n".join(found.values())
+    return {"text": text, "titles": list(found), "rule": REF_RULE + text}
 
 
 REF_WORK = re.compile(r"\b(film|movie|television series|tv series|web series|novel|video game|album|song)\b")
@@ -521,11 +533,20 @@ def _sync_numbers(beat: dict) -> None:
             beat[key] = ""
 
 
+def _a_an(text: str) -> str:
+    """'an man' and 'a absolute' (a weak model's slip, or left over from an edit) are heard and seen in the captions."""
+    s = re.sub(r"\b([Aa])n(?= [b-df-gj-np-tv-z][a-z])", r"\1", text)
+    return re.sub(r"\ba (?!(?:about|across|after|again|against|along|also|and|are|around|as|at|if|in|into|is|it|of|on|or|"
+                  r"under|until)\b)(?=(?:[ai]|e(?!u|we)|o(?!n[ce]|ui)|u(?!n(?:i|an)|[srkt][aeiu]|bi|se|til|f))[a-z])", "an ", s)
+
+
 def normalize_script(script: dict) -> dict:
     """Accept old scripts ("scenes") and new ones ("beats"). Without an AI image source, "ai" beats become
     photo searches built from their image prompt."""
     if script.get("beats"):
         for b in script["beats"]:
+            if b.get("narration"):
+                b["narration"] = _a_an(str(b["narration"]))
             _sync_numbers(b)
         if not visuals.ai_image_available():
             for b in script["beats"]:
@@ -815,7 +836,8 @@ def shorten_title(brain, script: dict, log=print) -> dict:
 
 
 PHRASE_EARLY_PROMPT = """Rewrite the FIRST narration line of a short video so it naturally says these search words: {words}
-(viewers type them to find this story; YouTube and Instagram match the spoken words of the opening).
+(viewers type them to find this story; YouTube and Instagram match the spoken words of the opening). One of them is enough.
+A name in them stays a name: a show called "Press Your Luck" is never turned into a verb.
 Current first line: "{line}"
 Second line (keep it as it is): "{line2}"
 Rules: same language and script as the current line, same meaning and hook, about the same length (at most 6 more
@@ -837,7 +859,7 @@ def phrase_early(brain, script: dict, log=print) -> dict:
         return script
     try:
         data, _ = brain.ask_json("writer", PHRASE_EARLY_PROMPT.format(
-            words=", ".join(key), line=beats[0].get("narration", ""), line2=line2), temperature=0.4)
+            words=phrase, line=beats[0].get("narration", ""), line2=line2), temperature=0.4)
     except Exception as e:  # noqa: BLE001 - the quality gate still reports it
         log(f"Search phrase: opening not rewritten ({type(e).__name__}: {e})")
         return script
@@ -850,6 +872,128 @@ def phrase_early(brain, script: dict, log=print) -> dict:
     script["beats"][0]["narration"] = new
     script["_fact_check"] = {}                          # wording changed: check again
     log(f"Search phrase: opening now says '{', '.join(key)}'")
+    return script
+
+
+OPENING_PROMPT = """The first line of a Short decides whether people stay. Write a new one for this story.
+The story from line 2 on:
+{lines}
+The old first line was refused by the fact checker: {why}
+Reference notes, the only source:
+{notes}
+Give 5 different first lines in the language of the story, the strongest first. Each is one plain spoken statement of 6 to 14
+simple words (no question, no warm-up) that tells the most surprising true thing of this story with a concrete name, number
+or picture; each one tells a different thing. A viewer who knows nothing about it understands the line by itself: it names
+who or what it is about, never "it" or "this" for something not said yet.
+Line 2 must follow it naturally and the last line must still lead back to it. Say no more than the notes say: no stronger
+word and no bigger number than theirs. Search words that fit well when they come naturally: {phrase}
+"proof": the words of the notes that show the line is true, copied exactly (at least 5 words).
+Return JSON only: {{"openings": [{{"line": "...", "proof": "..."}}]}}"""
+
+
+def _told(brain, script: dict, claims: list[str]) -> tuple[list[str], list[str], str]:
+    """Lines read by the fact check: the confirmed ones, the ones the article only does not mention, all its reasons."""
+    known: dict[str, str] = {}
+    verdict = fact_check(brain, dict(script, claims=claims), known=known)
+    return ([c for c in claims if known.get(_claim_key(c)) == ""], [c for c in claims if known.get(_claim_key(c))],
+            "; ".join(verdict["problems"] + verdict["warnings"]))
+
+
+def _quoted(proof, notes: str) -> bool:
+    """Five or more words in a row that stand in the notes."""
+    words, text = (" ".join(re.findall(r"\w+", str(x or "").casefold())) for x in (proof, notes))
+    return len(words.split()) >= 5 and words in text
+
+
+def true_opening(brain, script: dict, log=print) -> dict:
+    """The first line says only what the story's article says. 28 Dec: three Shorts of one night opened on an
+    exaggeration no check had read ("He went bankrupt shipping ice, twice"; the article: debtor's prison). An opening
+    the checker does not confirm gives way to one that quotes its proof (plain code finds the quote in the article):
+    first one the checker confirms, else one it does not contradict. Without one the old line stays and the gate
+    decides as before."""
+    from .quality import said
+    from .script_structure import WARMUP
+    lines = [" ".join(str(b.get("narration") or "").split()) for b in script.get("beats") or []]
+    own = list(script.get("grounded") or [])
+    if brain is None or not own or not lines or not lines[0]:
+        return script
+    try:
+        fine, _, why = _told(brain, script, lines[:1])
+        if fine:
+            return script
+        notes = wikipedia_summaries(own, focus=" ".join(lines), chars=12000)
+        phrase = str(script.get("search_phrase") or "").strip()
+        data, _ = brain.ask_json("writer", OPENING_PROMPT.format(
+            lines="\n".join(f"{n}. {x}" for n, x in enumerate(lines[1:], 2)), why=why, notes=notes, phrase=phrase or "none"),
+            temperature=0.7)
+        found = [(" ".join(str(o.get("line") or "").split()), o.get("proof"))
+                 for o in (data if isinstance(data, dict) else {}).get("openings") or [] if isinstance(o, dict)]
+        fit = [x for x, proof in found if 5 <= len(x.split()) <= 16 and "?" not in x and not WARMUP.search(x)
+               and _quoted(proof, notes)]
+        fine, unmentioned, _ = _told(brain, script, fit) if fit else ([], [], "")
+        good = fine or unmentioned
+    except Exception as e:  # noqa: BLE001
+        log(f"Opening: not checked ({type(e).__name__}: {str(e)[:80]})")
+        return script
+    if not good:
+        log(f"Opening: the article does not confirm '{lines[0]}', and none of {len(found)} new ones is proven; it stays")
+        return script
+    key = [w for w in re.findall(r"\w+", phrase.lower()) if len(w) > 3][:3]
+    new = next((x for x in good if said(key, f"{x} {' '.join(lines[1:2])}")), good[0])
+    script = copy.deepcopy(script)
+    script["beats"][0]["narration"] = new
+    script["claims"] = [*(script.get("claims") or []), new]
+    log(f"Opening: '{lines[0]}' is not in the article; now '{new}'")
+    return script
+
+
+DETAILS_PROMPT = """This narration tells a true story. The fact checker did not find these lines in the article:
+{lines}
+The whole narration:
+{story}
+The article, the only source:
+{notes}
+A line that only links, sums up or comments is fine: leave it out of your answer. A line that invents a detail (what
+somebody wore, looked like, felt, thought, said or did, or what a crowd, a place or a thing did) gets a new line in its
+place: one plain spoken sentence in the language of the story, about as long as the old one, that tells what the article
+tells about this moment. It fits between its neighbours and says nothing that another line says already.
+"proof": the words of the article that show the new line is true, copied exactly (at least 5 words).
+Return JSON only: {{"lines": [{{"old": "the old line, copied exactly", "new": "...", "proof": "..."}}]}}"""
+
+
+def true_details(brain, script: dict, log=print) -> dict:
+    """An invented detail gives way to a real one. 28 Dec: Wilt Chamberlain walked in "wearing his party clothes, eyes
+    red and heavy" and "the scoreboard flickered": the check only warns when an article does not mention something. A
+    new line stands only when its quote is in the article and the checker confirms it; every other line stays."""
+    beats = script.get("beats") or []
+    lines = [" ".join(str(b.get("narration") or "").split()) for b in beats]
+    own = list(script.get("grounded") or [])
+    warnings = (script.get("_fact_check") or {}).get("warnings") or []
+    warned = {x: w for b, x in list(zip(beats, lines))[1:-1] for w in warnings
+              if x and w.startswith(x) and not b.get("chart")}
+    if brain is None or not own or not warned:
+        return script
+    try:
+        notes = wikipedia_summaries(own, focus=" ".join(warned), chars=12000)
+        data, _ = brain.ask_json("writer", DETAILS_PROMPT.format(
+            lines="\n".join(f"- {w}" for w in warned.values()), story="\n".join(lines), notes=notes), temperature=0.3)
+        new = {}
+        for e in (data if isinstance(data, dict) else {}).get("lines") or []:
+            old, line = (" ".join(str((e if isinstance(e, dict) else {}).get(k) or "").split()) for k in ("old", "new"))
+            if old in warned and 4 <= len(line.split()) <= len(old.split()) + 6 and line not in lines and _quoted(e.get("proof"), notes):
+                new[old] = line
+        fine = _told(brain, script, list(new.values()))[0] if new else []
+    except Exception as e:  # noqa: BLE001
+        log(f"Details: not checked ({type(e).__name__}: {str(e)[:80]})")
+        return script
+    new = {old: line for old, line in new.items() if line in fine}
+    script = copy.deepcopy(script)
+    for b, line in zip(script["beats"], lines):
+        if line in new:
+            b.update(narration=new[line], query="", ai_prompt="", big_text="", label="", sub="", emphasis=[])
+    script["_fact_check"]["warnings"] = [w for w in warnings if not any(w.startswith(x) for x in new)]
+    log(f"Details: {len(warned)} line(s) the article does not mention, {len(new)} now tell what it says" + "".join(
+        f"\n    '{old}' -> '{line}'" for old, line in new.items()))
     return script
 
 
@@ -878,10 +1022,12 @@ def check_and_fix(brain, channel: dict, script: dict, topic: str, fmt: str, memo
     known: dict[str, str] = {}                          # 5 Dec: claims that passed in these words (see fact_check)
     verdict = _check_spoken(brain, script, deep=deep, news=news, known=known)
     best = (copy.deepcopy(script), verdict)
+    refuted: list[str] = []
     for attempt in range(2):
         wrong = verdict.get("problems") or []
         if not verdict.get("checked") or not wrong:
             break
+        refuted += wrong
         log(f"Fact-check (fix {attempt + 1}/2): wrong={wrong}")
         script, applied = fix_script(brain, copy.deepcopy(script), wrong, bad=verdict.get("bad_claims"))
         log(f"Fact-check: {applied} targeted edits applied")
@@ -899,12 +1045,14 @@ def check_and_fix(brain, channel: dict, script: dict, topic: str, fmt: str, memo
         log("Fact-check: the fix made it worse; keeping the earlier, better version")
         script, verdict = best
     if verdict.get("checked") and verdict.get("problems"):
+        refuted += verdict["problems"]
         script, verdict = _delete_wrong(brain, script, verdict, deep, log, news=news, known=known)
     if verdict.get("checked") and sourced:
         script, verdict = _soften_numbers(brain, script, verdict, deep, log, news=news, known=known)
-    if sourced:
-        spoken = set(script.pop("_spoken", None) or [])
-        script["claims"] = [c for c in script.get("claims") or [] if c not in spoken]
+    spoken = {*(script.pop("_spoken", None) or []), *(script.pop("_said", None) or [])}
+    script["claims"] = [c for c in script.get("claims") or [] if c not in spoken]
+    if refuted:
+        script["_refuted"] = list(dict.fromkeys(refuted))
     _drop_repeats(script, log)
     script["_fact_check"] = verdict
     return script
@@ -915,14 +1063,18 @@ SPOKEN_FIGURE = re.compile(r"\d|\b(?:ten|eleven|twelve|\w+teen|twenty|thirty|for
 
 
 def _check_spoken(brain, script: dict, **kw) -> dict:
-    """fact_check, with every spoken line that holds a figure read as a claim of its own when the script asks for it
-    (the writer's claims list leaves figures out: 'Thirty million dollars lands every December' was never checked)."""
+    """fact_check, with every spoken line of a Short read as a claim of its own: the writer's claims list leaves out what
+    the article does not say ('Thirty million dollars lands every December', 'three thousand games without a World Series
+    ring'). _spoken: the lines with a figure, when the script asks for it (_soften_numbers); _said: all others."""
+    old = {*(script.get("_spoken") or []), *(script.get("_said") or [])}
+    claims = [str(c) for c in script.get("claims") or [] if c not in old]
+    lines = [" ".join(str(b.get("narration") or "").split()) for b in script.get("beats") or []]
+    lines = [x for x in dict.fromkeys(lines) if x and x not in claims]
+    figures = [x for x in lines if SPOKEN_FIGURE.search(x)] if "_spoken" in script else []
     if "_spoken" in script:
-        old = set(script["_spoken"])
-        claims = [str(c) for c in script.get("claims") or [] if c not in old]
-        lines = [" ".join(str(b.get("narration") or "").split()) for b in script.get("beats") or []]
-        script["_spoken"] = [x for x in dict.fromkeys(lines) if SPOKEN_FIGURE.search(x) and x not in claims]
-        script["claims"] = claims + script["_spoken"]
+        script["_spoken"] = figures
+    script["_said"] = [] if kw.get("deep") else [x for x in lines if x not in figures]
+    script["claims"] = claims + figures + script["_said"]
     return fact_check(brain, script, **kw)
 
 
@@ -1377,6 +1529,18 @@ def _only_silent(item, claim: str = "") -> bool:
     return not (set(re.findall(r"\d+", why)) - set(re.findall(r"\d+", f"{claim} {item if isinstance(item, str) else ''}")))
 
 
+def _check_refs(script: dict, focus: str, deep: bool = False) -> str:
+    """The text the checker compares with: the story's own articles whole, then the writer's other sources in part.
+    28 Dec: 9,000 of 13,000 characters were read, so "drove an ice cream truck", which the article says, was called
+    wrong and cut from the story."""
+    own = list(script.get("grounded") or [])
+    other = [s for s in script.get("sources") or [] if s not in own]
+    part = 30000 if deep else 9000
+    texts = [wikipedia_summaries(own, focus=focus, chars=max(part, 20000)) if own else "",
+             wikipedia_summaries(other, focus=focus, chars=part) if other else ""]
+    return "\n\n".join(x for x in texts if x)
+
+
 # 5 Dec (Itihaas saga part 1, 02:11): every check of a 1,400-word script reads ~40 claims and finds a new nitpick or
 # two ('appointed on the eve of the march that began in August 1667 ... not in 1667'), so the fix, the second fix and
 # the deletion each met a fresh set and the script could never come out clean (FactsWrong; a saga part cannot take
@@ -1393,10 +1557,10 @@ def fact_check(brain, script: dict, deep: bool = False, news: str = "", known: d
     kept = [known[_claim_key(c)] for c in claims if known.get(_claim_key(c))]
     if claims and not ask:
         return {"ok": True, "problems": [], "warnings": kept, "checked": True, "checked_by": "earlier checks"}
-    refs = wikipedia_summaries(script.get("sources", []), focus=" ".join(ask), chars=30000 if deep else 9000)
+    refs = _check_refs(script, " ".join(ask), deep)
     if not refs and script.get("sources"):              # Wikipedia busy: one more try after a pause
         time.sleep(30)
-        refs = wikipedia_summaries(script.get("sources", []), focus=" ".join(ask), chars=30000 if deep else 9000)
+        refs = _check_refs(script, " ".join(ask), deep)
     if not refs or not claims:
         return {"ok": False, "problems": ["No sources found to verify the claims — check manually"], "checked": False}
     if script.get("_brief"):
@@ -1526,11 +1690,12 @@ def fix_script(brain, script: dict, problems: list[str], prompt: str = "", bad: 
         gone = {_claim_key(c) for c in bad}
         kept = [str(c) for c in script.get("claims") or [] if _claim_key(c) not in gone]
         have = {_claim_key(c) for c in kept}
+        listed = [c for c in kept if c not in (script.get("_said") or [])]
         fixed = [] if deleting else [str(c) for c in (data or {}).get("claims") or [] if str(c).strip()]
         # a fixer that sends the whole list anyway: a line closer to a kept claim than to any wrong one is that kept
         # claim reworded (it was checked already), not a correction
         fixed = [c for c in fixed if _claim_key(c) not in have
-                 and max((_overlap(c, b) for b in bad), default=0) >= max((_overlap(c, k) for k in kept), default=0)]
+                 and max((_overlap(c, b) for b in bad), default=0) >= max((_overlap(c, k) for k in listed), default=0)]
         script["claims"] = kept + fixed
     elif applied and (data or {}).get("claims"):
         script["claims"] = [str(c) for c in data["claims"]]
@@ -3652,12 +3817,17 @@ def _never_topics_out(brain, channel: dict, script: dict, topic, fmt: str, memor
     return script
 
 
+REFUTED_RULE = ("The reference notes contradict these statements. Never make one of them, in no words, also not in the first "
+                "line or the title, even when the topic does: ")
+
+
 def _write_fresh(brain, channel: dict, topic: str | None, fmt: str, memory, log, plan: dict, notes: str = "") -> dict:
     """A fresh script through every writing step (policy, length, early search phrase, human feel, fact-check).
     notes: the script judge's findings on the previous draft (P3)."""
     from . import patterns, series
     ser, pat, ref = plan["ser"], plan["pat"], plan["ref"]
-    extra = "\n".join(x for x in (plan["extra"], notes) if x)
+    refuted = plan.setdefault("refuted", [])
+    extra = "\n".join(x for x in (plan["extra"], REFUTED_RULE + "; ".join(refuted) if refuted else "", notes) if x)
     data = fmt == "short" and data_story_on(channel)
     if data:
         extra = "\n".join(x for x in (extra, DATA_STORY_RULE) if x)
@@ -3679,6 +3849,7 @@ def _write_fresh(brain, channel: dict, topic: str | None, fmt: str, memory, log,
     script = legends.from_sources(brain, script, channel, log)
     if channel.get("content_rules", {}).get("fact_check"):
         script = check_and_fix(brain, channel, script, topic, fmt, memory, log)
+        refuted += [x for x in script.pop("_refuted", None) or [] if x not in refuted]
     if fmt == "short":
         script = _trim_after_fixes(brain, channel, script, log)
     if data:
@@ -3734,7 +3905,7 @@ def _judge_loop(brain, channel: dict, script: dict, topic: str | None, fmt: str,
         if not low and facts and complete:
             log(f"Script judge: passes ({shown})")
             return script
-        if r == rounds:
+        if r == rounds or (r and all(best_key[:3])):
             break
         if not complete:
             notes = ("The last draft came back with empty lines (beats without words). Write the whole script again: "
@@ -3882,7 +4053,8 @@ def make(brain, channel: dict, topic: str | None = None, fmt: str = "short", scr
         plan = _writing_plan(channel, topic, fmt, log)
         script = _write_fresh(brain, channel, topic, fmt, memory, log, plan)
         if fmt == "short":
-            script = _judge_loop(brain, channel, script, topic, fmt, memory, log, plan)
+            script = true_opening(brain, _judge_loop(brain, channel, script, topic, fmt, memory, log, plan), log)
+            script = true_details(brain, script, log)
         if PHOTOS_ONLY_RULE in str(plan.get("extra") or ""):
             script[FOR_PHOTOS] = True                  # kept with the checkpoint: weekly.make_item resumes it as is
     else:
