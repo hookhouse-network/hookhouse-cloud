@@ -264,12 +264,20 @@ def test_an_invented_detail_gives_way_to_what_the_article_tells(monkeypatch):
     script = {"beats": [{"narration": x, "query": "red eyes", "emphasis": ["red"]} for x in lines], "grounded": ["The game"],
               "_fact_check": {"ok": True, "warnings": [f"{x} - not mentioned" for x in (lines[0], lines[1], lines[3])]}}
     out = story.true_details(Brain(), script, log=lambda m: None)
-    assert [b["narration"] for b in out["beats"]] == [lines[0], offers[0][1], *lines[2:]]
-    assert out["beats"][1]["query"] == "" and out["beats"][3]["query"] == "red eyes"
-    assert out["_fact_check"]["warnings"] == [f"{lines[0]} - not mentioned", f"{lines[3]} - not mentioned"]
+    assert [b["narration"] for b in out["beats"]] == [lines[0], offers[0][1], lines[2], lines[4]]
+    assert out["beats"][1]["query"] == "" and out["beats"][2]["query"] == "red eyes"
+    assert out["_fact_check"]["warnings"] == [f"{lines[0]} - not mentioned"]
     assert script["beats"][1]["narration"] == lines[1]
     clean = dict(script, _fact_check={"ok": True, "warnings": []})
     assert story.true_details(None, script) is script and story.true_details(Brain(), clean) is clean
+
+
+def test_a_new_line_never_says_what_another_line_says():
+    story_lines = ["He read a brochure for 'Winfall' and spotted a flaw.", "He spent $3,600 on his first test and won $6,300."]
+    again = ["Jerry spotted a lottery game brochure for Winfall.", "They tested his new theory, buying $3,600 in tickets."]
+    assert all(any(story._says_again(x, y) for y in story_lines) for x in again)
+    fresh = ["The state opened an investigation into the game's huge wins.", "He sued them in 2003.", "Friends bought shares for $500."]
+    assert not any(story._says_again(x, y) for x in fresh for y in story_lines)
 
 
 def test_a_and_an_are_right_in_every_line():

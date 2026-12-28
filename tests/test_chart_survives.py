@@ -175,6 +175,20 @@ def test_toon_signs_write_big_numbers_with_commas():
     assert toon._figures("MAY 1999") == "MAY 1999" and toon._figures("$2.99") == "$2.99" and toon._figures("12,150 CUPS") == "12,150 CUPS"
 
 
+def test_toon_prices_have_their_sign_also_when_the_line_says_them_in_words():
+    from engine.media import toon
+
+    def sign(words, line):
+        return toon._figures(toon._priced(words, line))
+    assert sign("250,000", "They sold it for two hundred fifty thousand dollars.") == "$250,000"
+    assert sign("37000000", "He wanted a thirty-seven million dollar fighter jet.") == "$37,000,000"
+    assert sign("3600 IN TICKETS", "He bought $3,600 in tickets.") == "$3,600 IN TICKETS"
+    assert sign("27 MILLION", "They won $27 million.") == "$27 MILLION"
+    line = "Seven million points cost just seven hundred thousand dollars in 1996."
+    assert [sign(x, line) for x in ("7,000,000", "700,000", "1996")] == ["7,000,000", "$700,000", "1996"]
+    assert sign("3 TRIES", "He spent $3,600 in three tries.") == "3 TRIES" and sign("3140 dollars", "It cost 3,140 dollars.") == "$3,140"
+
+
 def test_the_scene_planner_knows_what_looks_and_roles_mean():
     from engine.media import toon
     text = toon.PROMPT.format(places="", roles="", acts="", moods="", props="", title="t", lines="l")

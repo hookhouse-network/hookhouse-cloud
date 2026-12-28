@@ -100,10 +100,20 @@ def _said(words: str, narration: str) -> bool:
     return not own or sum(w[:5] in heard for w in own) * 2 >= len(own)
 
 
+_NUMBER = "|".join([*html_scene._UNITS, *html_scene._TENS, *html_scene._SCALES, "and", "point"])
+_AMOUNT = re.compile(rf"([$€£₹])\s?(\d[\d,.]*(?:[\s-]+(?:{'|'.join(html_scene._SCALES)})\b)?)|"
+                     rf"\b((?:(?:{_NUMBER}|\d[\d,.]*)[\s-]+)+)dollars?\b", re.I)
+
+
 def _priced(words: str, narration: str) -> str:
-    """A price on screen keeps the currency sign it is written with in the line."""
-    return re.sub(r"(?<![$€£₹\d.,])\d[\d.,]*", lambda m: next(
-        (c + m[0] for c in "$€£₹" if c + m[0].rstrip(".,") in narration), m[0]), words)
+    """A price on screen has its currency sign, also when the line says it in words ("two hundred thousand dollars")."""
+    signs = {n: m[1] or "$" for m in _AMOUNT.finditer(narration)
+             for x in [m[2] or m[3]] for n in (*html_scene._numbers(x), *html_scene._word_runs(x))}
+
+    def price(m):
+        sign = signs.get(next(iter(html_scene._numbers(m[1])), None))
+        return sign + m[1] if sign else m[0]
+    return re.sub(r"(?<![$€£₹\d.,])(\d[\d.,]*)(\s+dollars?\b)?", price, words, flags=re.I)
 
 
 def _spelled(words: str, narration: str) -> str:

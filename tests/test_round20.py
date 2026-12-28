@@ -25,6 +25,41 @@ def test_claude_setting_stays_on_the_pc():
     assert setup.cloud_env_text({"USE_CLAUDE_CLI": "1", "GROQ_API_KEY": "g"}) == "GROQ_API_KEY=g\n"
 
 
+def test_a_code_copy_cut_off_before_its_push_goes_out_with_the_next_one(monkeypatch, tmp_path):
+    """28 Dec: a push was cut off between the commit and the push of the public copy; the next one saw nothing new."""
+    import subprocess
+    import pytest
+    from engine.cloud import setup
+
+    def git(*a, cwd):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=cwd, check=True, capture_output=True, text=True).stdout
+    root, bare, pub = (tmp_path / x for x in ("root", "bare.git", "pub"))
+    git("init", "-q", "--bare", "-b", "main", str(bare), cwd=tmp_path)
+    for folder in (root, pub):
+        git("clone", "-q", str(bare), str(folder), cwd=tmp_path)
+    (pub / "cli.py").write_text("0")
+    for a in (("add", "-A"), ("commit", "-q", "-m", "zero"), ("push", "-q", "origin", "HEAD:main")):
+        git(*a, cwd=pub)
+    (root / "cli.py").write_text("1")
+    for a in (("add", "-A"), ("commit", "-q", "-m", "one")):
+        git(*a, cwd=root)
+    monkeypatch.setattr(setup, "ROOT", root)
+    monkeypatch.setattr(setup, "PUBLIC_DIR", pub)
+    monkeypatch.setattr(setup, "public_files", lambda: ["cli.py"])
+    monkeypatch.setattr(setup, "read_env", lambda *a: {"CODE_REPO": "x/y"})
+    cut = [True]
+
+    def pushed(args, cwd=None, check=True):
+        if cut and cut.pop():
+            raise TimeoutError
+        return git(*args, cwd=cwd)
+    monkeypatch.setattr(setup, "_git", pushed)
+    with pytest.raises(TimeoutError):
+        setup.publish_code(log=lambda m: None)
+    assert setup.publish_code(log=lambda m: None) and git("log", "-1", "--format=%s", "main", cwd=bare).strip() == "one"
+    assert not setup.publish_code(log=lambda m: None)
+
+
 def test_cloud_makes_connected_channels_first(monkeypatch):
     """Owner, 14 Nov: only connected channels can post, so the cloud's few minutes go to them first."""
     from datetime import timedelta

@@ -112,11 +112,12 @@ def publish_code(log=print) -> bool:
         "# HookHouse cloud\n\nThe code of an automated video + books studio. It runs on GitHub Actions and a "
         "Cloudflare Worker; its memory, keys and videos are private.\n", encoding="utf-8")
     _run(["git", "add", "-A"], cwd=PUBLIC_DIR)
-    if not _run(["git", "status", "--porcelain"], cwd=PUBLIC_DIR).strip():
+    if _run(["git", "status", "--porcelain"], cwd=PUBLIC_DIR).strip():
+        subject = _run(["git", "log", "-1", "--format=%s"], cwd=ROOT).strip() or "Update"
+        name, mail = PUBLIC_AUTHOR
+        _run(["git", "-c", f"user.name={name}", "-c", f"user.email={mail}", "commit", "-q", "-m", subject], cwd=PUBLIC_DIR)
+    elif not _run(["git", "log", "--format=%h", "origin/main..HEAD"], cwd=PUBLIC_DIR).strip():
         return False
-    subject = _run(["git", "log", "-1", "--format=%s"], cwd=ROOT).strip() or "Update"
-    name, mail = PUBLIC_AUTHOR
-    _run(["git", "-c", f"user.name={name}", "-c", f"user.email={mail}", "commit", "-q", "-m", subject], cwd=PUBLIC_DIR)
     _git(["push", "origin", "HEAD:main"], cwd=PUBLIC_DIR)
     log(f"code published to {full}")
     return True

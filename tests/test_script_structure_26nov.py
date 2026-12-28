@@ -31,6 +31,13 @@ def test_each_missing_part_is_named():
     assert kinds == {"hook", "open loops", "story turn", "loop ending"}
 
 
+def test_a_last_line_that_sums_up_is_named():
+    lines = [b["narration"] for b in GOOD["beats"]][:-1]
+    for last in ("That is how a falcon breathes at 240 miles.", "All because a falcon breathes fine.", "And that's why the falcon breathes."):
+        assert [f.split(";")[0] for f in ss.findings(_s(*lines, last))] == ["loop ending: the last line only sums the story up"]
+    assert ss.findings(_s(*lines, "That falcon still breathes fine today.")) == []
+
+
 def test_short_or_foreign_scripts_are_left_alone():
     assert ss.findings(_s("a", "b", "c")) == []
     assert ss.findings(dict(_s(*["x y z"] * 6), language="hi")) == []

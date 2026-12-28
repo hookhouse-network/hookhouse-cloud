@@ -15,6 +15,7 @@ TURN = re.compile(r"\b(but|until|instead|suddenly|turns out|turned out|except|th
                   r"what (nobody|no one) (knew|saw)|plot twist|not because)\b", re.I)
 STOP = {"the", "and", "that", "this", "with", "from", "they", "their", "there", "what", "when", "were", "have",
         "into", "your", "just", "then", "than", "about", "would", "could", "will", "said", "says"}
+SUM_UP = re.compile(r"^\W*(and |so )?((that|this|it)( is|['’]s| was) (how|why|what|when)\b|all because\b)", re.I)
 LOOP_GAP_S = 12.0
 
 
@@ -50,7 +51,10 @@ def findings(script: dict, wpm: float = 165.0) -> list[str]:
                    "give the story one clear turn before the payoff")
     first = {w for w in _words(lines[0]) if len(w) > 3 and w not in STOP}
     last = {w for w in _words(lines[-1]) if len(w) > 3 and w not in STOP}
-    if first and not (first & last):
+    if SUM_UP.search(lines[-1]):
+        out.append("loop ending: the last line only sums the story up; tell how things ended, in words that lead back "
+                   "to beat 1")
+    elif first and not (first & last):
         out.append("loop ending: the last line does not lead back into the first; finish beat 1's thought in new "
                    "words so the Short loops")
     return out

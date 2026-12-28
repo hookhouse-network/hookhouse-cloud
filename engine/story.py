@@ -77,7 +77,8 @@ STEP 3 - BEATS (the structure top story Shorts use in 2026).
 - End = the payoff, ideally ironic or surprising. The last two lines are statements, never a question to the viewer
   (that belongs in "pinned_comment"). NO call to action, no "follow for more", no "subscribe".
   The last line should flow back into the first line so the Short loops: it finishes beat 1's thought in new words,
-  never a stock line such as "which brings us back".
+  never a stock line such as "which brings us back" and never a summary ("That is how a student ...", "That is what
+  happens when ..."): it tells how things ended. What was only tried, offered or refused is never told as done.
 - One line of speech per beat (about 2-3 seconds, 3-14 words), said the way a person tells a friend, so the lines
   vary in length AND shape: some are a short punch or a fragment, most are one plain sentence, some carry a detail in
   a longer line; mix in a question, a quote or an aside. Never three beats in a row of the same length or the same
@@ -980,15 +981,25 @@ somebody wore, looked like, felt, thought, said or did, or what a crowd, a place
 place: one plain spoken sentence in everyday words, in the language of the story and no longer than the old one, that
 tells what the article tells about this moment: something that happened, was said or was counted. Never a definition,
 another name for the subject, or only who took part. At the end of the story it tells how things ended. It fits between
-its neighbours and says nothing that another line says already.
+its neighbours and says nothing that another line says already. When the article tells nothing more about this moment,
+"new" is empty and the old line is cut: never go back to an earlier part of the story there.
 "proof": the words of the article that show the new line is true, copied exactly (at least 5 words).
 Return JSON only: {{"lines": [{{"old": "the old line, copied exactly", "new": "...", "proof": "..."}}]}}"""
+
+
+def _says_again(line: str, other: str) -> bool:
+    """The other line has said it: the same figure (over 20, no year), or half of the words and three of them."""
+    from .media.html_scene import _numbers, _word_runs
+    figures = [{n for n in (*_numbers(x), *_word_runs(x)) if n > 20 and not 1500 <= n <= 2100} for x in (line, other)]
+    own, said = ({w[:5] for w in _content_words(x)} for x in (line, other))
+    return bool(figures[0] & figures[1]) or len(own & said) >= max(3, len(own) / 2)
 
 
 def true_details(brain, script: dict, log=print) -> dict:
     """An invented detail gives way to a real one. 28 Dec: Wilt Chamberlain walked in "wearing his party clothes, eyes
     red and heavy" and "the scoreboard flickered": the check only warns when an article does not mention something. A
-    new line stands only when its quote is in the article and the checker confirms it; every other line stays."""
+    new line stands only when its quote is in the article, the checker confirms it and no other line says it already;
+    an invented line without one is cut (at most a quarter of the words); every other line stays."""
     beats = script.get("beats") or []
     lines = [" ".join(str(b.get("narration") or "").split()) for b in beats]
     own = list(script.get("grounded") or [])
@@ -1004,20 +1015,25 @@ def true_details(brain, script: dict, log=print) -> dict:
         new = {}
         for e in (data if isinstance(data, dict) else {}).get("lines") or []:
             old, line = (" ".join(str((e if isinstance(e, dict) else {}).get(k) or "").split()) for k in ("old", "new"))
-            if old in warned and 4 <= len(line.split()) <= len(old.split()) + 6 and line not in lines and _quoted(e.get("proof"), notes):
-                new[old] = line
-        fine = _told(brain, script, list(new.values()))[0] if new else []
+            if old in warned:
+                fits = 4 <= len(line.split()) <= len(old.split()) + 6 and _quoted(e.get("proof"), notes)
+                new[old] = line if fits and not any(_says_again(line, x) for x in (*lines, *new.values()) if x != old) else ""
+        found = [x for x in new.values() if x]
+        fine = _told(brain, script, found)[0] if found else []
     except Exception as e:  # noqa: BLE001
         log(f"Details: not checked ({type(e).__name__}: {str(e)[:80]})")
         return script
-    new = {old: line for old, line in new.items() if line in fine}
+    new = {old: line if line in fine else "" for old, line in new.items()}
+    if sum(len(new.get(x, x).split()) for x in lines) < 0.75 * sum(len(x.split()) for x in lines):
+        new = {old: line for old, line in new.items() if line}
     script = copy.deepcopy(script)
     for b, line in zip(script["beats"], lines):
-        if line in new:
+        if new.get(line):
             b.update(narration=new[line], query="", ai_prompt="", big_text="", label="", sub="", emphasis=[])
+    script["beats"] = [b for b, line in zip(script["beats"], lines) if line not in new or new[line]]
     script["_fact_check"]["warnings"] = [w for w in warnings if not any(w.startswith(x) for x in new)]
-    log(f"Details: {len(warned)} line(s) the article does not mention, {len(new)} now tell what it says" + "".join(
-        f"\n    '{old}' -> '{line}'" for old, line in new.items()))
+    log(f"Details: {len(warned)} line(s) the article does not mention, {sum(map(bool, new.values()))} now tell what it "
+        "says" + "".join(f"\n    '{old}' -> " + (f"'{line}'" if line else "cut") for old, line in new.items()))
     return script
 
 
