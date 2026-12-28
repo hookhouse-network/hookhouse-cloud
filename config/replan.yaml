@@ -942,3 +942,21 @@ requests:
     set:
       1229_0500_money_cheat_codes_short:
         note: "The article's own numbers, one to a line: the ad showed the jet for 7 million points; the jet was valued at 37.4 million dollars; a point could be bought for 10 cents; five investors lent him 700,000 dollars; the check was for 700,008 dollars and 50 cents, with 10 dollars for shipping and handling in it. Pepsi refused the offer, so he never spent or lost the money: he offered it, he mailed a check. The story goes in order: the ad with the jet, the points for 10 cents each, the five investors, the check, the refusal, the lawsuit, the judge, the new ad. What the ad showed is told at the start, never after the check. The last line is the new ad: the jet for 700 million points and the words Just kidding."
+  - id: "2026-12-29-reef-says-no-more-than-its-article"
+    replace_scheduled: true
+    redo: [1229_0600_deep_blue_files_short]
+    set:
+      1229_0600_deep_blue_files_short:
+        status: redo
+        topic: "Great Barrier Reef: the few nights a year when the corals make an underwater snowstorm"
+        angle: "The reef is built by billions of tiny coral polyps. When the sea warms in spring, after a full moon, most of its 400 coral species release eggs and sperm in the same nights, and the water fills up like a snowstorm. The inner reefs go in the week after the full moon in October, the outer reefs in November and December."
+        note: "Say no more than the article. Most of the 400 coral species spawn in these nights, not all of them. The reef is the biggest single structure made by living organisms, not the largest structure on Earth. It can be seen from outer space; whether other things can is not said. The reef has over 2,900 single reefs and 900 islands on over 1,400 miles. The signs the corals wait for are the warmer sea, the moon and the time of day. No hour, no number of eggs, no named fish. Everyday words: eggs and sperm, never gametes; at the same time, never simultaneously."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: 1798494894
+        error: null
