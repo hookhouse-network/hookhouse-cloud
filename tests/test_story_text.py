@@ -132,6 +132,16 @@ def test_on_screen_numbers_follow_the_narration():
     b3 = {"narration": "Ten seconds left.", "big_text": "10 SECONDS", "label": ""}
     story._sync_numbers(b3)
     assert b3["big_text"] == "10 SECONDS"
+    for said, card in (("Forty-two points, 15 rebounds, and a place in history.", "42 POINTS"),
+                       ("With 46 seconds left, he hit the century mark.", "100 POINTS"),
+                       ("Finally, in 1833, he sent a ship to Calcutta.", "16,000 MILES"),
+                       ("They paid him $40 million for it.", "$35")):
+        other = {"narration": said, "big_text": card}
+        story._sync_numbers(other)
+        assert other["big_text"] == "", card
+    paid = {"narration": "They paid him $40 million, all in cash.", "big_text": "$35 MILLION"}
+    story._sync_numbers(paid)
+    assert paid["big_text"] == "$40 MILLION"
 
 
 def test_spoken_figures_without_a_source_are_reworded_or_deleted(monkeypatch):
@@ -215,8 +225,10 @@ def test_an_opening_the_article_does_not_say_gives_way_to_a_proven_one(monkeypat
               ("Ice sent Frederic Tudor to debtor's prison.", "He spent parts of 1812 and 1813 in debtor’s prison")]
 
     class Brain:
+        routes = {"script": [], "writer": []}
+
         def ask_json(self, role, prompt, **kw):
-            assert "went bankrupt" not in prompt and "2. In 1806 he bought a ship." in prompt and notes in prompt
+            assert role == "script" and "went bankrupt" not in prompt and "2. In 1806 he bought a ship." in prompt and notes in prompt
             assert "refused by the fact checker: the article says debtor's prison" in prompt
             return {"openings": [{"line": a, "proof": b} for a, b in offers]}, None
     script = {"beats": [{"narration": "He went bankrupt shipping ice, twice."}, {"narration": "In 1806 he bought a ship."}],

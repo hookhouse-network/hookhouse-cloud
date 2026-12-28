@@ -6,9 +6,10 @@ from engine.config import channel
 
 
 def test_the_low_freshness_channels_have_a_news_feed():
-    for cid in ("wild_instinct", "deep_blue_files", "unsolved_after_dark", "ending_decoded"):
+    for cid in ("wild_instinct", "unsolved_after_dark", "ending_decoded"):
         assert news_topics.FEEDS.get(cid), cid
         assert channel(cid)["id"] == cid                     # a real channel id
+    assert "deep_blue_files" not in news_topics.FEEDS
 
 
 def test_no_feed_asks_for_live_missing_person_cases():

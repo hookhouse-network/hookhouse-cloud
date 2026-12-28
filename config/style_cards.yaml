@@ -51,11 +51,11 @@ cosmos_unboxed:
   visual: "real NASA and observatory imagery first, accurate scale, deep blacks and natural colours; no fake planets passed off as real"
   humour: "gentle jokes about how small Earth problems look from space"
 deep_blue_files:
-  angle: "the deep is a real place with real rules: pressure, darkness, cold; every story shows one of them"
-  voice: "hushed and curious, like a submarine log; precise depths and dates"
-  pillars: ["deep-sea creatures", "shipwrecks", "ocean mysteries and sounds", "expeditions"]
-  visual: "dark blue gradients, real deep-sea footage and archive wreck photos, particles in torchlight; no monster fakes"
-  humour: "light wonder at how strange sea creatures look, never cruel"
+  angle: "one strange sea animal per video, told like somebody you know: what it does all day, and why that is clever"
+  voice: "a funny friend who just learned this and cannot wait to tell you; short spoken sentences; after an odd fact comes what it would look like in a human life"
+  pillars: ["strange sea animals", "how they eat, hide, glow and find a partner", "famous wrecks and dives"]
+  visual: "the animal itself, big and sharp, in EVERY shot: the whole body, a close-up of the part the line talks about, the animal doing what the line says, or the animal beside something that shows its size (a diver, a car). In a story about a wreck or a dive the ship or the craft takes that place. Never an empty sea, waves, ice, a clock or another symbol: a comparison from human life is only spoken. Describe the animal's true anatomy in the cast entry. One shot after the middle has type real: a photo of this very animal"
+  humour: "one everyday comparison in the first two lines and one near the end; kind, never cruel"
 wild_instinct:
   angle: "one real survival trick per video, shown in the moment it matters"
   voice: "documentary narrator with warmth; facts about the animal, never cruelty for drama"

@@ -97,7 +97,7 @@ def test_every_format_describes_what_the_viewer_sees(tmp_path):
         assert len(text) > 80 and "None" not in text, fmt
     assert "5 times" in maker.describe(*cases["spiral"]) and "0:24" in maker.describe(*cases["spiral"])
     assert "Ice knocks out Lava at 0:19" in maker.describe(*cases["versus"])
-    assert "77 colour tiles" in maker.describe(*cases["colorsort"]) and "0:16" in maker.describe(*cases["colorsort"])
+    assert "77 color tiles" in maker.describe(*cases["colorsort"]) and "0:16" in maker.describe(*cases["colorsort"])
     # 22 Nov: every format says what the viewer meets at 0:00 (the judge scored the quiz/readfast hooks blind)
     assert all(maker.describe(*c).startswith("0:00") for c in cases.values())
     assert 'dares you: "Only 1% get all 1. Ready?"' in maker.describe(*cases["ladder"])

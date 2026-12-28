@@ -137,6 +137,12 @@ class Usage:
             pass
 
 
+def main_route(brain) -> str:
+    """The route of the few jobs that decide a video (topic, script, first line, cartoon plan): the strong models
+    answer only a few dozen times a day. A brain without that route uses "writer"."""
+    return "script" if "script" in (getattr(brain, "routes", None) or {}) else "writer"
+
+
 def usage_path() -> Path:
     import os
     return data_path("data/state/brain_usage.json" if os.environ.get("GITHUB_ACTIONS") else "data/pc/brain_usage.json")

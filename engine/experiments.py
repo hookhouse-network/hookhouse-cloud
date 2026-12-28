@@ -80,11 +80,14 @@ def record_listed(path: Path | None = None, led=None, db: Path | None = None, lo
 
 
 def verdict(base: dict, after: dict) -> str:
+    """Compares the viewers who stayed (views times the share that did not swipe away) when both shares are known, else views."""
     if int(after.get("videos") or 0) < MIN_VIDEOS:
         return "too few videos"
     b, a = base.get("views_per_video"), after.get("views_per_video")
     if not b or a is None:
         return "no baseline"
+    if base.get("hook") and after.get("hook") is not None:
+        b, a = b * base["hook"], a * after["hook"]
     ch = (a - b) / b
     return "helped" if ch >= CLEAR else "hurt" if ch <= -CLEAR else "no clear change"
 
@@ -122,6 +125,8 @@ def brief_text(led=None, now: float | None = None, db: Path | None = None, limit
     for r in done[:limit]:
         b, a = r["baseline"].get("views_per_video"), (r["after"] or {}).get("views_per_video")
         nums = f" (views/video {b:g} -> {a:g})" if b and a is not None else ""
+        stay = [n.get("hook") for n in (r["baseline"], r["after"] or {})]
+        nums += f" (stayed {stay[0]:.0f} % -> {stay[1]:.0f} %)" if nums and None not in stay else ""
         lines.append(f"• {r['channel']} {r['kind']}: {r['what'][:90]} -> {r['verdict']}{nums}")
     if running:
         lines.append(f"• measuring ({len(running)}): " + "; ".join(

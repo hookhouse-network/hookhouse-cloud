@@ -308,7 +308,7 @@ def titles_for(spec: dict) -> list[str]:
         return ["What is it? Guess before the last tile 👀", "At what percent did you see it? 🧩",
                 "Can you guess the picture in time? 🤔"]
     if fmt == "colorsort":
-        return ["Wait for the last tile 😳", "Guess the last colour to land 🌈", "The last swap is so satisfying 😌"]
+        return ["Wait for the last tile 😳", "Guess the last color to land 🌈", "The last swap is so satisfying 😌"]
     return TITLES.get(fmt, {}).get(spec.get("rule"), ["Satisfying physics 🧠"])
 
 
@@ -411,7 +411,7 @@ def describe(spec: dict, info: dict) -> str:
     if fmt == "gear":
         line1, line2 = screen_lines(spec)
         return (f"0:00 Big words on screen: \"{line1}\" and \"{line2}\" while a small metal gear with a {spec['shape']} on it "
-                f"rolls along the inside of a big toothed ring. Colourful balls pour in, the gear crushes every ball it "
+                f"rolls along the inside of a big toothed ring. Colorful balls pour in, the gear crushes every ball it "
                 f"catches (each one plays a note and bursts) and grows a little each time; two counters show its size in "
                 f"percent and the balls crushed. At {_mmss(info.get('t_fit'))} its teeth lock into the ring after "
                 f"{info.get('crushed')} balls: a flash, a chord and the words IT FITS!, then it shrinks back so the Short "
@@ -419,13 +419,13 @@ def describe(spec: dict, info: dict) -> str:
     if fmt == "swarm":
         line1, line2 = screen_lines(spec)
         return (f"0:00 Big words on screen: \"{line1}\" and \"{line2}\" over a ring packed with grey balls. One bright ball "
-                f"sweeps through them on a spiral; every ball it touches wakes up in colour and wakes its neighbours, a counter "
+                f"sweeps through them on a spiral; every ball it touches wakes up in color and wakes its neighbours, a counter "
                 f"runs from 1 to 10,000 and the crowd swirls to climbing notes. At {_mmss(info.get('t_form'))} they all flow into "
                 f"a picture, from the bottom up; at {_mmss(info.get('t_done'))} it is complete with a chord and the answer appears "
                 f"in words. Then one touch turns every ball grey again, so the Short loops. {total:.0f} s.")
     if fmt == "strings":
         line1, line2 = screen_lines(spec)
-        return (f"0:00 Big words on screen: \"{line1}\" and \"{line2}\" over a frame full of tight, colourful strings. A small "
+        return (f"0:00 Big words on screen: \"{line1}\" and \"{line2}\" over a frame full of tight, colorful strings. A small "
                 f"glowing ball drops and cuts 1 string; every bounce cuts {spec['times']} times as many as the one before, the ball "
                 f"grows each time and a big counter shows the number. The cut strings whip back, swing down and hang on both sides "
                 f"like curtains, each cut runs up the scale like a harp, and behind the strings a picture appears bit by bit. Before "
@@ -441,9 +441,9 @@ def describe(spec: dict, info: dict) -> str:
                 f"in words, then the tiles fly back so the Short loops. {total:.0f} s.")
     if fmt == "colorsort":
         from .colorsort import hook_for
-        return (f"0:00 Big words on screen: \"{hook_for(spec)}\" over a shuffled grid of {info.get('tiles')} colour "
+        return (f"0:00 Big words on screen: \"{hook_for(spec)}\" over a shuffled grid of {info.get('tiles')} color "
                 f"tiles that is already swapping fast into a rainbow ({info.get('swaps')} swaps), each swap a pluck "
-                f"that climbs higher; the last three swaps slow down and show the last colour to land; at {_mmss(info.get('t_done'))} the rainbow is complete with a "
+                f"that climbs higher; the last three swaps slow down and show the last color to land; at {_mmss(info.get('t_done'))} the rainbow is complete with a "
                 f"chord and a ripple, then the tiles fly back so the Short loops. {total:.0f} s.")
     return f"{fmt}: {total:.0f} s satisfying animation drawn in code."
 
@@ -481,8 +481,9 @@ United States). What the viewer sees and hears: {shown}
 Rules: at most 8 words plus one emoji at the end; say what really happens (no lies, no "you won't believe"); name only
 things the viewer sees above, with only the numbers given above (never a maze, level, game, obstacle course or count
 that isn't there); make the viewer curious about the ending; a guessing title asks about something the video itself
-reveals at the end (which try makes it, which colour lands last, when it fills up), never something it doesn't show;
-plain everyday words (never "mesmerizing", "ultimate", "epic", "impossible"); build every title differently.
+reveals at the end (which try makes it, which color lands last, when it fills up), never something it doesn't show;
+every title is one correct, natural sentence or question, the way a person would say it out loud;
+plain everyday words in American spelling (color, center; never "mesmerizing", "ultimate", "epic", "impossible"); build every title differently.
 These earlier titles are taken, so write nothing close to them: {past}
 Return JSON only: {{"titles": ["...", "..."]}}"""
 

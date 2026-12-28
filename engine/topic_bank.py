@@ -30,7 +30,7 @@ def hints(channel_id: str, avoid: list[str] | None = None, k: int = 8, top: int 
     """Up to k high-demand subjects for this channel, skipping ones already in past topics."""
     rows = load().get(NICHE_OF.get(channel_id, ""), [])
     seen = " ".join(avoid or []).lower()
-    fresh = [(t, v) for t, v in rows[:top] if v > 0 and _key(t) not in seen]
+    fresh = [(t, v) for t, v in rows if v > 0 and _key(t) not in seen][:top]
     rng = random.Random(seed)
     pick = rng.sample(fresh, min(k, len(fresh))) if fresh else []
     pick.sort(key=lambda r: r[1], reverse=True)

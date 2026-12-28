@@ -109,7 +109,7 @@ def test_why_now_is_the_headline_or_the_switch_reason_never_the_old_hook():
 
 def test_the_writers_brief_leads_with_the_headline(monkeypatch):
     made = {}
-    monkeypatch.setattr("engine.config.channel", lambda cid: {"id": cid, "name": "Money Cheat Codes", "type": "story"})
+    monkeypatch.setattr("engine.config.channel", lambda cid: {"id": "business_news", "name": "Business News", "type": "story"})
     monkeypatch.setattr(weekly, "clip_slot", lambda ch, it: False)
 
     def fake_make(brain, ch, topic, fmt, memory, log, **k):

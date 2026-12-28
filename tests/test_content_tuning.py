@@ -66,7 +66,10 @@ def test_current_hooks_must_be_real_and_evergreen_channels_need_none(monkeypatch
     asked = []
 
     class Brain:
+        routes = {"script": [], "writer": []}
+
         def ask_json(self, role, prompt, temperature=0.9):
+            assert role == "script"
             asked.append(prompt)
             return {"topics": [{"topic": "The Mary Celeste's untouched cargo", "angle": "a", "scroll_stop": 9}]}, \
                 type("R", (), {"provider": "test"})()

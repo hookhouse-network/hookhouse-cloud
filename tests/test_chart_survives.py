@@ -102,7 +102,10 @@ def test_toon_line_without_a_year_keeps_the_one_before():
     from engine.media import toon
 
     class Brain:
-        def ask_json(self, *_a, **_k):
+        routes = {"script": [], "writer": []}
+
+        def ask_json(self, role, *_a, **_k):
+            assert role == "script"
             return {"scenes": [{"i": i, "year": y, "place": p, "props": ["plane", "ice"], "actors": [{"role": "boss"}, {"role": "worker"}]}
                                for i, y, p in ((0, 1806, "field"), (1, None, "airport"), (2, 1975, "airport"))]}, None
     script = {"beats": [{"narration": x} for x in ("He cut ice.", "He sailed south.", "Now it flies.")]}

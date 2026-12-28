@@ -50,8 +50,10 @@ time: day | sunset | night
 actors: 0 to 3, each {{"role": one of {roles}, "act": one of {acts}, "mood": one of {moods}, "look": 0-5, "say": ""}}
 role: boss wears a suit (a founder, manager, professor, lawyer or official); worker wears a hard hat and a vest (only someone who
   builds or repairs); seller wears an apron; person and customer wear everyday clothes (a student, a driver, a visitor)
-look: 0 short brown hair | 1 short curly hair | 2 long ginger hair | 3 black hair in a bun | 4 short black hair | 5 short grey
-  hair. Someone the story calls she or her has look 2 or 3; he or him has 0, 1, 4 or 5
+look: 0 light skin, short brown hair | 1 brown skin, short curly hair | 2 light skin, long ginger hair | 3 tan skin, black
+  hair in a bun | 4 dark skin, short black hair | 5 light skin, short grey hair.
+  Someone the story calls she or her has look 2 or 3; he or him has 0, 1, 4 or 5. The actor who stands for a real person
+  has the look closest to how that person really looked
 props: 0 to 2 of {props}. An actor with act "carry" needs "hold": the prop the line is about.
 crowd: 0, or 4 to 8 people behind the actors; crowd_act: stand | cheer | shock | sad
 event: "" | money_rain | sparks | blackout | shrink (the first prop gets smaller while we watch) | slim (it
@@ -195,8 +197,9 @@ def describe(s: dict) -> str:
 
 
 def _ask(brain, script: dict, lines: list[int], known: dict[int, dict], more: str = "") -> dict[int, dict]:
+    from ..brain import main_route
     beats, out = script["beats"], dict(known)
-    data, _ = brain.ask_json("writer", PROMPT.format(
+    data, _ = brain.ask_json(main_route(brain), PROMPT.format(
         places=" | ".join(PLACES), roles=" | ".join(ROLES), acts=" | ".join(ACTS), moods=" | ".join(MOODS),
         props=" | ".join(PROPS), title=script.get("title", ""),
         lines="\n".join(f"{i}: {beats[i].get('narration', '')}" for i in lines)) + more, temperature=0.6)

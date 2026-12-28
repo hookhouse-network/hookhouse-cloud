@@ -409,7 +409,8 @@ def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chun
 
 def clips_on(channel: dict) -> bool:
     from .story import NO_FACES
-    return channel.get("id") not in NO_FACES and (channel.get("style") or {}).get("visual_era") != "ancient"
+    style = channel.get("style") or {}
+    return channel.get("id") not in NO_FACES and style.get("visual_era") != "ancient" and style.get("clips", True)
 
 
 def prompt_for(beat: dict, bible: dict, style: dict, people: bool = True) -> str:

@@ -16,10 +16,12 @@ SCRIPT = {"title": "OpenAI Revenue Worries Rattle Tech", "beats": [{"narration":
 
 
 def test_a_topic_that_can_never_be_made_says_why():
-    assert "stocks" in weekly.topic_blocked(STOCKS, MONEY)
+    assert "OpenAI" in weekly.topic_blocked(STOCKS, MONEY)
+    assert "stocks" in weekly.topic_blocked(dict(STOCKS, topic="Toy stocks go into a freefall"), MONEY)
     assert "protected franchise" in weekly.topic_blocked({"topic": "Spider‑Verse teaser decoded"}, MONEY)
     assert weekly.topic_blocked({"topic": "How Costco makes money on a $1.50 hot dog"}, MONEY) == ""
-    assert "shares fall" in weekly.topic_blocked({"topic": "C3.ai shares fall 34% on its forecast"}, MONEY)
+    assert "shares fall" in weekly.topic_blocked({"topic": "A toy maker's shares fall 34% on its forecast"}, MONEY)
+    assert weekly.topic_blocked({"topic": "C3.ai opens a new office"}, MONEY)
 
 
 @pytest.fixture

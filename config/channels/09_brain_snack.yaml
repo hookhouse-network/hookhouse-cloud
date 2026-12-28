@@ -5,7 +5,7 @@ backup_names: [Scroll Stopper, Dopamine Drop]
 market: US
 language: en
 type: brainrot
-niche: Fast facts, quizzes and "would you rather" over original satisfying animations
+niche: Satisfying simulations with a question (balls, gears, strings and puzzles), made by our own physics engine
 bio: "Your daily dose of useless genius."
 catchphrase: "Snack on that. 🧠"   # signature line: descriptions and captions (the Shorts themselves loop)
 earns_from: [youtube_ads]
@@ -21,10 +21,10 @@ style:
   highlight_color: "#00E5FF"
   hook_box: {bg: "#FF00E5", text: "#FFFFFF"}
   visuals: own_physics_animations
-hashtags: ["#facts", "#wouldyourather", "#quiz"]
+hashtags: ["#satisfying", "#simulation", "#physics"]
 content_rules: {original_visuals_only: true, no_reddit_text: true, no_downloaded_gameplay: true}
 # Channel page texts (YouTube About + keywords are written by the API after connecting; Instagram/Facebook bios
 # are shown with Copy buttons in the setup assistant). Copy sheet for people: docs/account_names_and_details.md
-about: "Your daily dose of useless genius. Fast facts, quizzes and \"would you rather\" over oddly satisfying animations. Test your brain in 60 seconds."
-keywords: ["fun facts", "quiz", "would you rather", "satisfying", "did you know"]
+about: "Your daily dose of useless genius. Satisfying simulations with a question: will it fill, which color lands last, what hides behind the strings? Every ball, gear and string is moved by our own physics engine."
+keywords: ["satisfying", "oddly satisfying", "ball simulation", "physics simulation", "brain teaser"]
 handles: {"youtube": "@BrainSnackDose", "youtube_backup": "@BrainSnackersHQ", "instagram": "brainsnackdose", "instagram_backup": "brain.snack.daily"}

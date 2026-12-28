@@ -49,3 +49,8 @@ manual:
     kind: format
     what: "every ball, spiral and puzzle video has its own picture (79 of them) instead of 9 outlines, plain colour tiles and an empty center; no picture twice in a format until all were shown; no more quiz and fact videos"
     since: "2026-12-28 03:00"
+  - id: deep_blue_moving_animals
+    channel: deep_blue_files
+    kind: format
+    what: "the animal itself is in every shot and swims (engine/media/anime_motion.py look sea), up to 13 drawn pictures a Short, no library clips; told like a friend with everyday comparisons"
+    since: "2026-12-28 13:30"

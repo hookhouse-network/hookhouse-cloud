@@ -14,11 +14,21 @@ KINDS = (
 )
 ACTION = re.compile(r"\b(run|sprint|race|charg|leap|jump|dunk|shoot|shot|strik|smash|hit|punch|swing|throw|kick|dive|"
                     r"slam|attack|clash|chase|gallop|bowl|batt|swords?\b|explo)\w*|दौड़|हमला|प्रहार|छक्का|वार\b|टूट पड़", re.I)
+ARMS = re.compile(r"\b(squids?|octopus\w*|jell(y|ies)\w*|tentacles?|arms?|eels?|worms?|siphonophores?|snakes?|ribbon\w*|"
+                  r"anemones?|nautilus|cuttlefish|krakens?|pyrosomes?|sea dragons?|feelers?)\b", re.I)
+RIGID = re.compile(r"\b(ships?|shipwrecks?|wrecks?|hulls?|submarines?|submersibles?|robots?|rovs?|boats?|anchors?|corals?|"
+                   r"reefs?|rock\w*|cables?|crust|vents?|skeletons?|seafloor|sea floor|ocean floor)\b", re.I)
+DRY = re.compile(r"\b(laborator\w*|labs?|microscop\w*|museums?|tables?|desks?|monitors?|screens?|maps?|aerial|satellite|sky|"
+                 r"beach\w*|shore\w*|coast\w*|horizon|rulers?|cutaway|cross-section|diagram|jars?|deck|kitchen|street)\b", re.I)
 ON_TWOS = 12.0
 BURST_S = 0.75
 
 
-def pick(text: str) -> str:
+def pick(text: str, look: str | bool = True) -> str:
+    """look "sea" (an underwater channel): the animal swims; one with arms or a long body waves them, a ship stays stiff."""
+    if look == "sea":
+        return "" if DRY.search(text or "") else "sea+arms" if ARMS.search(text or "") else \
+            "sea+rigid" if RIGID.search(text or "") else "sea"
     kind = next((k for k, rx in KINDS if rx.search(text or "")), "motes")
     return kind + ("+action" if ACTION.search(text or "") else "")
 
@@ -26,16 +36,54 @@ def pick(text: str) -> str:
 class AnimeMotion:
     def __init__(self, fx: str, size: tuple[int, int], seed: int = 0):
         self.kind, _, act = fx.partition("+")
-        self.action = act == "action"
+        self.action, self.swim, self.rig = act == "action", act or "fish", None
         self.W, self.H = size
         self.w, self.h = size[0] // 2, size[1] // 2
         self.seed = seed
         rng = np.random.default_rng(seed)
-        n = {"rain": 150, "snow": 110, "embers": 70, "petals": 34}.get(self.kind, 55)
+        n = {"rain": 150, "snow": 110, "embers": 70, "petals": 34, "sea": 110}.get(self.kind, 55)
         self.p = rng.uniform(0, 1, (n, 5)).astype(np.float32)
         self.hot = None
 
+    def _bones(self, gx: np.ndarray, gy: np.ndarray, near: np.ndarray) -> tuple:
+        """What moves in an underwater picture: the body (it floats), and how much each part swings: thin parts far from
+        the thick core (arms, tail, fins) the most, the sea floor not at all."""
+        lo, hi = np.percentile(near, 15), np.percentile(near, 98)
+        m = np.clip((near - (lo + 0.30 * (hi - lo))) / (0.22 * (hi - lo) + 1e-6), 0, 1).astype(np.float32)
+        full = m.mean(axis=1) > 0.8
+        floor = len(full) if full.all() else len(full) - int(np.argmin(full[::-1]))
+        m[floor:] = 0
+        s = near.shape[1]
+        thick = cv2.GaussianBlur(m, (0, 0), s * 0.085)
+        iy, ix = np.unravel_index(int(np.argmax(cv2.GaussianBlur(m, (0, 0), s * 0.13))), m.shape)
+        rx, ry = gx - gx[iy, ix], gy - gy[iy, ix]
+        r = np.hypot(rx, ry) + 1e-3
+        limb = cv2.GaussianBlur(cv2.dilate(m, np.ones((9, 9), np.uint8)), (0, 0), s * 0.022)
+        limb = limb * np.clip(r / (0.42 * self.W), 0, 1) ** 1.3 * np.clip(1.35 - thick / max(float(thick.max()), 1e-3), 0.12, 1)
+        if floor < len(full):
+            limb = limb * np.clip((floor - np.arange(len(full), dtype=np.float32)) / (0.08 * len(full)), 0, 1)[:, None]
+        return cv2.GaussianBlur(m, (0, 0), s * 0.03), limb, rx / r, ry / r, r, np.arctan2(ry, rx)
+
+    def _swim(self, gx: np.ndarray, gy: np.ndarray, near: np.ndarray, t: float) -> tuple[np.ndarray, np.ndarray]:
+        if self.rig is None:
+            self.rig = self._bones(gx, gy, near)
+        body, limb, ux, uy, r, ang = self.rig
+        amp = limb * self.W * (0.0 if self.swim == "rigid" else 0.034)
+        if self.swim == "arms":
+            ph = r * (2 * np.pi / (0.62 * self.W)) - t * 3.4 + 1.7 * np.sin(2 * ang + self.seed)
+            side, along = amp * np.sin(ph), amp * 0.35 * np.sin(ph * 0.5 + 0.8)
+        else:
+            beat = np.sin(t * 5.2 - r * (2 * np.pi / (1.1 * self.W)))
+            side, along = amp * 0.25 * beat, amp * 0.9 * beat
+        sway = body * (0.35 if self.swim == "rigid" else 1.0)
+        dx = ux * along - uy * side + sway * self.W * 0.007 * np.sin(t * 0.9 + self.seed)
+        dy = uy * along + ux * side + sway * self.H * 0.006 * np.sin(t * 1.3 + 1.0)
+        dx = dx + (1 - body) * self.W * 0.0022 * np.sin(t * 1.1 + gy * (2 * np.pi / (self.H * 0.3)))
+        return dx.astype(np.float32), dy.astype(np.float32)
+
     def offsets(self, gx: np.ndarray, gy: np.ndarray, near: np.ndarray, t: float) -> tuple[np.ndarray, np.ndarray]:
+        if self.kind == "sea":
+            return self._swim(gx, gy, near, t)
         body = np.clip((near - 0.45) * 2.6, 0, 1)
         up = np.clip(0.5 - gy / self.H, 0, 1)
         gust = 0.75 + 0.25 * np.sin(t * 0.9 + self.seed)
@@ -75,6 +123,9 @@ class AnimeMotion:
         if self.kind == "embers":
             return ((a + 0.035 * np.sin(t * 1.9 + 6.28 * d) + 0.05 * t * depth) % 1.0,
                     1.04 - (b + t * 0.13 * (0.5 + depth)) % 1.08, depth, d)
+        if self.kind == "sea":
+            return ((a + 0.018 * np.sin(t * 0.8 + 6.28 * d) - 0.012 * t * depth) % 1.0, (b + t * 0.022 * (0.5 + depth)) % 1.0,
+                    depth, d)
         return ((a + 0.02 * np.sin(t * 0.5 + 6.28 * d)) % 1.0, (b - 0.018 * t * (0.5 + depth)) % 1.0, depth, d)
 
     def _layer(self, t: float, near: np.ndarray) -> np.ndarray:
@@ -96,6 +147,9 @@ class AnimeMotion:
                 r = 7.5 * dz * unit
                 cv2.ellipse(layer, (ix, iy), (max(2, int(r)), max(1, int(r * (0.25 + 0.5 * abs(np.sin(t * 2.4 + 6.28 * f)))))),
                             float(f * 360 + t * 70), 0, 360, (190, 165, 245), -1, cv2.LINE_AA)
+            elif self.kind == "sea":
+                v = int(45 + 95 * dz * (0.6 + 0.4 * np.sin(t * 0.9 + 6.28 * f)))
+                cv2.circle(layer, (ix, iy), max(1, int(2.2 * dz * unit)), (v, int(v * 0.95), int(v * 0.8)), -1, cv2.LINE_AA)
             elif self.kind == "embers":
                 lit = 0.55 + 0.45 * np.sin(t * 7 + 6.28 * f)
                 cv2.circle(layer, (ix, iy), max(1, int(2.8 * dz * unit)),

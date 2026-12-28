@@ -20,9 +20,9 @@ def _setup(monkeypatch, drawn, photo=None):
     return calls, {f"{story.AI_MARK}{k}" for k in range(drawn)}
 
 
-def _visual(used, channel, i=1, size=(1080, 1920)):
+def _visual(used, channel, i=1, size=(1080, 1920), style=None):
     return story.find_beat_visual(dict(BEAT), 3.0, [], Path("."), i, "en", "calm", used, size, log=lambda *a: None,
-                                  era="wildlife", channel={"id": channel})
+                                  era="wildlife", channel={"id": channel, "style": style or {}})
 
 
 def test_after_the_opening_a_fitting_library_photo_is_used_instead_of_a_drawing(monkeypatch):
@@ -42,6 +42,15 @@ def test_the_opening_is_still_drawn_and_other_channels_keep_their_budget(monkeyp
     assert _visual(used, "wild_instinct", i=0)["source"] == "ai_scene_flux" and calls[0] == "scene"
     calls2, used2 = _setup(monkeypatch, drawn=1, photo={"kind": "image", "path": "p.jpg", "source": "pixabay"})
     assert _visual(used2, "clutch_tales")["source"] == "ai_scene_flux" and calls2 == ["scene"]
+
+
+def test_a_channel_can_draw_every_scene_and_do_without_library_clips(monkeypatch):
+    photo = {"kind": "image", "path": "p.jpg", "source": "pixabay"}
+    calls, used = _setup(monkeypatch, drawn=8, photo=photo)
+    assert _visual(used, "clutch_tales")["source"] == "pixabay"
+    assert _visual(used, "deep_blue_files", style={"drawn": 13})["source"] == "ai_scene_flux"
+    assert storyboard.clips_on({"id": "deep_blue_files"})
+    assert not storyboard.clips_on({"id": "deep_blue_files", "style": {"clips": False}})
 
 
 def test_cosmos_draws_less_and_its_mission_words_reach_nasa():

@@ -472,6 +472,7 @@ def pick_topics(brain, ch: dict, n: int, memory=None, hints: list[str] | None = 
     """cluster_out (a dict) asks for a hub topic (index, for the long video) and 2 spoke Shorts, filled in place."""
     if n <= 0:
         return []
+    from .brain import main_route
     live = [str(h) for h in hints or []]               # the lines that can back a "happening now" claim (unbacked_now)
     avoid = past_topics(ch["id"])
     mem = memory.context_block(ch["niche"], ch["id"]) if memory else ""
@@ -510,7 +511,7 @@ def pick_topics(brain, ch: dict, n: int, memory=None, hints: list[str] | None = 
                + "\n- ".join(hints) + "\n") if hints else "")
     topics, dropped = [], []
     for attempt in range(2):                            # a second ask replaces topics dropped by the never-list
-        data, result = brain.ask_json("writer", prompt, temperature=0.9)
+        data, result = brain.ask_json(main_route(brain), prompt, temperature=0.9)
         if cluster_out is not None and isinstance(data, dict) and not cluster_out:
             cluster_out["hub"] = data.get("hub")
             cluster_out["spokes"] = [x for x in (data.get("spokes") or []) if isinstance(x, dict) and x.get("topic")

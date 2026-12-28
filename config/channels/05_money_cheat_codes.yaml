@@ -10,16 +10,16 @@ data_story: true          # P3b: may tell a data story (charts) when the free pi
 niche: True money stories told as short cartoons (loopholes, inventions sold for almost nothing, offers that went wrong, price tricks)
 news_trends: false
 topic_hints:
-  - "A loophole an ordinary person used, and what it paid"
+  - "A loophole an ordinary person used, and what it paid: viewers like this kind most right now, so make it every second topic"
   - "An invention, a logo or a company share that was sold for almost nothing, and what it became"
   - "A company's offer that cost it a fortune"
   - "An everyday object with a surprising money story, or why its price never changed"
   - "How a famous store or product really makes its money"
-topic_style: "Every topic is one true story with its own English Wikipedia article. Start the topic with the exact title of that article, then a colon and the story in a few words. Use only figures that article gives; never round or guess one, and leave a figure out when you are not sure of it. The best stories have one ordinary person who wants something, a clever or costly move with money, and a turn. Price tricks and how a store makes its money are fine when the article explains them. Never explain why a stock, a crypto coin or the market moved: that reads as investment advice."
+topic_style: "Every topic is one true story with its own English Wikipedia article. Start the topic with the exact title of that article, then a colon and the story in a few words. Use only figures that article gives; never round or guess one, and leave a figure out when you are not sure of it. The subject is something people in the United States know from their own life: a brand, a toy, a film, a TV show, a game, a shop, a food or an everyday thing. The best stories have one ordinary person who wants something, a clever or costly move with money, and a turn. Price tricks and how a store makes its money are fine when the article explains them. Never explain why a stock, a crypto coin or the market moved: that reads as investment advice. Never a topic about AI, computer chips or how a technology company earns."
 # 5 Dec: the morning refresh switched a slot to 'Salesforce 11% Stock Crash' although the note above says never;
 # subjects matching this pattern are never offered as trends, picked or switched to (engine/trends.py avoided)
 # 6 Dec: headlines say 'shares fall 34%' (present tense): fall/rise/sink/dive/slide/climb/spike added
-topic_avoid: '\b(stocks?|shares (fall|fell|rise|rose|jump|drop|plung|soar|tumbl|surg|slump|sink|sank|crash|dive|dove|slid|climb|spike)\w*|share price|earnings|Wall Street|Nasdaq|Dow Jones|S&P ?500|stock market|market cap|crypto(currency|currencies)?|bitcoin|ethereum|dogecoin|IPO|bear market|bull market)\b'
+topic_avoid: '\b(stocks?|shares (fall|fell|rise|rose|jump|drop|plung|soar|tumbl|surg|slump|sink|sank|crash|dive|dove|slid|climb|spike)\w*|share price|earnings|Wall Street|Nasdaq|Dow Jones|S&P ?500|stock market|market cap|crypto(currency|currencies)?|bitcoin|ethereum|dogecoin|IPO|bear market|bull market|AI|artificial intelligence|ChatGPT|OpenAI|Nvidia|Broadcom|semiconductors?|data cent(er|re)s?)\b'
 bio: "Money tricks school never taught you."
 earns_from: [youtube_ads]
 schedule: {shorts_per_day: 1, long_per_week: 0}   # 4 Dec: long videos paused (0 of 29 story longs posted in 3 weeks; each try took the PC 4.5-8 h + half a day's cloud pictures); the Itihaas saga proves long videos first; 1 = back on
@@ -46,6 +46,6 @@ caption: {karaoke: false}   # money spec B/playbook: no karaoke; white keyword c
 writer_rules: "Money spec: one idea per Short; numbers and proof carry the meaning; the narrator is never an adviser; the final clause completes the first line so the Short loops. Beat 1 opens on the number: its visual is \"text\", and hook_text is the story's most surprising number with what it is about in at most 6 words (like \"$33 to process your $50 return\"), so the first frame says the topic at a glance."
 # Channel page texts (YouTube About + keywords are written by the API after connecting; Instagram/Facebook bios
 # are shown with Copy buttons in the setup assistant). Copy sheet for people: docs/account_names_and_details.md
-about: "Money tricks school never taught you. How money, tech and AI companies really work, explained simply. Education only, not financial, investment or tax advice."
-keywords: ["money explained", "personal finance", "how companies make money", "tech explained", "AI business"]
+about: "Money tricks school never taught you. True stories told as short cartoons: loopholes, inventions sold for almost nothing, offers that went wrong. Education only, not financial, investment or tax advice."
+keywords: ["money stories", "true stories", "business history", "loopholes", "how companies make money"]
 handles: {"youtube": "@MoneyCheatCodesHQ", "youtube_backup": "@MoneyCheatCodesOfficial", "instagram": "moneycheatcodeshq", "instagram_backup": "money.cheatcodes"}

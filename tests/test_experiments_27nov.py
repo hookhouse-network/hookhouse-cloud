@@ -51,6 +51,9 @@ def test_young_changes_and_thin_data(tmp_path):
     assert "measuring (1): snack slots day 3" in ex.brief_text(led=led, now=NOW, db=db)
     assert ex.verdict({"views_per_video": 100}, {"videos": 5, "views_per_video": 95}) == "no clear change"
     assert ex.verdict({"views_per_video": 100}, {"videos": 5, "views_per_video": 80}) == "hurt"
+    assert ex.verdict({"views_per_video": 70, "hook": 30.0}, {"videos": 9, "views_per_video": 322, "hook": 5.0}) == "hurt"
+    assert ex.verdict({"views_per_video": 200, "hook": 6.0}, {"videos": 5, "views_per_video": 150, "hook": 40.0}) == "helped"
+    assert ex.verdict({"views_per_video": 200, "hook": 6.0}, {"videos": 5, "views_per_video": 150, "hook": None}) == "hurt"
 
 
 def test_record_never_raises_and_empty_brief(tmp_path):

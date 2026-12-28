@@ -27,7 +27,7 @@ INTRO_S, WAVE_S, BACK_S = 0.15, 1.4, 0.7
 FAST, SLOW = 0.16, 0.085                        # first and fastest swap length (s)
 # The words on screen: a question the last three swaps answer (an open loop), not "Watch it sort itself" (passive;
 # a viewer: "the only way it would be sorting itself is if you created the algorithm"). No emoji (drawn by Chrome).
-HOOKS = ("Which colour lands LAST?", "Guess the LAST tile to land", "Can you call the last colour?")
+HOOKS = ("Which color lands LAST?", "Guess the LAST tile to land", "Can you call the last color?")
 
 
 PICTURE_HOOKS = ("What is it? Guess before 50%", "Guess the picture before 100%", "Who sees what it is first?")

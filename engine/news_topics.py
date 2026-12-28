@@ -28,7 +28,6 @@ FEEDS = {
     # ocean", "New species of flying frog discovered", "150-year mystery of a Westminster Abbey skeleton may be
     # solved", the weekend box office. "unsolved mystery" returned live missing-person cases: not used.
     "wild_instinct": [("new species discovered OR animal behavior study OR wildlife scientists when:2d", "en-US", "US", "en")],
-    "deep_blue_files": [("deep sea OR ocean discovery OR shipwreck OR marine biologists when:2d", "en-US", "US", "en")],
     "unsolved_after_dark": [("mystery archaeologists when:3d", "en-US", "US", "en"),
                             ("historical mystery solved when:3d", "en-US", "US", "en")],
     "ending_decoded": [("box office weekend OR movie ending explained OR streaming top 10 movies when:2d", "en-US", "US",

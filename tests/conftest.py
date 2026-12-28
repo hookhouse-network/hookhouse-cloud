@@ -53,6 +53,8 @@ def _no_real_clip_records(monkeypatch, tmp_path):
     monkeypatch.setattr(mail_w, "SEEN", tmp_path / "mail_seen_test.json")
     monkeypatch.setattr(mail_w, "STATE", tmp_path / "mail_watch_test.txt")
     monkeypatch.setattr(mail_w, "read_inbox", lambda days=2, port=9333: [])
+    import engine.snack.maker as snack_maker
+    monkeypatch.setattr(snack_maker, "ROOT", tmp_path)
 
 
 @pytest.fixture(autouse=True)

@@ -47,6 +47,28 @@ def test_graphic_shots_never_crop_the_card(tmp_path):
     assert first.shape == (960, 540, 3) and first[:, :4].mean() > 120   # the edge is still visible at the start
 
 
+def test_an_underwater_animal_swims_and_a_wreck_stays_stiff():
+    import numpy as np
+    from engine.media import anime_motion
+    from engine.media.parallax import Parallax
+    pick = anime_motion.pick
+    assert pick("the squid stretches its arms", "sea") == "sea+arms" and pick("a fish glows in the dark", "sea") == "sea"
+    assert pick("the wreck on the ocean floor", "sea") == "sea+rigid" and pick("a jar in a laboratory", "sea") == ""
+    depth = np.full((960, 540), 0.1, np.float32)
+    depth[200:420, 170:370] = depth[420:740, 255:285] = depth[820:] = 0.9
+    step = {}
+    for fx in ("sea+arms", "sea+rigid"):
+        m = anime_motion.AnimeMotion(fx, (540, 960), 1)
+        px = Parallax(np.full((960, 540, 3), 40, np.uint8), (540, 960), "pan_right", depth=depth, motion=m)
+        out = m.draw(px.frame(0.0, 0.0), px.near, 0.0)
+        assert out.shape == (960, 540, 3) and out.max() > 60
+        way = np.array([m.offsets(px.gx, px.gy, px.near, t)[0] for t in np.arange(0, 2, 0.1)])
+        step[fx] = np.abs(np.diff(way, axis=0)).max(axis=0)
+    arm, body, floor = (375, 135), (145, 135), (465, 135)
+    assert step["sea+arms"][arm] > 2 and step["sea+arms"][arm] > 4 * step["sea+arms"][body]
+    assert step["sea+arms"][floor] < 0.3 and step["sea+rigid"][arm] < 0.3
+
+
 def test_anime_drawings_move_and_only_fire_flickers():
     import numpy as np
     from engine.media import anime_motion

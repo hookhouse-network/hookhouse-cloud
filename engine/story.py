@@ -509,12 +509,14 @@ def _too_plain(path, strict: bool = False) -> bool:
         return False
 
 
-_NUM = re.compile(r"\d[\d,]*(?:\.\d+)?")
+_NUM = re.compile(r"\d+(?:,\d+)*(?:\.\d+)?")
+_COUNTED = re.compile(r"([$₹€£]?)\s?\d+(?:,\d+)*(?:\.\d+)?[\s\-]*([A-Za-z]{2,4})")
 
 
 def _sync_numbers(beat: dict) -> None:
     """On-screen numbers must match the spoken ones (the fact-fixer may correct the narration only: a card once said
-    150-FOOT while the voice said 164-foot). One number each: copy the spoken one; otherwise drop the card text."""
+    150-FOOT while the voice said 164-foot). One number each, counting the same thing: copy the spoken one; otherwise
+    drop the card text ("42 POINTS" became "15 POINTS" beside "forty-two points, 15 rebounds")."""
     for key in ("big_text",):                       # labels describe the picture (its year), not the narration
         shown = beat.get(key) or ""
         nums_shown = _NUM.findall(shown)
@@ -526,7 +528,8 @@ def _sync_numbers(beat: dict) -> None:
         bad = [n for n in nums_shown if n.replace(",", "") not in spoken]
         if not bad:
             continue
-        if len(nums_shown) == 1 and len(spoken) == 1:
+        of = [[(m[0], m[1].lower()) for m in _COUNTED.findall(t)] for t in (shown, beat.get("narration", ""))]
+        if len(nums_shown) == 1 and len(spoken) == 1 and of[0] and of[0] == of[1]:
             raw = _NUM.findall(beat.get("narration", ""))[0]
             beat[key] = shown.replace(nums_shown[0], raw, 1)
         else:
@@ -911,6 +914,7 @@ def true_opening(brain, script: dict, log=print) -> dict:
     the checker does not confirm gives way to one that quotes its proof (plain code finds the quote in the article):
     first one the checker confirms, else one it does not contradict. Without one the old line stays and the gate
     decides as before."""
+    from .brain import main_route
     from .quality import said
     from .script_structure import WARMUP
     lines = [" ".join(str(b.get("narration") or "").split()) for b in script.get("beats") or []]
@@ -923,7 +927,7 @@ def true_opening(brain, script: dict, log=print) -> dict:
             return script
         notes = wikipedia_summaries(own, focus=" ".join(lines), chars=12000)
         phrase = str(script.get("search_phrase") or "").strip()
-        data, _ = brain.ask_json("writer", OPENING_PROMPT.format(
+        data, _ = brain.ask_json(main_route(brain), OPENING_PROMPT.format(
             lines="\n".join(f"{n}. {x}" for n, x in enumerate(lines[1:], 2)), why=why, notes=notes, phrase=phrase or "none"),
             temperature=0.7)
         found = [(" ".join(str(o.get("line") or "").split()), o.get("proof"))
@@ -1422,8 +1426,8 @@ def write_script(brain, channel: dict, topic: str, fmt: str = "short", memory=No
         memory=mem_text or "(no history yet)")
     # 23 Nov: the main script has its own route (settings.yaml brain.routes.script: every full model before any
     # Lite one); the 20 small writing jobs keep "writer" and no longer use up the strong models first
-    task = "script" if "script" in (getattr(brain, "routes", None) or {}) else "writer"
-    script, result = brain.ask_json(task, prompt, system=WRITER_SYSTEM, temperature=0.8)
+    from .brain import main_route
+    script, result = brain.ask_json(main_route(brain), prompt, system=WRITER_SYSTEM, temperature=0.8)
     script["_written_by"] = result.provider
     return normalize_script(script)
 
@@ -2275,8 +2279,8 @@ def find_beat_visual(beat: dict, seconds: float, palette: list[str], work: Path,
             first_ok = i == 0 and bank and any(storyboard.same_shot(beat.get("see"), b.get("see")) for b in bank)
             got = storyboard.reuse(beat, bank, era_text, log, i) if bank and (i > 0 or first_ok) else None
             budget = AI_BUDGET if size[1] > size[0] else AI_BUDGET_LONG
-            if size[1] > size[0] and _library_first(channel):
-                budget = LIBRARY_FIRST_BUDGET
+            if size[1] > size[0]:
+                budget = LIBRARY_FIRST_BUDGET if _library_first(channel) else _style(channel).get("drawn") or budget
             # mythology Shorts keep drawing (stock photos are modern); a long video has a budget in every era
             lib_first = not got and budget > 0 and drawn >= budget and i > 0 and (era != "ancient" or long_)
             if capped and not got:                 # (a picture of the last version, `got`, costs no drawing)
@@ -2523,6 +2527,10 @@ AI_MARK = "aiscene:"
 # Shorts with no AI picture all passed the gate (median 152 YouTube views vs 78.5 for mostly-AI ones, small n).
 # Fewer drawings per Short leave more of the day's picture supply for the other channels.
 LIBRARY_FIRST_BUDGET = 1
+
+
+def _style(channel: dict | None) -> dict:
+    return (channel or {}).get("style") or {}
 
 
 def _library_first(channel: dict | None) -> bool:
@@ -3366,7 +3374,7 @@ def render(channel: dict, script: dict, out_dir: Path, fmt: str = "short", log=p
                 trans if j == 0 else "cut", [],      # no mid-shot snap zooms (owner 13 Nov: zoom in/out looked awful)
                 focus=(0.5, 0.45),
                 crop_zoom=1.0 if j == 1 and second else vis.get("crop_zoom", 1.0) * zoom_j,
-                fx=anime_motion.pick(f"{b.get('see', '')} {b.get('narration', '')}")
+                fx=anime_motion.pick(f"{b.get('see', '')} {b.get('narration', '')}", style["anime_motion"])
                 if style.get("anime_motion") and "ai_scene" in str((second if j == 1 and second else vis).get("source", ""))
                 else "",
                 offset=(s0 - st) if (is_clip and kind_j == "video") else 0.0))

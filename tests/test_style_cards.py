@@ -35,4 +35,4 @@ def test_the_writer_prompt_carries_the_card():
             return {"title": "T", "beats": [{"narration": "A line."}], "hashtags": []}, type("R", (), {"provider": "x"})()
     ch = next(c for c in channels() if c["id"] == "deep_blue_files")
     story.write_script(Brain(), ch, "Deep sea sounds", "short")
-    assert "CHANNEL STYLE CARD" in seen["prompt"] and "submarine log" in seen["prompt"]
+    assert "CHANNEL STYLE CARD" in seen["prompt"] and "a funny friend" in seen["prompt"]

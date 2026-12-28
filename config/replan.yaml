@@ -748,3 +748,77 @@ requests:
     note: "remake: a true story from the article Press Your Luck scandal. Line 1 is a statement that names Michael Larson, his ice cream truck and the TV game show Press Your Luck. Every figure, year and name stands as the article gives it. He first saw the show in November 1983, bought a videocassette recorder and found that the lights moved in five patterns. In May 1984 he flew to Hollywood and bought his dress shirt at a thrift store for $0.65. The $110,237 he won is said in one whole sentence near the end. CBS found no evidence of cheating. The last line is about the check that CBS mailed him. Every line tells something new and says only what the article says. Two people react to each other in most scenes."
   - id: "2026-12-28-brain-snack-new-look"
     redo: [1227_0500_brain_snack_short, 1228_2345_brain_snack_short, 1227_1030_brain_snack_short, 1227_1430_brain_snack_short, 1227_1830_brain_snack_short, 1229_0630_brain_snack_short, 1229_1030_brain_snack_short]
+  - id: "2026-12-28-paused-channels-keep-no-open-slots"
+    set:
+      1228_0830_picture_abhi_baaki_hai_short: *off
+      1225_1230_cricket_ke_kisse_short: *off
+      1228_1230_picture_abhi_baaki_hai_short: *off
+      1222_1230_cricket_ke_kisse_short: *off
+      1224_1230_itihaas_ke_raaz_short: *off
+      1228_1900_picture_abhi_baaki_hai_short: *off
+      1228_2100_picture_abhi_baaki_hai_short: *off
+      1229_0430_picture_abhi_baaki_hai_short: *off
+      1229_0830_picture_abhi_baaki_hai_short: *off
+      1229_1230_picture_abhi_baaki_hai_short: *off
+      1229_1900_picture_abhi_baaki_hai_short: *off
+      1229_2100_picture_abhi_baaki_hai_short: *off
+      1230_0430_picture_abhi_baaki_hai_short: *off
+      1230_1230_picture_abhi_baaki_hai_short: *off
+      1230_1800_picture_abhi_baaki_hai_short: *off
+      1230_1900_picture_abhi_baaki_hai_short: *off
+      1230_2100_picture_abhi_baaki_hai_short: *off
+      1231_0430_picture_abhi_baaki_hai_short: *off
+      1231_0830_picture_abhi_baaki_hai_short: *off
+      1231_1230_picture_abhi_baaki_hai_short: *off
+      1231_1900_picture_abhi_baaki_hai_short: *off
+      1231_2100_picture_abhi_baaki_hai_short: *off
+      0101_0430_picture_abhi_baaki_hai_short: *off
+      0101_0830_picture_abhi_baaki_hai_short: *off
+      0101_1230_picture_abhi_baaki_hai_short: *off
+      0101_1900_picture_abhi_baaki_hai_short: *off
+      0101_2100_picture_abhi_baaki_hai_short: *off
+      0102_0430_picture_abhi_baaki_hai_short: *off
+      0102_1230_picture_abhi_baaki_hai_short: *off
+      0102_1800_picture_abhi_baaki_hai_short: *off
+      0102_1900_picture_abhi_baaki_hai_short: *off
+      0102_2100_picture_abhi_baaki_hai_short: *off
+      0103_0430_picture_abhi_baaki_hai_short: *off
+      0103_0830_picture_abhi_baaki_hai_short: *off
+      0103_1230_picture_abhi_baaki_hai_short: *off
+      0103_1900_picture_abhi_baaki_hai_short: *off
+      0103_2100_picture_abhi_baaki_hai_short: *off
+  - id: "2026-12-28-panic-fact-take-back"
+    replace_scheduled: true
+    redo: [1228_1030_brain_snack_short]
+    note: a fact video; the channel shows only animations
+  - id: "2026-12-28-panic-fact-parked"
+    set:
+      1228_1030_brain_snack_short: *parked
+  - id: "2026-12-28-two-loophole-stories"
+    set:
+      1229_2230_money_cheat_codes_short:
+        status: planned
+        topic: "Jerry and Marge Selbee: the retired couple who found a loophole in the lottery and won $26 million"
+        angle: "In 2003 Jerry Selbee, 64, who had sold his shop and retired in Evart, Michigan, read a lottery brochure in a convenience store. In less than two minutes he saw that the game had a flaw: whoever bought enough tickets would make a profit. He bought tickets for $3,600 and won $6,300, then spent $8,000 and won almost $16,000. He and his wife Marge started a company that did nothing but play the lottery, and friends and family bought shares for $500. Later they drove 14 hours to Massachusetts for tickets and kept every ticket in plastic tubs in their barn. A film was made about them."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: null
+        error: null
+      0101_2230_money_cheat_codes_short:
+        status: planned
+        topic: "Samuel Brannan: the shopkeeper who got rich in the Gold Rush by selling pans"
+        angle: "In 1848 Samuel Brannan owned the only store between San Francisco and the gold fields. He bought up all the picks, shovels and pans he could find, then ran up and down the streets of San Francisco shouting: Gold! Gold on the American River! He had paid 20 cents for each pan and sold them for $15, and made $36,000 in nine weeks. He became California's first millionaire. In the end he died poor."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: null
+        error: null
