@@ -6,16 +6,46 @@
   callers keep their raise_for_status() / status checks.
 - POST is never retried here: an upload or a Telegram message must not be sent twice.
 - It calls requests.<method> at call time, so tests that replace requests.get keep working.
+
+Every requests connection of the program also shares one loaded list of trusted certificates (_Adapter). requests loads
+the list for each new connection, after the line is open: 3 s on the PC, over 10 s on a busy one, and the other side
+hung up ("EOF occurred in violation of protocol", 25 lost rounds of the PC maker by 28 Dec).
 """
 from __future__ import annotations
 
+import ssl
 import time
+from functools import lru_cache
 
 import requests
+from requests.adapters import DEFAULT_CA_BUNDLE_PATH, HTTPAdapter
 
 RETRY_STATUS = {429, 500, 502, 503, 504}
 WAITS = (2.0, 5.0, 12.0)
 SAFE = {"get", "head", "put", "delete"}
+
+
+@lru_cache(maxsize=1)
+def _trusted():
+    return ssl.create_default_context(cafile=DEFAULT_CA_BUNDLE_PATH)
+
+
+class _Adapter(HTTPAdapter):
+    """Connections with the normal certificate check use the shared list; any other `verify` or `cert` stays as it was."""
+
+    def build_connection_pool_key_attributes(self, request, verify, cert=None):
+        host, pool = super().build_connection_pool_key_attributes(request, verify, cert)
+        if verify is True and not cert:
+            pool["ssl_context"] = _trusted()
+        return host, pool
+
+    def cert_verify(self, conn, url, verify, cert):
+        super().cert_verify(conn, url, verify, cert)
+        if verify is True and not cert:
+            conn.ca_certs = None
+
+
+requests.adapters.HTTPAdapter = requests.sessions.HTTPAdapter = _Adapter
 
 
 def _retry_after(resp) -> float | None:

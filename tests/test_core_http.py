@@ -1,7 +1,11 @@
 """engine.core.http: one retry policy for safe network calls; POST never repeats."""
+import ssl
+from types import SimpleNamespace
+
 import pytest
 import requests
 
+from engine.core import http
 from engine.core.http import _Http
 
 
@@ -67,3 +71,17 @@ def test_kaggle_never_starts_for_the_business(monkeypatch):
     monkeypatch.delenv("KAGGLE_PERSONAL_TEST", raising=False)
     with pytest.raises(kaggle_gpu.KaggleNotAllowed):
         kaggle_gpu.start()
+
+
+def test_connections_share_one_certificate_list_and_a_special_check_keeps_its_own():
+    request = requests.Request("GET", "https://example.com/x").prepare()
+    first, second = (requests.Session().get_adapter("https://example.com") for _ in range(2))
+    shared = first.build_connection_pool_key_attributes(request, True)[1]["ssl_context"]
+    assert shared is second.build_connection_pool_key_attributes(request, True)[1]["ssl_context"]
+    assert shared.verify_mode == ssl.CERT_REQUIRED and shared.check_hostname and shared.get_ca_certs()
+    assert not any("ssl_context" in first.build_connection_pool_key_attributes(request, v)[1] for v in (False, "own.pem"))
+    pool = SimpleNamespace(ca_certs="old", ca_cert_dir=None, cert_reqs=None)
+    first.cert_verify(pool, "https://example.com", True, None)
+    assert pool.ca_certs is None and pool.cert_reqs == "CERT_REQUIRED"
+    first.cert_verify(pool, "https://example.com", http.DEFAULT_CA_BUNDLE_PATH, None)
+    assert pool.ca_certs == http.DEFAULT_CA_BUNDLE_PATH
