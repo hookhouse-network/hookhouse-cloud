@@ -938,3 +938,7 @@ requests:
         attempts: 0
         retry_at: 1798480200
         error: null
+  - id: "2026-12-29-pepsi-exact-numbers"
+    set:
+      1229_0500_money_cheat_codes_short:
+        note: "The article's own numbers, one to a line: the ad showed the jet for 7 million points; the jet was valued at 37.4 million dollars; a point could be bought for 10 cents; five investors lent him 700,000 dollars; the check was for 700,008 dollars and 50 cents, with 10 dollars for shipping and handling in it. Pepsi refused the offer, so he never spent or lost the money: he offered it, he mailed a check. The story goes in order: the ad with the jet, the points for 10 cents each, the five investors, the check, the refusal, the lawsuit, the judge, the new ad. What the ad showed is told at the start, never after the check. The last line is the new ad: the jet for 700 million points and the words Just kidding."

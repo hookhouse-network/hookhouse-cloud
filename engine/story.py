@@ -83,7 +83,8 @@ STEP 3 - BEATS (the structure top story Shorts use in 2026).
   vary in length AND shape: some are a short punch or a fragment, most are one plain sentence, some carry a detail in
   a longer line; mix in a question, a quote or an aside. Never three beats in a row of the same length or the same
   opening. Simple spoken words, active verbs.
-- Exact numbers, names, dates. Compare big numbers with things people know.
+- Exact numbers, names, dates. A line with a number says only what the article says about that number: a mood, a joke
+  or a detail of your own beside it costs the whole line. A comparison with something people know gets its own line.
 - Length: {words}, {beats} beats.
 - MrBeast rule: beat 1 delivers the title's promise in its own words and says the title's key words (people search
   them and YouTube reads the narration); the thumbnail's subject is the picture of beat 1.

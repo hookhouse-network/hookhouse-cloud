@@ -340,6 +340,9 @@ def _font_css(th: dict) -> str:
     return "\n".join(out)
 
 
+PATIENCE_MS = 180_000
+
+
 def _launch(pw):
     """Installed Chrome, then Edge, then Playwright's own build, then any older Playwright build on this PC (a
     Playwright update can leave its browser out of date)."""
@@ -380,6 +383,7 @@ def render(template: str, data: dict, theme: dict, size: tuple[int, int], second
             browser = _launch(pw)
             try:
                 page = browser.new_page(viewport={"width": w, "height": h})
+                page.set_default_timeout(PATIENCE_MS)
                 page.goto(page_file.as_uri())
                 page.evaluate("window.ready")
                 for k in range(n):

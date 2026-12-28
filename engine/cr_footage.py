@@ -198,8 +198,9 @@ def _seen() -> dict:
 
 
 def pc_job(store, log=print, reader=read_page) -> int:
-    """For every picked (not yet joined) Content Rewards campaign: once the owner has joined, send its footage links."""
-    from . import db
+    """For every picked (not yet joined) Content Rewards campaign: once the owner has joined, send its footage links.
+    Pages of ended campaigns, and of those whose clips are never cut (weekly.clips_left), are not opened."""
+    from . import db, weekly
     from .cloud import media
     if not chrome_up():
         return 0
@@ -219,6 +220,9 @@ def pc_job(store, log=print, reader=read_page) -> int:
     for c in (more | picked).values():
         wait = TOP_UP_EVERY_S if c["id"] in more else CHECK_EVERY_S
         if "contentrewards.com" not in str(c.get("url")) or time.time() - seen.get(c["id"], 0) < wait:
+            continue
+        c = {**c, **(db.get_campaign(db.connect(), c["id"]) or {})}
+        if c.get("status") == "ended" or not (c.get("own_work") or weekly.clips_left(c["id"])):
             continue
         seen[c["id"]] = time.time()
         try:

@@ -273,6 +273,7 @@ def record(channel: dict, scenes: list[tuple[dict, float]], size: tuple[int, int
         browser = html_scene._launch(pw)
         try:
             page = browser.new_page(viewport={"width": w, "height": h})
+            page.set_default_timeout(html_scene.PATIENCE_MS)
             errors: list[str] = []
             page.on("pageerror", lambda e: errors.append(str(e)[:160]))
             for i, (scene, seconds) in enumerate(scenes):

@@ -543,7 +543,9 @@ def test_footage_of_a_campaign_that_pays_only_from_more_views_than_we_reach_is_n
     pay = {"cpm_usd": 1.5, "min_payout_usd": 5}                                  # 3,333 views on one clip
     monkeypatch.setattr(db, "get_campaign", lambda conn, cid: {"id": cid, **pay})
     assert weekly.next_source("stream_clips", []) is None and not campaign_auto._footage_left()
-    pay["min_payout_usd"] = 0.5                                                  # 333 views
+    pay["joined_by"] = "owner (Telegram Confirm)"
+    assert weekly.next_source("stream_clips", [])["source"] == "asset:a.mp4"
+    pay.update(joined_by="system", min_payout_usd=0.5)                           # 333 views
     assert weekly.next_source("stream_clips", [])["source"] == "asset:a.mp4" and campaign_auto._footage_left()["camp"] == 2
 
 

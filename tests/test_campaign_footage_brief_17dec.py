@@ -306,6 +306,22 @@ def test_a_joined_campaign_whose_footage_is_all_cut_gets_more(tmp_path, monkeypa
     assert cr_footage.pc_job(store, quiet) == 0
 
 
+def test_pages_of_campaigns_that_are_never_cut_are_not_opened(tmp_path, monkeypatch):
+    from engine import db
+    conn, opened = db.connect(tmp_path / "t.db"), []
+    dear, url = {"cpm_usd": 1.0, "min_payout_usd": 5}, "https://contentrewards.com/c/campaigns/1"
+    for cid, more in (("dear", dear), ("cheap", {"cpm_usd": 1.0, "min_payout_usd": 0.4}), ("mine", {**dear, "own_work": True}),
+                      ("owners", {**dear, "joined_by": "owner (Telegram Confirm)"})):
+        db.save_campaign(conn, {"id": cid, "name": cid, "status": "picked", "url": url, **more})
+    db.save_campaign(conn, {"id": "over", "name": "over", "status": "ended", "url": url})
+    monkeypatch.setattr(db, "connect", lambda *a, **k: conn)
+    monkeypatch.setattr(cr_footage, "SEEN", tmp_path / "seen.json")
+    monkeypatch.setattr(cr_footage, "chrome_up", lambda: True)
+    monkeypatch.setattr(cr_footage, "watched", lambda: [{"id": "over", "url": url}, {"id": "new", "url": url}])
+    monkeypatch.setattr(cr_footage, "check", lambda c, reader: opened.append(c["id"]) or {})
+    assert cr_footage.pc_job(None, lambda *a: None) == 0 and sorted(opened) == ["cheap", "mine", "new", "owners"]
+
+
 def test_a_huge_file_does_not_hide_the_ones_after_it(tmp_path, monkeypatch):
     monkeypatch.setattr(zipstream, "CHUNK", 1000)
     blob = _zip([("huge.mov", bytes(range(256)) * 200), ("small.mp4", b"ok" * 200)])
