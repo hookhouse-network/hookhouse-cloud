@@ -12,10 +12,9 @@ earns_from: [youtube_ads, dubbing]
 schedule: {shorts_per_day: 1, long_per_week: 0}   # 4 Dec: long videos paused (0 of 29 story longs posted in 3 weeks; each try took the PC 4.5-8 h + half a day's cloud pictures); the Itihaas saga proves long videos first; 1 = back on
 voice: {engine: kokoro, id: af_sarah, backup: {engine: kokoro, id: af_heart}}
 style:
-  ai_style: "photoreal 3D render like a big-budget ocean documentary, the subject large and sharp in the frame, soft lamp light from the front, black-blue water around it, fine skin detail, no logos, no text"
+  ai_style: "photoreal 3D render like a big-budget ocean documentary, the subject large, sharp and brightly lit from the front, clear glowing blue water with soft light rays all around it, fine skin detail, no logos, no text"
   anime_motion: sea
-  clips: false
-  drawn: 13
+  only_subject: true
   palette: ["#021820", "#00B4D8", "#E6FAFF"]
   caption_color: "#FFFFFF"
   highlight_color: "#00D1FF"

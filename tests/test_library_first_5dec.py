@@ -48,9 +48,9 @@ def test_a_channel_can_draw_every_scene_and_do_without_library_clips(monkeypatch
     photo = {"kind": "image", "path": "p.jpg", "source": "pixabay"}
     calls, used = _setup(monkeypatch, drawn=8, photo=photo)
     assert _visual(used, "clutch_tales")["source"] == "pixabay"
-    assert _visual(used, "deep_blue_files", style={"drawn": 13})["source"] == "ai_scene_flux"
+    assert _visual(used, "deep_blue_files", style={"only_subject": True})["source"] == "ai_scene_flux"
     assert storyboard.clips_on({"id": "deep_blue_files"})
-    assert not storyboard.clips_on({"id": "deep_blue_files", "style": {"clips": False}})
+    assert not storyboard.clips_on({"id": "deep_blue_files", "style": {"only_subject": True}})
 
 
 def test_cosmos_draws_less_and_its_mission_words_reach_nasa():

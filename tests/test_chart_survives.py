@@ -38,6 +38,25 @@ def test_the_writers_chart_survives_the_storyboard():
     assert [b[0]["visual"], b[2]["visual"], b[3]["visual"]] == ["scene", "scene", "photo"]   # the rest as before
 
 
+def test_the_first_shot_of_a_short_is_drawn():
+    for kind in ("number", "clip", "real"):
+        sc = _script()
+        sc["beats"][0]["chart"] = DEPTH
+        assert storyboard.plan(Brain([kind, "number", "scene", "real"]), sc, CH, log=lambda *a: None)
+        assert sc["beats"][0]["visual"] == "scene" and "chart" not in sc["beats"][0] and sc["beats"][0]["see"] == "shot 1"
+        assert sc["beats"][1]["visual"] == "chart"
+
+
+def test_a_channel_that_shows_only_its_subject_has_no_charts_and_cards_between():
+    sc = dict(_script(), grounded=["Barreleye", "Fish"])
+    sc["beats"][3]["query"] = "strange fish"
+    ch = dict(CH, style=dict(CH["style"], only_subject=True))
+    assert storyboard.plan(Brain(["scene", "number", "clip", "real"]), sc, ch, log=lambda *a: None)
+    b = sc["beats"]
+    assert [x["visual"] for x in b] == ["scene", "scene", "scene", "photo"] and "chart" not in b[1]
+    assert b[3]["query"] == "Barreleye"
+
+
 def test_up_to_three_charts_each_of_its_own_type(tmp_path, monkeypatch):
     from engine.media import html_scene
     made = []

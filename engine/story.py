@@ -483,9 +483,10 @@ def _prompt_query(prompt: str) -> str:
     return " ".join(words[:4])
 
 
-def _too_plain(path, strict: bool = False) -> bool:
+def _too_plain(path, strict: bool = False, drawn: bool = False) -> bool:
     """Mostly white / mostly black / no detail pictures make dead frames (audit 11 Nov: a near-black hook, white pages).
-    strict = the opening shot, which must be clearly readable."""
+    strict = the opening shot, which must be clearly readable. drawn = our own drawing: dark around it is fine as long
+    as the subject is lit (28 Dec: 87 of 900 drawings were framed small or swapped for a text card for dark water)."""
     try:
         import cv2
         img = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
@@ -501,6 +502,8 @@ def _too_plain(path, strict: bool = False) -> bool:
         g = cv2.resize(img, (96, 96)).astype(np.float32)
         dark, bright = float((g < 25).mean()), float((g > 235).mean())     # calibrated 11 Nov on real outputs:
         detail = float(np.abs(cv2.Laplacian(g, cv2.CV_32F)).mean())       # near-black space 0.74 dark, blank page
+        if drawn and float((g > 60).mean()) >= 0.05:
+            dark = 0.0
         if strict:                                                         # 0.70 bright; Nosferatu still 0.45 dark = ok
             return dark > 0.6 or bright > 0.4 or detail < 8
         return dark > 0.6 or bright > 0.55 or detail < 3
@@ -2280,7 +2283,7 @@ def find_beat_visual(beat: dict, seconds: float, palette: list[str], work: Path,
             got = storyboard.reuse(beat, bank, era_text, log, i) if bank and (i > 0 or first_ok) else None
             budget = AI_BUDGET if size[1] > size[0] else AI_BUDGET_LONG
             if size[1] > size[0]:
-                budget = LIBRARY_FIRST_BUDGET if _library_first(channel) else _style(channel).get("drawn") or budget
+                budget = LIBRARY_FIRST_BUDGET if _library_first(channel) else 0 if _style(channel).get("only_subject") else budget
             # mythology Shorts keep drawing (stock photos are modern); a long video has a budget in every era
             lib_first = not got and budget > 0 and drawn >= budget and i > 0 and (era != "ancient" or long_)
             if capped and not got:                 # (a picture of the last version, `got`, costs no drawing)
@@ -3207,7 +3210,8 @@ def render(channel: dict, script: dict, out_dir: Path, fmt: str = "short", log=p
         if (vis["kind"] == "video" and not vis.get("graphic") and i < 3 and _too_plain(vis.get("path"), strict=True)):
             log(f"  beat {i + 1}: clip too dark/plain for the opening seconds; replacing")
             vis = {"kind": "reuse"}
-        if vis["kind"] == "image" and not vis.get("graphic") and _too_plain(vis.get("path"), strict=(i == 0)):
+        if (vis["kind"] == "image" and not vis.get("graphic")
+                and _too_plain(vis.get("path"), strict=(i == 0), drawn=str(vis.get("source") or "").startswith("ai_"))):
             if i == 0:                             # the hook must be a strong, readable picture
                 log(f"  beat 1: picture too plain for the hook (blank / white page / near-black); replacing")
                 vis = {"kind": "reuse"}
@@ -3331,7 +3335,8 @@ def render(channel: dict, script: dict, out_dir: Path, fmt: str = "short", log=p
                                       (end - st) / 2, look.palette, work, len(beats), lang,
                                       style.get("ai_style") or style.get("mood", ""), used, size, log,
                                       era=style.get("visual_era", ""), channel=channel, said=b["narration"], bank=bank)
-            if second["kind"] != "image" or not second.get("path") or _too_plain(second["path"]) \
+            if second["kind"] != "image" or not second.get("path") \
+                    or _too_plain(second["path"], drawn=str(second.get("source") or "").startswith("ai_")) \
                     or (channel["id"] in NO_FACES and _big_face(second["path"])):
                 second = None
             log(f"  beat 1: second opening picture {'ready' if second else 'not found; one picture holds'}")

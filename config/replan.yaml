@@ -822,3 +822,19 @@ requests:
         attempts: 0
         retry_at: null
         error: null
+  - id: "2026-12-28-barreleye-from-its-own-article"
+    set:
+      1228_2230_deep_blue_files_short:
+        status: redo
+        topic: "Macropinna: the barreleye, the fish that looks up through its own see-through head"
+        angle: "The barreleye is a fish about 6 inches long that lives 2,000 to 2,600 feet down. Its head is a clear shield full of fluid. Through it you see its two green eyes, shaped like tubes, and even its brain. The two dark spots on its face that look like eyes are really its nose. The fish was discovered in 1939, but its clear head often collapses or is lost in nets. Everybody believed that the eyes could only look up. In 2008 scientists filmed living fish with diving robots and saw the eyes turn forward like binoculars when the fish spots food. It hangs nearly motionless in the water, looking up for the shadows of prey. It is believed to steal food from siphonophores, stinging animals that look like jellyfish, and the clear shield protects its eyes from the stings."
+        note: "Every spoken line stands in the article about this fish. The fish is whole, big and brightly lit in clear blue water. The clear part of its head is soft and flows into the brown skin of its cheeks. Its two green eyes sit inside the clear head and point up. The two dark spots at the front are its nose. It hangs level and nearly still."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: 1798445100
+        error: null

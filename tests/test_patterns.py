@@ -17,7 +17,8 @@ def test_rotation_rule_and_apply():
     n = len(yaml.safe_load(patterns.FILE.read_text(encoding="utf-8"))["patterns"])
     assert len(set(names[:n])) == n and names[n] == names[0]                  # every pattern once, then again
     assert patterns.pick("bloop_and_friends") is None and patterns.rule(None) == ""
-    p = patterns.pick("deep_blue_files")
+    assert patterns.pick("deep_blue_files") is None
+    p = patterns.pick("wild_instinct")
     assert p["name"] in patterns.rule(p) and "hook in the first second comes first" in patterns.rule(p)
     assert patterns.apply({"title": "T"}, p) == {"title": "T", "pattern": p["name"]}
     assert patterns.apply({"title": "T"}, None) == {"title": "T"}

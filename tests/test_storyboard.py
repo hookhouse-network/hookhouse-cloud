@@ -246,17 +246,31 @@ def test_a_short_batch_is_asked_again_and_a_failed_one_never_stops_the_others():
     assert any("asking again" in m for m in logs)
 
 
-CLIPS = {"bible": {}, "shots": [{"i": 1, "type": "clip", "see": "storm waves hit a ship", "query": "storm waves ship"},
-                                {"i": 2, "type": "clip", "see": "a dark wave rises"},
-                                {"i": 3, "type": "scene", "see": "the captain at the wheel"}]}
+CLIPS = {"bible": {}, "shots": [{"i": 1, "type": "clip", "see": "the captain at the wheel", "query": "captain wheel"},
+                                {"i": 2, "type": "clip", "see": "storm waves hit a ship", "query": "storm waves ship"},
+                                {"i": 3, "type": "clip", "see": "a dark wave rises"}]}
+
+
+def test_a_dark_drawing_with_a_lit_subject_is_not_plain(tmp_path):
+    import cv2
+    import numpy as np
+    from engine import story
+    im = np.full((1920, 1080, 3), 8, np.uint8)
+    cv2.imwrite(str(tmp_path / "black.jpg"), im)
+    for y in range(480, 1200, 60):
+        for x in range(200 + (y // 60 % 2) * 60, 880, 120):
+            im[y:y + 60, x:x + 60] = (120, 230, 200)
+    cv2.imwrite(str(tmp_path / "fish.jpg"), im)
+    assert story._too_plain(tmp_path / "fish.jpg", strict=True) and story._too_plain(tmp_path / "black.jpg", drawn=True)
+    assert not story._too_plain(tmp_path / "fish.jpg", strict=True, drawn=True)
 
 
 def test_a_clip_shot_searches_for_moving_footage():
     s = _script()
     assert sb.plan(FakeBrain(CLIPS), s, CH, log=lambda *a: None)
     b0, b1, b2 = s["beats"]
-    assert b0["visual"] == "footage" and b0["query"] == "storm waves ship"
-    assert b1["visual"] == "scene" and b2["visual"] == "scene"
+    assert b1["visual"] == "footage" and b1["query"] == "storm waves ship"
+    assert b0["visual"] == "scene" and b0["see"] == "the captain at the wheel" and b2["visual"] == "scene"
 
 
 @pytest.mark.parametrize("ch", [dict(CH, id="clutch_tales"), dict(CH, style={"visual_era": "ancient"})])

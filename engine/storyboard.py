@@ -120,6 +120,10 @@ LONG_OPENER_WORDS = 9
 OPENER_RULE = ('\nThe opening line is long, so shot 1 also has "see2" (same rules as "see"): the picture shown during the '
                'second half of that line: one close, telling detail of the same moment (hands, feet, gear, an object, a '
                'mark on the ground), never a face, with a clearly different subject and framing from "see".')
+FIRST_RULE = ('\nShot 1 decides whether anybody keeps watching. It is always a "scene": the story\'s main subject itself (the '
+              'animal, the person or the thing the first line names), alone and big in the middle of the picture, lit from the '
+              'front or sharp against bright light, in the very moment the first line speaks about. Never an empty place, a '
+              'symbol, a crowd, or somebody bent over in the dark.')
 CLIP_RULE = ('\nOne more type, "clip": a moving shot from a free stock-video library. Prefer it over "scene" for every beat '
              'such a library surely has on film: common animals, sea, waves, storms, sky, forest, city streets, traffic, '
              'crowds, hands at work, money, screens, machines, ships, rockets, buildings, ordinary people in ordinary '
@@ -298,11 +302,15 @@ def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chun
          photos: bool = False) -> bool:
     """Adds see/cast/shot/action to every beat and script['bible']. One writer call per 40 beats. False = no plan
     (the old picture search runs unchanged). photos: every shot will be a real library photo (PHOTO_PLAN + PHOTO_RULE);
-    the planner's search words replace the beat's query, so the library is searched for the photo that is checked."""
+    the planner's search words replace the beat's query, so the library is searched for the photo that is checked.
+    style only_subject: the story's subject is drawn in every shot (no charts, number cards or library clips between);
+    its one real photo is searched by the title of the story's own article.
+    The first shot of a Short is always drawn, never a number card, a chart or a library picture."""
     beats = script.get("beats") or []
     if not beats or all(b.get("see") for b in beats):
         return bool(beats)
     style = channel.get("style") or {}
+    only = bool(style.get("only_subject")) and not photos
     bible = dict(script.get("bible") or {})
     t0 = time.time()
     from .human_story import speaker as _speaker
@@ -315,13 +323,15 @@ def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chun
         prompt = (PHOTO_PLAN if photos else PLAN_PROMPT).format(
             channel=channel.get("name", channel["id"]), fmt=fmt, title=script.get("title", ""),
             lang=channel.get("language", "en"), era=style.get("visual_era") or "from the story", rules=_rules(channel),
-            beats=lines, max_numbers=max(1, round(len(part) * (0.12 if fmt == "short" else 0.06))))
+            beats=lines, max_numbers=0 if only else max(1, round(len(part) * (0.12 if fmt == "short" else 0.06))))
         if photos:
             prompt += PHOTO_RULE
         elif clips_on(channel):
             prompt += CLIP_RULE
         opener2 = fmt == "short" and not photos and start == 0 \
             and len(str(part[0].get("narration", "")).split()) > LONG_OPENER_WORDS
+        if fmt == "short" and not photos and start == 0:
+            prompt += FIRST_RULE
         if opener2:
             prompt += OPENER_RULE
         # 30 Nov: a Deep Blue long got 64 of 123 shots planned (a batch came back short) and one failed batch used to
@@ -363,6 +373,12 @@ def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chun
             if who and who in (bible.get("cast") or {}) and who not in b["cast"]:
                 b["cast"].append(who)
             b["shot"] = s.get("type") if s.get("type") in TYPES else "scene"
+            first = fmt == "short" and not photos and start + k == 0
+            if only or first:
+                b.pop("chart", None)
+                b["shot"] = "real" if b["shot"] == "real" and not first and script.get("grounded") else "scene"
+                if b["shot"] == "real":
+                    b["query"] = str(script["grounded"][0])
             if b["shot"] == "clip":
                 words = re.sub(r"\s+", " ", str(s.get("query") or "")).strip()
                 if words and clips_on(channel):
@@ -410,7 +426,7 @@ def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chun
 def clips_on(channel: dict) -> bool:
     from .story import NO_FACES
     style = channel.get("style") or {}
-    return channel.get("id") not in NO_FACES and style.get("visual_era") != "ancient" and style.get("clips", True)
+    return channel.get("id") not in NO_FACES and style.get("visual_era") != "ancient" and not style.get("only_subject")
 
 
 def prompt_for(beat: dict, bible: dict, style: dict, people: bool = True) -> str:

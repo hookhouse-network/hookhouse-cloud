@@ -16,4 +16,4 @@ patterns:
     shape: "two people or sides face the same moment and choose differently; cut between them; one choice decides the ending"
   - name: hidden in plain sight
     shape: "show something the viewer has seen many times; plant small clues; the reveal shows it was there all along"
-skip: [bloop_and_friends, brain_snack, hot_take_hq, stream_clips]     # kids, games and clips have their own formats
+skip: [bloop_and_friends, brain_snack, hot_take_hq, stream_clips, clutch_tales, money_cheat_codes, deep_blue_files]     # kids, games and clips have their own formats

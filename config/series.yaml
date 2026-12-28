@@ -10,14 +10,12 @@ unsolved_after_dark:
   - {name: "Cold Case Files", promise: "a real unsolved case and the one clue that never fit", hashtag: "#ColdCaseFiles"}
   - {name: "Vanished", promise: "a real person or place that disappeared without a trace, and the theories that still divide people", hashtag: "#Vanished"}
 clutch_tales:
-  - {name: "Final Seconds", promise: "the last seconds of a real game that decided everything, told like a movie", hashtag: "#FinalSeconds"}
-  - {name: "Comeback Files", promise: "a real comeback nobody believed possible, and the moment it turned", hashtag: "#ComebackFiles"}
+  - {name: "Clutch Moments", promise: "one true moment in sport that people still talk about: who stood there, what was at stake and what really happened", hashtag: "#ClutchMoments"}
 ending_decoded:
   - {name: "Ending Decoded", promise: "what a famous film's final scene really means, proven with details from the film", hashtag: "#EndingDecoded"}
   - {name: "Hidden in Plain Sight", promise: "one detail most viewers miss on the first watch, and why it changes the story", hashtag: "#HiddenInPlainSight"}
 money_cheat_codes:
-  - {name: "Cheat Code", promise: "one money rule rich people and companies use, explained in plain words with a real example", hashtag: "#CheatCode"}
-  - {name: "How They Make Money", promise: "how a famous company, app or AI tool really earns its money", hashtag: "#HowTheyMakeMoney"}
+  - {name: "Cheat Code", promise: "the true story of one person who got rich, or lost it all, with one clever move, told from their side", hashtag: "#CheatCode"}
 itihaas_ke_raaz:
   - {name: "Raaz Ki Baat", promise: "ek sachcha raaz Bharat ke itihaas ya pauranik kahaniyon se, jo bahut kam log jaante hain", hashtag: "#RaazKiBaat"}
   - {name: "Ankahi Kahaani", promise: "ek mashhoor kahaani ka woh hissa jo aksar nahi sunaya jaata", hashtag: "#AnkahiKahaani"}
@@ -31,8 +29,7 @@ cosmos_unboxed:
   - {name: "Space Mysteries", promise: "a real unanswered question about space and what scientists actually know", hashtag: "#SpaceMysteries"}
   - {name: "Mission Files", promise: "a real space mission and the moment it almost failed", hashtag: "#MissionFiles"}
 deep_blue_files:
-  - {name: "Deep File", promise: "a real mystery from the deep ocean, from creatures to strange sounds", hashtag: "#DeepFile"}
-  - {name: "Shipwreck Stories", promise: "the true story of a famous wreck and what was found on the seabed", hashtag: "#ShipwreckStories"}
+  - {name: "Deep File", promise: "one strange animal of the deep sea, or one famous wreck or dive, and the oddest true thing about it", hashtag: "#DeepFile"}
 wild_instinct:
   - {name: "Survival Mode", promise: "how one real animal survives something that should be impossible", hashtag: "#SurvivalMode"}
   - {name: "Animal Superpowers", promise: "a real animal ability that sounds made up but is proven", hashtag: "#AnimalSuperpowers"}
