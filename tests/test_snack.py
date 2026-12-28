@@ -227,15 +227,55 @@ def test_one_ball_wakes_the_crowd_and_it_becomes_the_picture(monkeypatch):
     assert max(repeat_ratio(a, b) for i, a in enumerate(titles) for b in titles[i + 1:]) < 0.8
 
 
+def test_every_bounce_cuts_more_strings_and_frees_the_picture(monkeypatch):
+    from engine.snack import strings
+    from engine.uniq import repeat_ratio
+    spec = maker.new_spec("strings", [], seed=3)
+    assert spec["shape"] in multiply.PICTURES and spec["times"] in strings.BOUNCES
+    for times in strings.BOUNCES:
+        one = dict(spec, times=times)
+        way = strings.plan(one)
+        starts, ball, done = [t for t, _ in way["hits"]], way["ball"], int(way["t_done"] * 60) + 1
+        assert strings.cuts(one)[:3] == [1, times, times ** 2] and len(starts) == len(strings.cuts(one))
+        assert starts[0] < 0.5 and max(b - a for a, b in zip(starts, starts[1:])) < 2.6 and 14 < way["total"] < 24
+        assert (np.diff(way["cut"]) >= 0).all() and way["cut"][done - 2] < strings.H == way["cut"][done]
+        assert (ball[:done, 0] - ball[:done, 2]).min() > strings.LEFT and (ball[:done, 0] + ball[:done, 2]).max() < strings.RIGHT
+        assert (ball[:done - 1, 1] + ball[:done - 1, 2]).max() < strings.H + 1 and ball[done, 2] > 4 * ball[0, 2]
+
+    art = np.zeros((640, 640, 4), np.uint8)
+    art[...] = (40, 60, 220, 255)
+    monkeypatch.setattr(strings, "_emoji", lambda shape: art)
+    monkeypatch.setattr(strings, "BOUNCES", {3: 5})
+    monkeypatch.setattr(strings, "PITCH", 12)
+    spec["times"], frames = 3, []
+
+    class Sink:
+        def write(self, f):
+            frames.append(f[::4, ::4].copy())
+    info = strings.render(spec, Sink(), 10, log=lambda *_: None)
+    red = lambda f: int((np.abs(f.astype(int) - (40, 60, 220)).max(-1) <= 2).sum())
+    assert (frames[0] == frames[-1]).all() and len(frames) == int(round(info["total"] * 10))
+    assert red(frames[0]) < 200 and red(frames[int((info["t_done"] + 1.5) * 10)]) > 20000
+    assert info["last"] == 81 and info["strings"] == 121 and info["cover_at"] < info["t_done"] < info["total"]
+    mix = strings.soundtrack(info, spec)
+    assert abs(len(mix) - int(info["total"] * au.SR)) <= au.SR // 10 and np.isfinite(mix).all()
+
+    titles, shown = maker.titles_for(spec), maker.describe(spec, info)
+    assert not any(spec["shape"] in t.lower() for t in titles + [shown, maker.screen_hook(spec)])
+    assert all(maker.true_to(t, shown) and len(t) <= 80 for t in titles)
+    assert max(repeat_ratio(a, b) for i, a in enumerate(titles) for b in titles[i + 1:]) < 0.8
+    assert maker.screen_hook(spec) == "Every bounce cuts 3X MORE strings What is behind them?"
+
+
 def test_the_instagram_version_of_a_loop_keeps_its_full_length(tmp_path, monkeypatch):
     from engine import reels
     cuts = []
     monkeypatch.setattr(reels, "trimmed_variant", lambda src, out, trim: cuts.append(trim))
     monkeypatch.setattr(reels.ffmpeg, "run", lambda args: cuts.append("full"))
     monkeypatch.setattr(reels, "_cover_from", lambda *a: None)
-    for fmt in ("multiply", "gear", "swarm", "spiral"):
+    for fmt in ("multiply", "gear", "swarm", "strings", "spiral"):
         reels.snack_reel(tmp_path, {"snack_format": fmt, "title": "One small gear"}, {"id": "brain_snack"})
-    assert cuts == ["full", "full", "full", 0.35]
+    assert cuts == ["full", "full", "full", "full", 0.35]
 
 
 def test_every_scam_round_is_clear_and_the_voice_names_the_right_card():

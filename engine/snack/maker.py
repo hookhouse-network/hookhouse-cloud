@@ -10,12 +10,14 @@ Formats (research: Report 1, Brain Snack specs):
   spot      "Only one text is real" two scams and a real message, about 25 s, only for a campaign
   gear      "The growing gear" crushes balls until it fits its ring, seamless loop, about 36 s
   swarm     "One ball vs 9,999" the crowd wakes up and becomes a picture, seamless loop, about 20 s
+  strings   "Every bounce cuts 3X more" strings; the ball grows, a picture appears behind them, seamless loop, about 18 s
 """
 from __future__ import annotations
 
 import json
 import random
 import time
+from importlib import import_module
 from pathlib import Path
 
 import cv2
@@ -27,8 +29,8 @@ from . import audio as au
 from .encode import FrameWriter, mux
 
 HISTORY = ROOT / "data" / "snack_history.json"
-FORMATS = ["spiral", "multiply", "versus", "ladder", "readfast", "colorsort", "spot", "gear", "swarm"]
-READY = {"spiral", "multiply", "versus", "ladder", "readfast", "gear", "swarm"}
+FORMATS = ["spiral", "multiply", "versus", "ladder", "readfast", "colorsort", "spot", "gear", "swarm", "strings"]
+READY = {"spiral", "multiply", "versus", "ladder", "readfast", "gear", "swarm", "strings"}
 PC_FORMATS = {"colorsort"}          # HyperFrames formats (P3r, S3): only where HyperFrames is installed (the PC)
 
 
@@ -182,6 +184,9 @@ def new_spec(fmt: str, history: list[dict], seed: int) -> dict:
                         palette=rng.randrange(len(PALETTES)))
         elif fmt == "swarm":
             spec.update(shape=new_shape(rng, fmt, history), palette=rng.randrange(len(PALETTES)))
+        elif fmt == "strings":
+            from .strings import BOUNCES
+            spec.update(shape=new_shape(rng, fmt, history), times=rng.choice(list(BOUNCES)), palette=rng.randrange(len(PALETTES)))
         elif fmt == "versus":
             from .versus import pick_pair
             spec.update(pair="|".join(pick_pair(spec["seed"])))
@@ -203,36 +208,12 @@ def render_spec(spec: dict, out_dir: Path, brain=None, channel: dict | None = No
     work.mkdir(parents=True, exist_ok=True)
     silent = work / "anim.mp4"
     fmt = spec["format"]
-    if fmt == "spiral":
-        from . import spiral
+    if fmt in ("spiral", "multiply", "versus", "gear", "swarm", "strings"):
+        sim = import_module(f"{__package__}.{fmt}")
         fps = 60
         with FrameWriter(silent, fps, (1080, 1920)) as w:
-            info = spiral.render(spec, w, fps, log=log)
-        mix = spiral.soundtrack(info, spec)
-    elif fmt == "multiply":
-        from . import multiply
-        fps = 60
-        with FrameWriter(silent, fps, (1080, 1920)) as w:
-            info = multiply.render(spec, w, fps, log=log)
-        mix = multiply.soundtrack(info, spec)
-    elif fmt == "gear":
-        from . import gear
-        fps = 60
-        with FrameWriter(silent, fps, (1080, 1920)) as w:
-            info = gear.render(spec, w, fps, log=log)
-        mix = gear.soundtrack(info, spec)
-    elif fmt == "swarm":
-        from . import swarm
-        fps = 60
-        with FrameWriter(silent, fps, (1080, 1920)) as w:
-            info = swarm.render(spec, w, fps, log=log)
-        mix = swarm.soundtrack(info, spec)
-    elif fmt == "versus":
-        from . import versus
-        fps = 60
-        with FrameWriter(silent, fps, (1080, 1920)) as w:
-            info = versus.render(spec, w, fps, log=log)
-        mix = versus.soundtrack(info, spec)
+            info = sim.render(spec, w, fps, log=log)
+        mix = sim.soundtrack(info, spec)
     elif fmt == "ladder":
         from . import ladder
         if brain is None:
@@ -302,6 +283,10 @@ def titles_for(spec: dict) -> list[str]:
     if fmt == "swarm":
         return ["One ball wakes up 9,999 others 😳", "Guess the picture before the balls finish it 👀",
                 "What do 10,000 balls turn into? 🤔", "It starts with a single touch… 🤯", "Watch the grey crowd come alive 😌"]
+    if fmt == "strings":
+        k = spec["times"]
+        return [f"Every bounce cuts {k}X more strings… guess the last number 😳", f"{k}X more strings every bounce: what is behind them? 👀",
+                f"The ball grows and cuts {k}X more every time 🤯", "What do the strings hide? Wait for the last cut 🧵"]
     if fmt == "spiral" and spec.get("shape"):
         return [f"Which try reaches the {spec['shape']}? 😭", f"Can the ball get to the {spec['shape']}? 🧠",
                 f"The last try goes for the {spec['shape']} 😳"]
@@ -343,12 +328,14 @@ CTA = {
     "spot": ("Which one did you pick? 👇",),
     "gear": ("How many balls did you think it would crush? 👇",),
     "swarm": ("When did you know what it was? 👇",),
+    "strings": ("Which number did you guess for the last bounce? 👇",),
 }
 MADE_WITH = {   # the description's "how it was made" line (true per format)
     "colorsort": "Animated from scratch in code, no AI. Every note is played by a swap.",
     "spot": "Two of these texts are scams. The names and web addresses in them are made up.",
     "gear": "Simulated and rendered from scratch with our own physics engine. Every note is a crushed ball.",
     "swarm": "10,000 balls, simulated and rendered from scratch with our own physics engine.",
+    "strings": "Simulated and rendered from scratch with our own physics engine; in the big layers one drawn string stands for many.",
 }
 CTA_DEFAULT = ("Which rule should we try next? 👇",)
 CAP_S_TEXT = "9-second"           # spiral.CAP_S: the per-try clock the viewer sees
@@ -436,6 +423,15 @@ def describe(spec: dict, info: dict) -> str:
                 f"runs from 1 to 10,000 and the crowd swirls to climbing notes. At {_mmss(info.get('t_form'))} they all flow into "
                 f"a picture, from the bottom up; at {_mmss(info.get('t_done'))} it is complete with a chord and the answer appears "
                 f"in words. Then one touch turns every ball grey again, so the Short loops. {total:.0f} s.")
+    if fmt == "strings":
+        line1, line2 = screen_lines(spec)
+        return (f"0:00 Big words on screen: \"{line1}\" and \"{line2}\" over a frame full of tight, colourful strings. A small "
+                f"glowing ball drops and cuts 1 string; every bounce cuts {spec['times']} times as many as the one before, the ball "
+                f"grows each time and a big counter shows the number. The cut strings whip back, swing down and hang on both sides "
+                f"like curtains, each cut runs up the scale like a harp, and behind the strings a picture appears bit by bit. Before "
+                f"the last bounce the counter shows a question mark; at {_mmss(info.get('t_done'))} the ball rips through "
+                f"{info.get('last', 0):,} strings at once and the whole picture is free with a chord. Then all strings fly back to "
+                f"their places, so the Short loops. {total:.0f} s.")
     if fmt == "colorsort" and spec.get("shape"):
         from .colorsort import hook_for
         return (f"0:00 Big words on screen: \"{hook_for(spec)}\" over a picture cut into {info.get('tiles')} shuffled "
@@ -453,15 +449,14 @@ def describe(spec: dict, info: dict) -> str:
 
 
 def screen_lines(spec: dict) -> tuple[str, str]:
-    from . import gear, multiply, spiral, swarm
-    return {"spiral": spiral, "multiply": multiply, "gear": gear, "swarm": swarm}[spec["format"]].hook_lines(spec)
+    return import_module(f"{__package__}.{spec['format']}").hook_lines(spec)
 
 
 def screen_hook(spec: dict) -> str:
     """The words on screen at 0:00, for the potential judge's 'HOOK / FIRST LINE' (22 Nov: it was given the title,
     e.g. 'Venus vs. Birthday: Food Edition', instead of what the viewer meets first)."""
     fmt = spec["format"]
-    if fmt in ("spiral", "multiply", "gear", "swarm"):
+    if fmt in ("spiral", "multiply", "gear", "swarm", "strings"):
         return " ".join(screen_lines(spec))
     if fmt == "versus":
         a, b = str(spec.get("pair", "Red|Blue")).split("|")
