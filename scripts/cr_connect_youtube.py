@@ -81,8 +81,8 @@ async def main(channel: str) -> None:
                           return [b.checked, r.x + 12, r.y + r.height / 2, b.getAttribute('aria-label') || ''];
                         })""") or []
                         say(f"  boxes: {[(c, n[:30]) for c, _, _, n in boxes]}")
-                        for checked, x, y, _ in boxes:
-                            if not checked:
+                        for i, (_, x, y, _) in enumerate(boxes):
+                            if not await p.js(f"document.querySelectorAll('input[type=checkbox]')[{i}].checked"):
                                 for k in ("mouseMoved", "mousePressed", "mouseReleased"):
                                     await p.cmd("Input.dispatchMouseEvent", {"type": k, "x": x, "y": y,
                                                                              "button": "left", "clickCount": 1})

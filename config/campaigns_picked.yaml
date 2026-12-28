@@ -37,21 +37,21 @@ campaigns:
       Coach RAC is Robert Anthony Cruz, an outfielder who wears shirt number 15 with RAC on the back. A player with another
       number or name is not Coach RAC: never say Coach RAC does what another player does.
   - id: legit-check-real-vs-fake-videos-up-to-20
-    status: eligible
+    status: ended
     own_work: true
     platforms: [youtube]
     fit: OK
     score: 99
-    fit_reasons: ["I make original videos about real and fake shoes; it pays $1.50 per 1,000 views, from 2,000 views on"]
+    fit_reasons: ["Out: it pays only from 2,000 views on a video; 1 of 137 of our Shorts got that many"]
   - id: defencenet-stop-scams-before-they-start
-    status: eligible
+    status: ended
     own_work: true
     platforms: [youtube, instagram]
     fit: OK
     score: 100
     pool_usd: 1000
     drain_at: "2027-01-18T14:00:00Z"
-    fit_reasons: ["My first choice: a shared pool, and nobody had an approved video on 27 Dec. The full rules open only after joining."]
+    fit_reasons: ["Out: a clip counts from 2,500 views, a creator from 7,000 with at most 3 clips; 1 of 137 of our Shorts passed 2,000"]
   - id: topps-pool-campaign
     name: "Topps Pool Campaign"
     brand: Topps

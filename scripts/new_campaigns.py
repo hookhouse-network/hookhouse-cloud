@@ -2,9 +2,9 @@
 
     python scripts/new_campaigns.py [days]          default 2: the campaigns that started in the last 2 days
 
-Prints what we could do without a face, on YouTube or Instagram, cheapest entry first: shared pools, then the campaigns that
-pay from the fewest views. Reads one page every 2 seconds, changes nothing. A page never shows a pool's minimum: only the
-brief does, and it opens after joining."""
+Prints what we could do without a face, on YouTube or Instagram, the fewest views needed first. Reads one page every 2
+seconds, changes nothing. A pool has its own minimum, for one clip and for all clips of a creator; its brief, which opens
+after joining, can ask for more."""
 from __future__ import annotations
 
 import json
@@ -33,19 +33,19 @@ def record(html: str) -> dict | None:
         except ValueError:
             continue
         if isinstance(found, dict) and "payoutType" in found and "payouts" in found:
-            return found
+            return found | {k: int(v) for k, v in re.findall(r'"(minClipViews|minCreatorViews)":(\d+)', body)}
     return None
 
 
 def views_needed(rec: dict) -> dict[str, float | None]:
-    """Platform -> views on one video before it pays anything (0 for a pool, None when the page does not say)."""
+    """Platform -> views on one video before it pays anything (None when the page does not say)."""
     out = {}
     for p in rec["payouts"]:
         if p.get("platform") not in OURS:
             continue
         least, rate = p.get("minPayoutCents") or 0, p.get("rateCents") or rec.get("cpmMinRateCents") or 0
         known = rec["payoutType"] != "cpm" or not least or rate
-        out[p["platform"]] = max(p.get("minViews") or 0, least / rate * 1000 if least and rate else 0) if known else None
+        out[p["platform"]] = max(p.get("minViews") or 0, rec.get("minClipViews") or 0, least / rate * 1000 if least and rate else 0) if known else None
     return out
 
 
@@ -80,9 +80,10 @@ def main(days: float) -> None:
             else:
                 good.append(rec)
     print(f"{len(ids)} pages changed, {len(good)} new ones for us; left out: {out}")
-    for rec in sorted(good, key=lambda r: (r["payoutType"] != "pool", min(v if v is not None else 1e9 for v in views_needed(r).values()))):
+    for rec in sorted(good, key=lambda r: min(v if v is not None else 1e9 for v in views_needed(r).values())):
         m = rec.get("metrics") or {}
-        pays = (f"pool of ${rec['budgetCents'] / 100:,.0f}, {(m.get('poolSplit') or {}).get('creatorCount') or 0} joined"
+        pays = (f"pool of ${rec['budgetCents'] / 100:,.0f}, {(m.get('poolSplit') or {}).get('creatorCount') or 0} joined, "
+                f"counts from {rec.get('minClipViews') or 0:,} views a clip and {rec.get('minCreatorViews') or 0:,} in all"
                 if rec["payoutType"] == "pool" else ", ".join(f"{k} from {'?' if v is None else f'{v:,.0f}'} views" for k, v in views_needed(rec).items())
                 + f", ${(rec.get('cpmMinRateCents') or rec.get('primaryPayoutCents') or 0) / 100:g} per 1,000")
         print(f"\n{rec['name']} ({rec.get('organizationName')}) | {'/'.join(rec['contentTypes'])} | {pays} | "

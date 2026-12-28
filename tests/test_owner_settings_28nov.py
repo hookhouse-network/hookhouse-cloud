@@ -37,9 +37,9 @@ def test_current_reads_the_merged_value():
 
 
 def test_a_question_to_the_owner_is_off_until_they_say_yes(state):
-    assert os_.current("connect_brain_snack", {"settings": {}}) == "off"
-    os_.choose("connect_brain_snack", "on")
-    assert os_.current("connect_brain_snack", {"settings": os_.apply({}, "settings")}) == "on"
+    assert os_.current("delete_two_old_shorts", {"settings": {}}) == "off"
+    os_.choose("delete_two_old_shorts", "on")
+    assert os_.current("delete_two_old_shorts", {"settings": os_.apply({}, "settings")}) == "on"
 
 
 def test_telegram_settings_menu_and_choice(state, monkeypatch):

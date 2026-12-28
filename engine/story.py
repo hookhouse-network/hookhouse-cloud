@@ -977,8 +977,10 @@ The article, the only source:
 {notes}
 A line that only links, sums up or comments is fine: leave it out of your answer. A line that invents a detail (what
 somebody wore, looked like, felt, thought, said or did, or what a crowd, a place or a thing did) gets a new line in its
-place: one plain spoken sentence in the language of the story, about as long as the old one, that tells what the article
-tells about this moment. It fits between its neighbours and says nothing that another line says already.
+place: one plain spoken sentence in everyday words, in the language of the story and no longer than the old one, that
+tells what the article tells about this moment: something that happened, was said or was counted. Never a definition,
+another name for the subject, or only who took part. At the end of the story it tells how things ended. It fits between
+its neighbours and says nothing that another line says already.
 "proof": the words of the article that show the new line is true, copied exactly (at least 5 words).
 Return JSON only: {{"lines": [{{"old": "the old line, copied exactly", "new": "...", "proof": "..."}}]}}"""
 
