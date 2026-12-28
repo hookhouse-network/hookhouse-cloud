@@ -88,6 +88,9 @@ def test_toon_scene_shows_only_what_is_said():
     assert toon.check(dict(base, sign="500 billion"), line)["sign"] == ""
     quote = dict(base, actors=[{"role": "boss", "act": "talk", "say": "We cheated everyone"}])
     assert toon.check(quote, line)["actors"][0]["say"] == ""
+    said = {x: toon.check(dict(base, actors=[{"role": "boss", "act": "talk", "say": x}]), line)["actors"][0]["say"]
+            for x in ("spending", "one hundred billion", "100 billion dollars?", "Data centers!")}
+    assert list(said.values()) == ["", "", "100 billion dollars?", "Data centers!"]
     assert toon.check(dict(base, place="moon base"), line) is None
     priced = toon.check(dict(base, sign="2.99", actors=[{"role": "boss", "act": "talk", "say": "2.99"}]), "It costs $2.99.")
     assert priced["sign"] == "$2.99" and priced["actors"][0]["say"] == ""
@@ -169,6 +172,21 @@ def test_toon_line_without_a_scene_carries_on_the_one_before():
     assert {tuple(a["look"] for a in s["actors"]) for s in scenes} == {(1, 0)}
 
 
+def test_toon_has_at_most_three_bubbles():
+    from engine.media import toon
+    lines = [f"Who took box {n}?" for n in range(1, 7)]
+
+    class Brain:
+        routes = {"script": [], "writer": []}
+
+        def ask_json(self, *_a, **_k):
+            return {"scenes": [{"i": i, "place": ("shop", "home")[i % 2], "props": ["box"], "actors": [
+                {"role": "seller", "act": "talk", "say": x}, {"role": "customer", "act": "shock"}]} for i, x in enumerate(lines)]}, None
+    script = {"beats": [{"narration": x} for x in lines]}
+    assert toon.plan(Brain(), script, log=lambda *_: None)
+    assert [b["toon"]["actors"][0]["say"] for b in script["beats"]] == [*lines[:3], "", "", ""]
+
+
 def test_toon_signs_write_big_numbers_with_commas():
     from engine.media import toon
     assert toon._figures("1253000 MILES") == "1,253,000 MILES" and toon._figures("3140 dollars") == "$3,140"
@@ -187,17 +205,22 @@ def test_toon_prices_have_their_sign_also_when_the_line_says_them_in_words():
     line = "Seven million points cost just seven hundred thousand dollars in 1996."
     assert [sign(x, line) for x in ("7,000,000", "700,000", "1996")] == ["7,000,000", "$700,000", "1996"]
     assert sign("3 TRIES", "He spent $3,600 in three tries.") == "3 TRIES" and sign("3140 dollars", "It cost 3,140 dollars.") == "$3,140"
+    assert sign("6,300", "He doubled down, buying 3,600 dollars in tickets and winning 6,300.") == "$6,300"
+    assert sign("16,000", "Then he bet 8,000 dollars and won almost 16,000.") == "$16,000"
+    line = "He paid 35 dollars for 500 cards in 1971, and got 90 by 1996."
+    assert [sign(x, line) for x in ("35", "500 CARDS", "1971", "90", "1996")] == ["$35", "500 CARDS", "1971", "90", "1996"]
+    assert sign("16,000", "He won almost 16,000 games.") == "16,000"
 
 
 def test_the_scene_planner_knows_what_looks_and_roles_mean():
     from engine.media import toon
     text = toon.PROMPT.format(places="", roles="", acts="", moods="", props="", title="t", lines="l")
-    assert "she or her has look 2 or 3" in text and "professor" in text and "hard hat" in text
+    assert "she or her has look 2, 3 or 6" in text and "professor" in text and "worker and engineer wear a hard hat" in text
     page = (Path(toon.__file__).parent / "scenes" / "toon.html").read_text(encoding="utf-8")
     import re
     assert not [p for p in toon.PROPS if not re.search(rf"\b{p}\(\) \{{", page)]
     cuts = re.findall(r'cut: "(\w+)"', page.split("const LOOKS")[1].split("];")[0])
-    assert cuts == ["short", "curly", "long", "bun", "short", "short"]
+    assert cuts == ["short", "curly", "long", "bun", "short", "short", "long", "short"] and len(cuts) == toon.LOOKS
 
 
 def test_a_carried_thing_does_not_stand_on_the_floor_a_second_time():

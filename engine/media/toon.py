@@ -13,7 +13,7 @@ from . import ffmpeg as ff
 from . import html_scene
 
 PLACES = ("street", "city", "shop", "restaurant", "office", "home", "factory", "power_plant", "data_center", "bank", "field", "stage",
-          "airport", "court", "harbour", "prison")
+          "airport", "court", "harbour", "prison", "school")
 OUTDOORS = ("street", "city", "factory", "power_plant", "bank", "field", "harbour")
 ROLES = ("boss", "worker", "engineer", "seller", "banker", "scientist", "customer", "gamer", "person")
 ACTS = ("stand", "talk", "point", "think", "shock", "cheer", "sad", "wave", "walk", "run", "type", "write", "phone", "carry")
@@ -31,7 +31,8 @@ BEFORE = {"airport": "harbour", "power_plant": "factory", "data_center": "office
 EVENTS = ("", "money_rain", "sparks", "blackout", "shrink", "slim", "snow")
 TIMES = ("day", "sunset", "night")
 FPS = 20
-LOOKS = 6
+LOOKS = 8
+BUBBLES = 3
 
 WRITER_RULE = (
     "CARTOON STORY: this video is an acted cartoon. Tell it through ordinary people (a seller, a boss, a worker, a "
@@ -45,15 +46,16 @@ A viewer with the sound off must understand the line from the scene.
 
 Allowed values only:
 year: the year in which the line happens, as a number; a line keeps the year of the line before until the story moves on
-place: {places}
+place: {places} (school is a classroom)
 time: day | sunset | night
 actors: 0 to 3, each {{"role": one of {roles}, "act": one of {acts}, "mood": one of {moods}, "look": 0-5, "say": ""}}
-role: boss wears a suit (a founder, manager, professor, lawyer or official); worker wears a hard hat and a vest (only someone who
-  builds or repairs); seller wears an apron; person and customer wear everyday clothes (a student, a driver, a visitor)
+role: boss wears a suit (a founder, manager, professor, lawyer or official); worker and engineer wear a hard hat and a vest (only
+  someone who builds or repairs); seller wears an apron; person and customer wear everyday clothes (a student, a driver, a visitor)
 look: 0 light skin, short brown hair | 1 brown skin, short curly hair | 2 light skin, long ginger hair | 3 tan skin, black
-  hair in a bun | 4 dark skin, short black hair | 5 light skin, short grey hair.
-  Someone the story calls she or her has look 2 or 3; he or him has 0, 1, 4 or 5. The actor who stands for a real person
-  has the look closest to how that person really looked
+  hair in a bun | 4 dark skin, short black hair | 5 light skin, short grey hair | 6 light skin, long grey hair | 7 dark skin,
+  short grey hair.
+  Someone the story calls she or her has look 2, 3 or 6; he or him has 0, 1, 4, 5 or 7. Someone old or retired has grey hair.
+  The actor who stands for a real person has the look closest to how that person really looked
 props: 0 to 2 of {props}. An actor with act "carry" needs "hold": the prop the line is about.
 crowd: 0, or 4 to 8 people behind the actors; crowd_act: stand | cheer | shock | sad
 event: "" | money_rain | sparks | blackout | shrink (the first prop gets smaller while we watch) | slim (it
@@ -72,8 +74,9 @@ Rules:
   only for parcels.
 - A line where something gets smaller or is cut has the event shrink, with that thing as the first prop.
 - A sign on about half of the lines. A number on a sign must be spoken in that line.
-- "say" is a speech bubble of at most 5 words taken from the line, on at most 3 lines. Never put words in the mouth of
-  a real person or company.
+- "say" is what an actor calls out at this moment: a question or an exclamation of at most 4 words taken from the line, with
+  its ? or ! ("Flights for life?"), on at most 3 lines; empty everywhere else. Never put words in the mouth of a real person
+  or company.
 - Never name an actor after a real person.
 
 Title: {title}
@@ -105,10 +108,18 @@ _AMOUNT = re.compile(rf"([$€£₹])\s?(\d[\d,.]*(?:[\s-]+(?:{'|'.join(html_sce
                      rf"\b((?:(?:{_NUMBER}|\d[\d,.]*)[\s-]+)+)dollars?\b", re.I)
 
 
+_NEXT_AMOUNT = re.compile(r"\b(?:w[io]n\w*|spen\w+|paid|pay\w*|earn\w*|made|got|los[te]\w*|cost\w*|worth|sold|bet|for|to)\s+"
+                          r"(?:\w+\s+)?(\d[\d,]*\d)(?=\s*(?:[.!?;,]|and\b|$))", re.I)
+
+
 def _priced(words: str, narration: str) -> str:
-    """A price on screen has its currency sign, also when the line says it in words ("two hundred thousand dollars")."""
+    """A price on screen has its currency sign, also when the line says it in words ("two hundred thousand dollars") or
+    names the currency only once ("he bet 8,000 dollars and won almost 16,000")."""
     signs = {n: m[1] or "$" for m in _AMOUNT.finditer(narration)
              for x in [m[2] or m[3]] for n in (*html_scene._numbers(x), *html_scene._word_runs(x))}
+    for x in _NEXT_AMOUNT.findall(narration) if signs else ():
+        if "," in x or not 1500 <= int(x) <= 2100:
+            signs.setdefault(html_scene._numbers(x)[0], next(iter(signs.values())))
 
     def price(m):
         sign = signs.get(next(iter(html_scene._numbers(m[1])), None))
@@ -180,7 +191,7 @@ def check(scene, narration: str, seed: int = 0) -> dict | None:
         actors.append({"role": _then(_one(a.get("role"), ROLES, "person"), year), "act": "talk" if act == "carry" and not hold else act,
                        "mood": _one(a.get("mood"), MOODS, "calm"), "flip": k > 0,
                        "look": look % LOOKS if isinstance(look, int) else k, "hold": hold,
-                       "say": say if say and len(say.split()) <= 5 and _said(say, narration) else ""})
+                       "say": say if say[-1:] in ("?", "!") and len(say.split()) <= 5 and _said(say, narration) else ""})
     sign = _figures(_priced(_spelled(str(scene.get("sign") or "").strip(), narration), narration))
     for a in actors:
         a["say"] = "" if _tokens(a["say"]) == _tokens(sign) else _priced(a["say"], narration)
@@ -255,6 +266,9 @@ def plan(brain, script: dict, log=print) -> bool:
         except Exception as e:  # noqa: BLE001
             log(f"  cartoon: second plan failed ({type(e).__name__}); keeping the first")
     same_people([scenes[i] for i in range(len(beats))])
+    for s in [s for _, s in sorted(scenes.items()) if any(a["say"] for a in s["actors"])][BUBBLES:]:
+        for a in s["actors"]:
+            a["say"] = ""
     for i, b in enumerate(beats):
         b["toon"], b["see"] = scenes[i], describe(scenes[i])
         b["visual"], b["chart"] = "toon", None
