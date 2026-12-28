@@ -616,7 +616,7 @@ def _due_to_make(kinds: set | None, skip: set, connected_only: bool = False,
     # clip slot goes first; campaigns pay only while they run and their footage goes stale in days
     clip_first = {d[1]["id"] for d in due if live(d[1]) and _clip_slot(d[1])}
     quick = {d[1]["id"] for d in due if outage_ok and live(d[1]) and _quick_make(d[1])}
-    due.sort(key=lambda x: (x[1]["status"] != "redo", x[1]["id"] not in clip_first, x[1]["id"] not in quick,
+    due.sort(key=lambda x: (x[1]["id"] not in clip_first, x[1]["id"] not in quick,
                             not live(x[1]), recent.get(x[1]["channel"], 0), x[1]["publish_at"]))
     clips = [d for d in due if d[1]["id"] in clip_first or d[1]["id"] in quick]
     seen, fair = set(), []                                 # one per channel first, then the rest

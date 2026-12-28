@@ -1,6 +1,6 @@
-"""25 Nov shadow day (P2): 40 shadow picks, only 20 the same. The PC makes remakes first, then a connected channel's
-campaign clip, then channels that can post; the queue went by deadline alone (it would hand out 1126_0500_stream_clips
-while the PC made the 1121 remake). job_for now carries the PC's order."""
+"""25 Nov shadow day (P2): 40 shadow picks, only 20 the same. The PC makes a connected channel's campaign clip first,
+then channels that can post; the queue went by deadline alone. job_for now carries the PC's order. Since 29 Dec a
+remake goes by its slot like every other video: four remakes for the next evening had pushed back both morning videos."""
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -15,8 +15,7 @@ NOW = datetime(2026, 11, 25, 10, 0, tzinfo=timezone.utc)
 def world(monkeypatch):
     monkeypatch.setattr(autopilot, "_when", lambda it: NOW + timedelta(hours=it["h"]))
     facts = {}
-    monkeypatch.setattr(sched, "order_hints", lambda it: {"redo": it.get("status") == "redo",
-                                                          "clip": facts.get(it["id"], {}).get("clip", False),
+    monkeypatch.setattr(sched, "order_hints", lambda it: {"clip": facts.get(it["id"], {}).get("clip", False),
                                                           "live": facts.get(it["id"], {}).get("live", True)})
     return facts
 
@@ -32,13 +31,13 @@ def test_the_queue_hands_out_what_the_pc_makes_first(world):
     items = [_it("1124_0500_brain_snack_short", 2),                       # due soon, ordinary
              _it("1124_0500_unsolved_after_dark_short", 1),               # sooner, but its channel can't post
              _it("1126_0500_stream_clips_short", 30),                     # a campaign clip slot
-             _it("1121_0500_clutch_tales_short", -90, "redo")]            # a remake
+             _it("1124_2230_clutch_tales_short", 20, "redo")]             # a remake for the evening
     jobs = [sched.job_for("s", it, now) for it in items]
-    assert sched.queue_pick(jobs, now) == "1121_0500_clutch_tales_short"
-    jobs = [j for j in jobs if "clutch" not in j["key"]]
     assert sched.queue_pick(jobs, now) == "1126_0500_stream_clips_short"
     jobs = [j for j in jobs if "stream" not in j["key"]]
     assert sched.queue_pick(jobs, now) == "1124_0500_brain_snack_short"   # a live channel before an earlier idle one
+    jobs = [j for j in jobs if "snack" not in j["key"]]
+    assert sched.queue_pick(jobs, now) == "1124_2230_clutch_tales_short"
 
 
 def test_a_slot_that_becomes_a_clip_gets_a_new_key(world):
@@ -51,24 +50,25 @@ def test_a_slot_that_becomes_a_clip_gets_a_new_key(world):
 
 def test_order_hints_never_raise_on_an_unknown_channel():
     h = sched.order_hints({"id": "z", "status": "planned", "channel": "no_such_channel_zz"})
-    assert h["redo"] is False and h["clip"] is False and isinstance(h["live"], bool)
+    assert h["clip"] is False and isinstance(h["live"], bool)
 
 
-def test_several_remakes_come_out_in_slot_order(world):
-    """26 Nov shadow: three remakes due at once came out in enqueue order; the PC takes them by slot time."""
+def test_remakes_and_new_videos_come_out_in_slot_order(world):
     now = NOW.timestamp()
-    jobs = [sched.job_for("s", _it("1121_0630_stream_clips_short", -90, "redo"), now + 120),
-            sched.job_for("s", _it("1121_0100_stream_clips_short", -95, "redo"), now + 60),
-            sched.job_for("s", _it("1121_0500_stream_clips_short", -92, "redo"), now)]
-    assert sched.queue_pick(jobs, now) == "1121_0100_stream_clips_short"
+    jobs = [sched.job_for("s", it, now) for it in (_it("1126_0100_a_short", 9, "redo"), _it("1125_2230_b_short", 6),
+                                                   _it("1125_2345_c_short", 7, "redo"))]
+    order = []
+    while jobs:
+        order.append(sched.queue_pick(jobs, now))
+        jobs = [j for j in jobs if sched.item_of(j["key"]) != order[-1]]
+    assert order == ["1125_2230_b_short", "1125_2345_c_short", "1126_0100_a_short"]
 
 
 def test_a_same_slot_tie_goes_to_the_channel_with_fewer_recent_videos(monkeypatch):
     """26 Nov shadow: 1127_0500 Deep Blue vs Unsolved: the PC gave the turn to the channel with fewer recent videos."""
     monkeypatch.setattr(autopilot, "_when", lambda it: NOW + timedelta(hours=it["h"]))
     recent = {"busy": 3, "quiet": 0}
-    monkeypatch.setattr(sched, "order_hints", lambda it: {"redo": False, "clip": False, "live": True,
-                                                          "recent": recent[it["channel"]]})
+    monkeypatch.setattr(sched, "order_hints", lambda it: {"clip": False, "live": True, "recent": recent[it["channel"]]})
     now = NOW.timestamp()
     a = dict(_it("1127_0500_busy_short", 20), channel="busy")
     b = dict(_it("1127_0500_quiet_short", 20), channel="quiet")
@@ -88,7 +88,7 @@ def test_a_quick_high_view_video_goes_before_a_long_drawing_job(monkeypatch):
     from engine.cloud import runner
     monkeypatch.setattr(autopilot, "_when", lambda it: NOW + timedelta(hours=it["h"]))
     monkeypatch.setattr(sched, "order_hints", lambda it: {
-        "redo": False, "clip": False, "live": True, "quick": "snack" in it["id"], "recent": 9 if "snack" in it["id"] else 0})
+        "clip": False, "live": True, "quick": "snack" in it["id"], "recent": 9 if "snack" in it["id"] else 0})
     now = NOW.timestamp()
     jobs = [sched.job_for("s", it, now) for it in (_it("1125_1200_cricket_ke_kisse_short", 2), _it("1125_1800_brain_snack_short", 8))]
     assert sched.queue_pick(jobs, now) == "1125_1800_brain_snack_short"

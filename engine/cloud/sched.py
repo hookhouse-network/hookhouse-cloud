@@ -100,16 +100,11 @@ def job_for(start: str, it: dict, now: float) -> dict:
     # (gate, approval and one remake still fit) with an honest estimate.
     target = when - (LONG_LEAD_S if long_ else 0)
     cls, deadline = (2 if late or target - now >= 24 * 3600 else 1), (now + 24 * 3600 if late else target)
-    # 25 Nov shadow day (40 picks, 20 the same): the PC makes remakes first, then a connected channel's campaign clip
-    # (campaigns pay only while they run), then channels that can post; the queue went by deadline alone and handed
-    # out 1126_0500_stream_clips while the PC made the 1121 remake. The queue now carries the same order.
+    # 25 Nov shadow day (40 picks, 20 the same): the PC makes a connected channel's campaign clip first (campaigns pay
+    # only while they run), then channels that can post; the queue went by deadline alone. Clips keep their slot
+    # order, shifted 15 days earlier so they stay ahead of everything else (slots lie within days of now)
     h = order_hints(it)
-    # 26 Nov shadow (15 of 26 the same): several remakes due at once came out in enqueue order (deadline "now - 1 h"
-    # at each enqueue) while the PC takes them by slot time; remakes and clips now keep their slot order, shifted
-    # 30 / 15 days earlier so they stay ahead of everything else (slots lie within days of now)
-    if h["redo"]:
-        cls, deadline = 1, when - 30 * 86400
-    elif h["clip"] and h["live"]:
+    if h["clip"] and h["live"]:
         cls, deadline, key = 1, when - 15 * 86400, key + ":clip"
     elif h.get("quick") and h["live"]:
         cls, deadline = 1, when - 7 * 86400
@@ -129,8 +124,8 @@ def job_for(start: str, it: dict, now: float) -> dict:
 
 
 def order_hints(it: dict) -> dict:
-    """The PC's own ordering facts for an item (runner._due_to_make): a remake, a campaign clip slot, a channel with a
-    connected account. A failed check never stops the queue: not a clip, counted as live."""
+    """The PC's own ordering facts for an item (runner._due_to_make): a campaign clip slot, a channel with a connected
+    account. A failed check never stops the queue: not a clip, counted as live."""
     from .. import autopilot
     from . import runner
     live = True
@@ -141,7 +136,7 @@ def order_hints(it: dict) -> dict:
         runner._log(f"queue order: connection check {it.get('id')}: {type(e).__name__}: {e}")
     clip = bool(it.get("channel")) and runner._clip_slot(it)
     n = recent_counts().get(it.get("channel"), 0)          # per allocated daily slot, as the PC counts (4 Dec)
-    return {"redo": it.get("status") == "redo", "clip": clip, "live": live,
+    return {"clip": clip, "live": live,
             "quick": bool(it.get("channel")) and runner._quick_make(it),
             "recent": n / runner._share(it["channel"]) if n and it.get("channel") else n}
 

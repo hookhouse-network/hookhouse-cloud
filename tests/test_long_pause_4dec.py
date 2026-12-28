@@ -85,7 +85,7 @@ def test_shorts_and_planned_scripts_are_never_joined():
 def test_a_long_video_is_queued_to_be_ready_half_a_day_early(monkeypatch):
     from engine.cloud import sched
     now = 1_800_000_000.0
-    monkeypatch.setattr(sched, "order_hints", lambda it: {"redo": False, "clip": False, "live": True, "recent": 0})
+    monkeypatch.setattr(sched, "order_hints", lambda it: {"clip": False, "live": True, "recent": 0})
     monkeypatch.setattr(autopilot, "_when", lambda it: datetime.fromtimestamp(now + it["h"] * 3600).astimezone())
     def long_in(h):
         return sched.job_for("s", {"id": "1205_1900_itihaas_ke_raaz_long", "kind": "long", "status": "planned",
