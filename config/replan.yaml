@@ -919,3 +919,22 @@ requests:
         attempts: 0
         retry_at: 1798480200
         error: null
+  - id: "2026-12-28-pepsi-story-again"
+    replace_scheduled: true
+    redo: [1229_0500_money_cheat_codes_short]
+    set:
+      1229_0500_money_cheat_codes_short:
+        status: redo
+        publish_at: "2026-12-29T22:30:00+05:30"
+        topic: "Leonard v. Pepsico: the student who ordered a fighter jet with Pepsi points"
+        angle: "In 1996 a Pepsi ad showed a Harrier jet for 7,000,000 Pepsi Points. The student John Leonard saw that points could be bought for 10 cents each. Five investors lent him the money, and he mailed 15 labels and a check for $700,008.50. Pepsi refused the offer and said the ad was a joke. He sued, and the judge sided with Pepsi. Then Pepsi showed the ad again: the jet now cost 700,000,000 points, with the words Just kidding."
+        note: "Pepsi refused the offer, so he never spent or lost the money: he offered it, he mailed a check. The story goes in order: the ad with the jet, the points for 10 cents each, the five investors, the check, the refusal, the lawsuit, the judge, the new ad. What the ad showed is told at the start, never after the check. The last line is the new ad: the jet for 700 million points and the words Just kidding."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: 1798480200
+        error: null
