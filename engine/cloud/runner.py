@@ -1130,7 +1130,7 @@ def _code_version(root: Path | None = None) -> str:
 RECYCLE_MB = 2500
 
 
-def _low_priority() -> None:
+def _low_priority(low: bool = True) -> None:
     if sys.platform.startswith("win"):
         import ctypes
         import subprocess
@@ -1138,7 +1138,17 @@ def _low_priority() -> None:
         k = ctypes.windll.kernel32
         k.GetCurrentProcess.restype = wintypes.HANDLE
         k.SetPriorityClass.argtypes = [wintypes.HANDLE, wintypes.DWORD]
-        k.SetPriorityClass(k.GetCurrentProcess(), subprocess.BELOW_NORMAL_PRIORITY_CLASS)
+        k.SetPriorityClass(k.GetCurrentProcess(),
+                           subprocess.BELOW_NORMAL_PRIORITY_CLASS if low else subprocess.NORMAL_PRIORITY_CLASS)
+
+
+def _give_way(every_s: float = 20) -> None:
+    """Low priority while someone works on this PC, normal priority while nobody does. Always at low priority the maker
+    got 13 seconds of processor time in half an hour beside the owner's idle programs, and its connections broke."""
+    from ..media.local_sd import cfg, idle_s
+    while True:
+        _low_priority(idle_s() < float(cfg()["idle_min"]) * 60)
+        time.sleep(every_s)
 
 
 def _memory_mb() -> int:
@@ -1175,7 +1185,7 @@ def helper(once: bool = False, every_s: int = 300, log=_log, videos_only: bool =
         + (" [videos only]" if videos_only else ""))
     started = _code_version()
     if not once:
-        _low_priority()
+        threading.Thread(target=_give_way, name="give-way", daemon=True).start()
     hb = None
     if not once:                                      # Phase 2: presence history + (later) claims from the scheduler
         from .sched import start_pc_heartbeat

@@ -7,7 +7,18 @@ from engine.cloud import runner
 
 @pytest.fixture(autouse=True)
 def _this_process_keeps_its_priority(monkeypatch):
-    monkeypatch.setattr(runner, "_low_priority", lambda: None)
+    monkeypatch.setattr(runner, "_give_way", lambda: None)
+
+
+def test_the_maker_gives_way_only_while_someone_works(monkeypatch, give_way=runner._give_way):
+    from engine.media import local_sd
+    idle, low = iter([5, 10_000]), []
+    monkeypatch.setattr(local_sd, "idle_s", lambda: next(idle))
+    monkeypatch.setattr(runner, "_low_priority", low.append)
+    monkeypatch.setattr(runner.time, "sleep", lambda s: None)
+    with pytest.raises(StopIteration):
+        give_way()
+    assert low == [True, False]
 
 
 def _repo(tmp_path, head="ref: refs/heads/main", main="abc123", packed=None):
