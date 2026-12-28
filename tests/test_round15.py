@@ -80,6 +80,31 @@ def test_voice_uses_the_rewrite(monkeypatch, tmp_path):
     assert seen == ["World War Two cost 4.5 billion dollars."]
 
 
+def test_the_voice_tells_when_each_word_is_said(monkeypatch, tmp_path):
+    import numpy as np
+    from engine.media import transcribe, voice
+    monkeypatch.setattr(voice, "CACHE", tmp_path / "cache")
+    tok = lambda text, a, b: type("T", (), {"text": text, "start_ts": a, "end_ts": b})()
+    sound = np.concatenate([np.zeros(4800), np.ones(19200) * 0.1]).astype("float32")
+    lines = {"He paid 35 dollars.": [tok("He", 0.2, 0.4), tok("paid", 0.4, 0.6), tok("thirty", 0.6, 0.7), tok("five", 0.7, 0.8),
+                                     tok("dollars", 0.8, 1.0), tok(".", 1.0, 1.0)], "Then he won.": [tok("Then", 0.2, 0.5), tok("he", 0.5, 0.6), tok("won", 0.6, 1.0)]}
+
+    class Pipe:
+        def __call__(self, text, **k):
+            return [type("R", (), {"audio": sound, "tokens": lines.get(text)})()]
+    monkeypatch.setattr(voice, "_pipeline", lambda code: Pipe())
+    wavs = [tmp_path / "voice_00.wav", tmp_path / "voice_01.wav"]
+    for _ in range(2):
+        for w, x in zip(wavs, lines):
+            assert round(voice.synthesize(x, w, "am_eric", "en", trim=True), 2) == 0.84
+        heard = transcribe.spoken(wavs, [0.15, 1.15])
+        words = transcribe.align_script(" ".join(lines), heard, 2.5)
+        assert [w.text for w in words] == "He paid 35 dollars. Then he won.".split()
+        assert [round(w.start, 2) for w in words] == [0.19, 0.39, 0.59, 0.79, 1.19, 1.49, 1.59]
+    voice.synthesize("Another voice.", wavs[1], "hm_psi", "hi", trim=True)
+    assert transcribe.spoken(wavs, [0.15, 1.15]) == []
+
+
 NARR = "In 2024 alone, the Mint lost $85.3 million making pennies, and ending them would save $56 million a year."
 
 

@@ -27,8 +27,8 @@ from .humanize import humanize_script, script_tells
 from .media import anime_motion, compose, ffmpeg, footage, sfx, stickers, visuals
 from .media.captions import BigText, HookStyle, Label, build_ass
 from .media.fonts import FONTS_DIR, caption_font, ensure_fonts, title_font
-from .media.transcribe import align_script, transcribe
-from .media.voice import synthesize, to_48k
+from .media.transcribe import align_script, spoken, transcribe
+from .media.voice import side_by_side, synthesize, to_48k
 
 FORMATS = {
     "short": {"size": (1080, 1920), "beats": "16-22", "words": "120-150 words (about 45-55 seconds)",
@@ -1035,6 +1035,60 @@ def true_details(brain, script: dict, log=print) -> dict:
     script["_fact_check"]["warnings"] = [w for w in warnings if not any(w.startswith(x) for x in new)]
     log(f"Details: {len(warned)} line(s) the article does not mention, {sum(map(bool, new.values()))} now tell what it "
         "says" + "".join(f"\n    '{old}' -> " + (f"'{line}'" if line else "cut") for old, line in new.items()))
+    return script
+
+
+TOPS = re.compile(r"\b(?:only|never|all|every\w*|always|nobody|no one|none|entire|whole|first|last|most|worst|(?:bigg|larg|small|tall"
+                  r"|long|fast|slow|rich|poor|old|young|high|low|deep|strong|great|short|heavi|rar|earli|cheap|hard|hott|cold|b)est)\b",
+                  re.I)
+
+TOPS_PROMPT = """A narrator tells a true story. These lines hold a strong word (only, first, largest, all, every, never):
+{lines}
+The article, the only source:
+{notes}
+For each line look up what the article says about the same thing. A line goes too far when it says "all of them" and the
+article says most of them, "the only one" and the article says that it is one, "the largest on Earth" and the article says
+the largest of its kind. Give back only the lines that go too far, each with
+"more": what the line claims beyond the article, in a few words;
+"proof": the words of the article about the same thing, copied exactly (at least 5 words);
+"new": the same line in the same words, changed just so far that it says no more than the article.
+A line that is right, a comparison, a joke, and a line about something the article does not tell: leave them out.
+Return JSON only: {{"lines": [{{"old": "the line, copied exactly", "more": "...", "proof": "...", "new": "..."}}]}}"""
+
+
+def no_further(brain, script: dict, log=print) -> dict:
+    """A line with a strong word says no more than the article. 29 Dec: "the only structure seen from space" (the
+    article: it can be seen from space), "released by 400 species all at once" (the majority of them) and "the largest
+    structure on Earth" (the biggest one made by living organisms) had passed the fact check. A new line stands only
+    when its quote is in the article, most of the old words are still there and the checker finds nothing against it."""
+    beats = script.get("beats") or []
+    lines = [" ".join(str(b.get("narration") or "").split()) for b in beats]
+    own = list(script.get("grounded") or [])
+    strong = [x for b, x in zip(beats, lines) if TOPS.search(x) and not b.get("chart")]
+    if brain is None or not own or not strong:
+        return script
+    try:
+        notes = wikipedia_summaries(own, focus=" ".join(strong), chars=12000)
+        data, _ = brain.ask_json("writer", TOPS_PROMPT.format(lines="\n".join(f"- {x}" for x in strong), notes=notes), temperature=0)
+        new = {}
+        for e in (data if isinstance(data, dict) else {}).get("lines") or []:
+            old, line, more = (" ".join(str((e if isinstance(e, dict) else {}).get(k) or "").split()) for k in ("old", "new", "more"))
+            was, now = ({w[:5] for w in _content_words(x)} for x in (old, line))
+            if old in strong and more and line != old and len(line.split()) <= len(old.split()) + 6 \
+                    and len(was & now) >= 0.6 * len(was) and _quoted(e.get("proof"), notes):
+                new[old] = line
+        fine, unmentioned, _ = _told(brain, script, list(new.values())) if new else ([], [], "")
+    except Exception as e:  # noqa: BLE001
+        log(f"Strong words: not checked ({type(e).__name__}: {str(e)[:80]})")
+        return script
+    new = {old: line for old, line in new.items() if line in fine or line in unmentioned}
+    if not new:
+        return script
+    script = copy.deepcopy(script)
+    for b, line in zip(script["beats"], lines):
+        if line in new:
+            b.update(narration=new[line], big_text="", label="", sub="", emphasis=[])
+    log("Strong words: no more than the article says" + "".join(f"\n    '{old}' -> '{line}'" for old, line in new.items()))
     return script
 
 
@@ -3135,9 +3189,15 @@ def render(channel: dict, script: dict, out_dir: Path, fmt: str = "short", log=p
                 google_failed.append(str(e))
                 log(f"  Google voice failed on beat {k + 1} ({str(e)[:120]}); Kokoro for this line")
         return synthesize(b["narration"], path, voice["id"], lang, speed=spd, pause_s=pause, trim=True)
+
+    def read_all(jobs: list[tuple]) -> list[float]:
+        if use_google or parler_raw or emo_raw:
+            return [read(*j) for j in jobs]
+        with side_by_side() as pool:
+            return list(pool.map(lambda j: read(*j), jobs))
     if target_wpm:                                       # calibrate on a few beats, then read everything at that speed
         sample = beats[:min(8, len(beats))]
-        secs = sum(read(i, b, work / f"cal_{i:02d}.wav", speed, 0.0) for i, b in enumerate(sample))
+        secs = sum(read_all([(i, b, work / f"cal_{i:02d}.wav", speed, 0.0) for i, b in enumerate(sample)]))
         n_words = sum(len(b["narration"].split()) for b in sample)
         secs += pz["base"] * len(sample) + 0.04 * len(sample)   # the real read adds a pause after every beat
         measured = n_words / max(secs, 0.1) * 60
@@ -3147,7 +3207,7 @@ def render(channel: dict, script: dict, out_dir: Path, fmt: str = "short", log=p
         log(f"  pace: {measured:.0f} wpm at speed {speed:.2f} -> speed {new:.2f} for {target_wpm} wpm (research target)")
         speed = new
     for attempt in range(2):
-        parts, durations = [], []
+        jobs = []
         for i, b in enumerate(beats):
             wav = work / f"voice_{i:02d}.wav"
             big = ("reveal", "twist")
@@ -3160,8 +3220,9 @@ def render(channel: dict, script: dict, out_dir: Path, fmt: str = "short", log=p
                 pause = max(pause, pz["after_question"])                # let the opening question land
             # a human narrator slows down for the big moment and leans in on twists (flat, even pacing = "AI voice")
             beat_speed = speed * {"reveal": 0.97, "twist": 0.98}.get(b.get("moment", "normal"), 1.0)
-            durations.append(read(i, b, wav, beat_speed, pause))
-            parts.append(sf.read(wav, dtype="float32")[0])
+            jobs.append((i, b, wav, beat_speed, pause))
+        durations = read_all(jobs)
+        parts = [sf.read(j[2], dtype="float32")[0] for j in jobs]
         if not target_wpm or attempt:
             break
         words_all = sum(len(b["narration"].split()) for b in beats)
@@ -3198,9 +3259,9 @@ def render(channel: dict, script: dict, out_dir: Path, fmt: str = "short", log=p
     starts = [lead_in + float(x) for x in np.cumsum([0.0] + durations[:-1])]
     total = lead_in + float(sum(durations)) + 0.5
 
-    # 2. Word timings (Whisper listens; the script keeps the spelling)
+    # 2. Word timings (the voice's own, else Whisper listens; the script keeps the spelling)
     log("Captions: aligning words")
-    heard = transcribe(narration, language=lang)
+    heard = spoken([work / f"voice_{i:02d}.wav" for i in range(len(beats))], starts) or transcribe(narration, language=lang)
     words = align_script(" ".join(b["narration"] for b in beats), heard, total)
     beat_words, k = [], 0
     for b in beats:
@@ -4144,7 +4205,7 @@ def make(brain, channel: dict, topic: str | None = None, fmt: str = "short", scr
         script = _write_fresh(brain, channel, topic, fmt, memory, log, plan)
         if fmt == "short":
             script = true_opening(brain, _judge_loop(brain, channel, script, topic, fmt, memory, log, plan), log)
-            script = told_once(brain, true_details(brain, script, log), log)
+            script = told_once(brain, no_further(brain, true_details(brain, script, log), log), log)
         if PHOTOS_ONLY_RULE in str(plan.get("extra") or ""):
             script[FOR_PHOTOS] = True                  # kept with the checkpoint: weekly.make_item resumes it as is
     else:

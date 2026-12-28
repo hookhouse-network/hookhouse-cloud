@@ -272,6 +272,33 @@ def test_an_invented_detail_gives_way_to_what_the_article_tells(monkeypatch):
     assert story.true_details(None, script) is script and story.true_details(Brain(), clean) is clean
 
 
+def test_a_strong_word_says_no_more_than_the_article(monkeypatch):
+    notes = "The reef can be seen from outer space and is the world's biggest single structure made by living organisms. Fish eat the eggs."
+    monkeypatch.setattr(story, "wikipedia_summaries", lambda titles, focus="", chars=9000, **k: notes)
+
+    def check(brain, script, known=None, **k):
+        known.update({story._claim_key(c): "" for c in script["claims"] if "Mars" not in c})
+        return {"problems": [], "warnings": []}
+    monkeypatch.setattr(story, "fact_check", check)
+    lines = ["Corals wait for the moon.", "This is the largest structure on Earth.", "There is so much snow the fish cannot eat it all.",
+             "It is the only structure seen from space.", "Nobody sees a bigger structure from Mars.", "Every coral waits."]
+    space, big = "The reef can be seen from outer space", "the world's biggest single structure made by living organisms"
+    offers = [(lines[1], "This is the largest structure made by living organisms.", "the whole Earth", big),
+              (lines[2], "The runoff makes massive algae grow.", "all", "Fish eat the eggs. The reef can"),
+              (lines[3], "It is a structure seen from space.", "the only one", space),
+              (lines[4], "Nobody sees a bigger living structure from Mars.", "Mars", big), (lines[5], "Some coral waits.", "every", "most corals wait")]
+
+    class Brain:
+        def ask_json(self, role, prompt, **kw):
+            assert notes in prompt and f"- {lines[1]}" in prompt and f"- {lines[0]}" not in prompt
+            return {"lines": [{"old": a, "new": b, "more": c, "proof": d} for a, b, c, d in offers]}, None
+    script = {"beats": [{"narration": x, "emphasis": ["snow"]} for x in lines], "grounded": ["The reef"]}
+    out = story.no_further(Brain(), script, log=lambda m: None)
+    assert [b["narration"] for b in out["beats"]] == [lines[0], offers[0][1], lines[2], offers[2][1], lines[4], lines[5]]
+    assert out["beats"][1]["emphasis"] == [] and out["beats"][2]["emphasis"] == ["snow"] and script["beats"][1]["narration"] == lines[1]
+    assert story.no_further(None, script) is script and not story.TOPS.search("The rest of the forest was honest")
+
+
 def test_a_new_line_never_says_what_another_line_says():
     story_lines = ["He read a brochure for 'Winfall' and spotted a flaw.", "He spent $3,600 on his first test and won $6,300."]
     again = ["Jerry spotted a lottery game brochure for Winfall.", "They tested his new theory, buying $3,600 in tickets."]

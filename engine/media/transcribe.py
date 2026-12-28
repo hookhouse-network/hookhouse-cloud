@@ -92,6 +92,19 @@ def transcribe(audio_or_video: Path, language: str | None = None, size: str = "s
     return steady(words)
 
 
+def spoken(wavs: list[Path], starts: list[float]) -> list[Word]:
+    """The word times the voice wrote beside each line (voice.synthesize), in the time of the whole narration; [] when
+    one line has none (another voice read it): then transcribe has to listen."""
+    import json
+    out = []
+    for wav, at in zip(wavs, starts):
+        try:
+            out += [Word(t, at + s, at + e) for t, s, e in json.loads(Path(wav).with_suffix(".json").read_text(encoding="utf-8"))]
+        except (OSError, ValueError, TypeError):
+            return []
+    return out
+
+
 def _norm(t: str) -> str:
     return re.sub(r"[^\w]", "", t.lower())
 
