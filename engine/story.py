@@ -905,8 +905,8 @@ The old first line was refused by the fact checker: {why}
 Reference notes, the only source:
 {notes}
 Give 5 different first lines in the language of the story, the strongest first. Each is one plain spoken statement of 6 to 14
-simple words (no question, no warm-up) that tells the most surprising true thing of this story with a concrete name, number
-or picture; each one tells a different thing. A viewer who knows nothing about it understands the line by itself: it names
+words that a ten-year-old uses (eggs, never gametes; at the same time, never simultaneously), no question and no warm-up. It
+tells the most surprising true thing of this story with a concrete name, number or picture; each one tells a different thing. A viewer who knows nothing about it understands the line by itself: it names
 who or what it is about, never "it" or "this" for something not said yet.
 Line 2 must follow it naturally and the last line must still lead back to it. Say no more than the notes say: no stronger
 word and no bigger number than theirs. Search words that fit well when they come naturally: {phrase}
@@ -1036,6 +1036,44 @@ def true_details(brain, script: dict, log=print) -> dict:
     log(f"Details: {len(warned)} line(s) the article does not mention, {sum(map(bool, new.values()))} now tell what it "
         "says" + "".join(f"\n    '{old}' -> " + (f"'{line}'" if line else "cut") for old, line in new.items()))
     return script
+
+
+ONCE_PROMPT = """A narrator reads these lines aloud, one after the other:
+{lines}
+Which lines tell the listener nothing new, because another line already tells the same thing in other words? A line
+that adds an amount, a name, a date, a place, a cause, a result or a next step tells something new. So does a question,
+a comment or a line that leads over to the next one. Of two such lines name the one that tells less.
+Return JSON only: {{"again": [{{"line": 5, "same_as": 4}}]}}, or {{"again": []}} when every line tells something new."""
+
+
+def told_once(brain, script: dict, log=print) -> dict:
+    """Of two neighbouring lines that tell the same thing one is cut. 29 Dec: a line replaced by a true one said again
+    what its neighbour said ("found a flaw in the lottery", "realized that the lottery had a flaw"). The first and the
+    last line always stay, and so does a line with a figure its neighbour does not have. The two must share two words
+    or a figure: alone, the question also named "the ball popped out, and the Patriots scored"."""
+    from .media.html_scene import _numbers, _word_runs
+    beats = script.get("beats") or []
+    lines = [" ".join(str(b.get("narration") or "").split()) for b in beats]
+    if brain is None or len(lines) < 8:
+        return script
+    try:
+        data, _ = brain.ask_json("writer", ONCE_PROMPT.format(
+            lines="\n".join(f"{n}. {x}" for n, x in enumerate(lines, 1))), temperature=0)
+        pairs = [(int(e["line"]) - 1, int(e["same_as"]) - 1) for e in data.get("again") or []]
+    except Exception as e:  # noqa: BLE001
+        log(f"Repeats: not checked ({type(e).__name__}: {str(e)[:80]})")
+        return script
+    figures = [{*_numbers(x), *_word_runs(x)} for x in lines]
+    words = [{w[:5] for w in _content_words(x) - STOP} for x in lines]
+    cut: set[int] = set()
+    for pair in pairs:
+        for n, other in (pair, pair[::-1]):
+            if abs(n - other) == 1 and 0 < n < len(lines) - 1 and figures[n] <= figures[other] \
+                    and (len(words[n] & words[other]) > 1 or max(figures[n] & figures[other], default=0) > 20) \
+                    and not beats[n].get("chart") and not {n, other} & cut:
+                cut.add(n)
+                log(f"Repeats: '{lines[n]}' is cut, since the line beside it says so: '{lines[other]}'")
+    return dict(script, beats=[b for n, b in enumerate(beats) if n not in cut]) if cut else script
 
 
 NEWS_MARK = "This week's news headline: "
@@ -4106,7 +4144,7 @@ def make(brain, channel: dict, topic: str | None = None, fmt: str = "short", scr
         script = _write_fresh(brain, channel, topic, fmt, memory, log, plan)
         if fmt == "short":
             script = true_opening(brain, _judge_loop(brain, channel, script, topic, fmt, memory, log, plan), log)
-            script = true_details(brain, script, log)
+            script = told_once(brain, true_details(brain, script, log), log)
         if PHOTOS_ONLY_RULE in str(plan.get("extra") or ""):
             script[FOR_PHOTOS] = True                  # kept with the checkpoint: weekly.make_item resumes it as is
     else:

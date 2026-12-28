@@ -280,6 +280,25 @@ def test_a_new_line_never_says_what_another_line_says():
     assert not any(story._says_again(x, y) for x in fresh for y in story_lines)
 
 
+def test_neighbours_that_tell_the_same_become_one_line():
+    lines = ["Jerry Selbee found a flaw in the lottery rules.", "Jerry realized that the lottery had a flaw.",
+             "Pepsi sold points for ten cents each.", "Seven million points cost him 700,000 dollars.",
+             "He filled out the order.", "In 1983 Knight decided to reward her.", "In 1983 Knight gave her 500 shares.",
+             "He kept the ticket.", "All other passes are still valid today.", "The old passes are valid, bought for just..."]
+    named = [(2, 1), (4, 3), (5, 4), (6, 1), (7, 6), (10, 9), (40, 41)]
+
+    class Brain:
+        def ask_json(self, role, prompt, **kw):
+            assert "4. Seven million points cost him 700,000 dollars." in prompt
+            return {"again": [{"line": a, "same_as": b} for a, b in named]}, None
+    script = {"beats": [{"narration": x} for x in lines]}
+    out = story.told_once(Brain(), script, log=lambda m: None)
+    assert [b["narration"] for b in out["beats"]] == [x for n, x in enumerate(lines, 1) if n not in (2, 6, 9)]
+    assert len(script["beats"]) == 10 and story.told_once(None, script) is script
+    named[:] = [("x", 1)]
+    assert story.told_once(Brain(), script, log=lambda m: None) is script
+
+
 def test_a_and_an_are_right_in_every_line():
     said = ["How did an man beat CBS in an hour?", "200 people ran in a absolute frenzy.", "Serie A is a one-time deal with a unique user."]
     out = story.normalize_script({"beats": [{"narration": x} for x in said]})
