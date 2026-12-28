@@ -71,3 +71,34 @@ campaigns:
     drain_at: "2027-01-15T14:00:00Z"
     score: 9
     fit_reasons: ["Out: its brief forbids the ad label, wants a page only about cards and 5,000 views on each video"]
+  - id: superstore-your-shop-in-one-link
+    name: "Superstore: Your Shop in One Link"
+    brand: Supersto.re
+    url: https://contentrewards.com/c/campaigns/5ad699cd-7aed-44f7-9b57-489fdd6e2628
+    board: Content Rewards
+    source: contentrewards
+    niche: business
+    status: eligible
+    own_work: true
+    fit: OK
+    account: hot_take_hq
+    platforms: [youtube, instagram]
+    score: 100
+    fit_reasons: ["$10 for each approved video, however many views it gets", "new and unproven shop page: one test video first"]
+  - id: bunch-o-balloons-clipping
+    name: "Bunch O Balloons Clipping"
+    brand: Bunch O Balloons
+    url: https://contentrewards.com/c/campaigns/f85b41dd-a240-403a-847f-e50d83133d31
+    board: Content Rewards
+    source: contentrewards
+    niche: toys
+    status: eligible
+    own_work: true
+    fit: OK
+    account: brain_snack
+    platforms: [youtube]
+    cpm_usd: 2
+    min_views_per_clip: 1000
+    budget_left_pct: 90
+    score: 99
+    fit_reasons: ["pays from 1,000 views on a video; about half of our animations get that", "at most five videos"]
