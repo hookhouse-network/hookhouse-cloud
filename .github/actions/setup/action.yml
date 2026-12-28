@@ -19,6 +19,7 @@ runs:
       with:
         path: ~/venv
         key: venv-${{ runner.os }}-${{ hashFiles('requirements-cloud.txt') }}-v1
+        restore-keys: venv-${{ runner.os }}-
     - name: Install packages
       if: steps.venv.outputs.cache-hit != 'true'
       shell: bash

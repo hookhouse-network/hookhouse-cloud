@@ -14,6 +14,7 @@ sqlite-vec
 faster-whisper          # captions / checks
 kokoro                  # English + fallback Hindi voice (apt: espeak-ng)
 misaki[en]
+en_core_web_sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl   # misaki's word reader (it downloaded it in every run, and a failed download ended the run), MIT
 uharfbuzz               # Devanagari text shaping
 freetype-py
 pyworld                 # kids songs
