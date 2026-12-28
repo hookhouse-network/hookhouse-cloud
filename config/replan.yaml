@@ -873,3 +873,49 @@ requests:
       0102_2345_brain_snack_short: {status: planned}
       0103_1030_brain_snack_short: {status: planned}
       0103_2345_brain_snack_short: {status: planned}
+  - id: "2026-12-28-three-money-stories-in-order"
+    set:
+      1228_0500_money_cheat_codes_short: {publish_at: "2026-12-29T05:00:00+05:30"}
+      1229_0500_money_cheat_codes_short:
+        status: redo
+        publish_at: "2026-12-29T22:30:00+05:30"
+        topic: "Leonard v. Pepsico: the student who ordered a fighter jet with Pepsi points"
+        angle: "In 1996 a Pepsi ad showed a Harrier jet for 7,000,000 Pepsi Points. The student John Leonard saw that points could be bought for 10 cents each. Five investors lent him the money, and he mailed 15 labels and a check for $700,008.50. Pepsi refused the offer and said the ad was a joke. He sued, and the judge sided with Pepsi. Then Pepsi showed the ad again: the jet now cost 700,000,000 points, with the words Just kidding."
+        note: "Pepsi refused the offer, so he never spent or lost the money: he offered it, he mailed a check. The story goes in order: the ad with the jet, the points for 10 cents each, the five investors, the check, the refusal, the lawsuit, the judge, the new ad. What the ad showed is told at the start, never after the check. The last line is the new ad: the jet for 700 million points and the words Just kidding."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: 1798480200
+        error: null
+      1230_0500_money_cheat_codes_short:
+        status: redo
+        topic: "AAirpass: the $250,000 ticket for free first class flights for life"
+        angle: "In 1981 American Airlines was short of cash and sold a pass for unlimited first class flights for life for $250,000. 66 were sold. By 1993 the price was over $1 million, and in 1994 the airline stopped selling it. In 2007 it looked at the pass holders: two of them cost the airline more than $1 million a year. In 2008 it cancelled the passes of these two. All other passes are still valid."
+        note: "Name no pass holder and give no reason for the two cancelled passes. The article does not say who called the pass a disaster, and nobody celebrates in it. The story goes in order: the airline needs cash, the price, what the pass gives, 66 sold, the price in 1993, the end of the sales, the check of 2007, the two who cost more than $1 million a year, their cancelled passes. The last line: the other passes are still valid today."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: 1798480200
+        error: null
+      1229_2230_money_cheat_codes_short:
+        status: redo
+        topic: "Jerry and Marge Selbee: the retired couple who found a loophole in the lottery and won $26 million"
+        angle: "In 2003 Jerry Selbee, 64 and retired in Evart, Michigan, read a lottery brochure in a convenience store. In less than two minutes he saw that the game had a flaw: whoever bought enough tickets would make a profit. His first try lost: $2,200 in tickets won only $2,150. Then he bought tickets for $3,600 and won $6,300, then $8,000 and won almost $16,000. He and his wife Marge started a company that did nothing but play the lottery, and family and friends bought shares for $500. When the Michigan game shut down, they drove 14 hours to Massachusetts for tickets. Students of MIT had found the same flaw. The couple kept all tickets in plastic tubs in their barn. In 2012 the game was shut down. By then they had won almost $27 million and made a profit of $7.75 million."
+        note: "Each fact is told once, in this order: the brochure and the flaw, the first try that lost, the $3,600 that won $6,300, the $8,000 that won almost $16,000, the company with its $500 shares, the drives to Massachusetts, the students, the tickets in the barn, the end of the game. The last line is what the couple kept: a profit of $7.75 million."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: 1798480200
+        error: null
