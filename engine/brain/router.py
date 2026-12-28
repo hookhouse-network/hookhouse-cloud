@@ -31,6 +31,13 @@ class BrainResult:
         return extract_json(self.text)
 
 
+def plain_text(text: str) -> str:
+    """A reply with ordinary hyphens and spaces: some models write U+2011 and no-break spaces (raw or as JSON escapes),
+    which our fonts draw as an empty box and our word patterns do not match."""
+    text = re.sub(r"[\u2010-\u2012]|\\u201[0-2]", "-", text)
+    return re.sub(r"[\u00a0\u2007\u2009\u200a\u202f]|\\u(?:00a0|2007|2009|200a|202f)", " ", text, flags=re.I)
+
+
 def extract_json(text: str):
     """Pull the first JSON object/array out of a model reply (handles ```json fences and chatter)."""
     fenced = re.search(r"```(?:json)?\s*(.*?)```", text, re.DOTALL)
@@ -189,7 +196,7 @@ class Brain:
                 if not text:
                     raise ProviderError("error", f"{name}: empty reply")
                 self.usage.add(task, name, len(prompt) + len(system), len(text))
-                return BrainResult(text=text, provider=name, tried=tried)
+                return BrainResult(text=plain_text(text), provider=name, tried=tried)
             except ProviderError as e:
                 errors.append(str(e))
                 self.usage.add(task, name, error=e.kind)

@@ -36,6 +36,7 @@ EYES_MODEL = "gemini-3.5-flash-lite"
 # picture went out unchecked (an unchecked picture also counts as matching at the quality gate). The Gemma models have
 # their own, larger free quota and see pictures too (probe: gemma-4-26b-a4b-it gave a sensible JSON verdict).
 EYES_MODELS = (EYES_MODEL, "gemma-4-26b-a4b-it", "gemma-4-31b-it")
+GROQ_EYES = "qwen/qwen3.8-27b"
 _EYES_OUT: dict[str, str] = {}      # model -> the UTC day its daily quota ran out (this process): asked again tomorrow
 # 23 Nov: in a burst of test calls 21 of 36 came back unchecked (Gemini: 503 "currently experiencing high demand"), and
 # an unchecked picture counts as fine without anyone looking (match 0.85). A busy answer is now asked again twice.
@@ -70,8 +71,8 @@ whose whole point is one striking number. One entry per beat, same order, i = be
 RULES = {
     # 5 Dec: "from behind" close and medium shots of women athletes came out framed on the backside (see MODEST_SUFFIX)
     "no_faces": "Real sportspeople must never be recognisable: show them small in wide shots, in silhouette against "
-                "bright light, or as hands/feet/ball/equipment close-ups (a back view only in a wide shot); generic "
-                "players only.",
+                "bright light, or as hands/feet/ball/equipment close-ups (a back view only in a wide shot), never in a "
+                "medium shot; generic players only.",
     # 24 Nov: the anime look test's "match on TV" for Cricket Ke Kisse came out as football: an image model turns an
     # unnamed match into football (soccer)
     "sport": "Every shot that shows play, a ground, a crowd, gear or a screen names THIS story's sport and its gear "
@@ -147,7 +148,7 @@ PHOTO_PLAN_V = 2
 # looks stay out of the picture prompts (players are generic there; a described person is drawn face first).
 FACE_SHOT = re.compile(
     r"\b(?:faces?|facial|eyes|expressions?|smil\w*|tears?|crying|grimac\w*|grin\w*|brow|forehead|jaw|lips|portrait|"
-    r"profile|gaze|stares?|staring|looks? (?:at|into) the camera)\b|"
+    r"profile|gaze|stares?|staring|looks? (?:at|into) the camera|medium(?:[ -]\w+){0,2}[ -](?:shot|close-?up))\b|"
     r"\b(?:close-?up|medium(?: close-?up)? shot|head and shoulders)\s+(?:shot\s+)?of\s+(?:the\s+|a\s+|an\s+)?"
     r"(?:[\w-]+\s+){0,2}?(?:star|player|captain|coach|batsman|batter|bowler|keeper|athlete|quarterback|referee|umpire|"
     r"man|woman|boy|girl|fan|legend|rookie|hero)\b(?!['’]s\s+(?:hands?|feet|foot|shoes?|sneakers?|gloves?|bat|ball|"
@@ -181,11 +182,10 @@ TEXT_SHOT = re.compile(
     r"screens? (?:showing|with|full)|monitors? (?:showing|with)|maps? (?:with|showing|labell?ed))\b", re.I)
 REFRAME = """Some storyboard shots for a {channel} video would show something the video never shows. Rewrite each
 "see" so that it still shows the same moment, without the problem named in [brackets] after it:
-[writing] no readable writing, numbers or data in view: no screens with data, documents, pages, signs or scoreboards
-facing the camera. Show the people, hands, objects or place instead; a screen or page may face away or be a soft
-blur in the background.
-[face] no sportsperson's face: a close-up of hands, feet, the ball or the gear; a silhouette against bright light; or
-a wide shot where the players are small (a back view only in a wide shot).
+[writing] no writing, numbers or data in view: leave every page, document, sign, scoreboard and lit screen out of the
+picture and do not name them. Show the people, hands, objects or place instead.
+[face] no sportsperson's face, never a medium shot: a close-up of hands, feet, the ball or the gear; a silhouette
+against bright light; or a wide shot where the players are small (a back view only in a wide shot).
 Never describe readable numbers or writing (jersey numbers, scoreboards, signs). 18-40 words, English, same story,
 place and era.
 Shots:
@@ -779,24 +779,38 @@ def draw(prompt: str, seed: int, size: tuple[int, int], variant: int = 0) -> tup
 
 
 # ---------------------------------------------------------------- eyes
+def _day_out(r) -> bool:
+    said = str(getattr(r, "text", ""))
+    return "PerDay" in said or "per day" in said
+
+
 def _eyes_ask(model: str, key: str, image: str, q: str):
-    """One model's answer (a busy answer or a dropped connection is asked again twice); None = no answer at all.
-    Only the Gemini models take the JSON answer mode; Gemma answers in text (a ```json block)."""
+    """One model's answer (a busy answer or a dropped connection is asked again twice, a silent minute is not); None =
+    no answer at all. Only the Gemini models take the JSON answer mode; Gemma answers in text (a ```json block)."""
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    head = {"x-goog-api-key": key}
     cfg = {"temperature": 0, **({"responseMimeType": "application/json"} if model.startswith("gemini") else {})}
     body = {"contents": [{"parts": [{"inline_data": {"mime_type": "image/jpeg", "data": image}}, {"text": q}]}],
             "generationConfig": cfg}
+    if model == GROQ_EYES:
+        url = "https://api.groq.com/openai/v1/chat/completions"
+        head = {"Authorization": f"Bearer {os.environ.get('GROQ_API_KEY')}"}
+        body = {"model": model, "temperature": 0, "reasoning_effort": "none", "max_completion_tokens": 400,
+                "messages": [{"role": "user", "content": [{"type": "text", "text": q}, {
+                    "type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image}"}}]}]}
     r = None
     for wait in (0,) + EYES_RETRY_S:
         if wait:
             time.sleep(wait)
         try:
-            r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                              headers={"x-goog-api-key": key}, timeout=60, json=body)
+            r = requests.post(url, headers=head, timeout=60, json=body)
+        except requests.Timeout:
+            return None
         except requests.RequestException:
             r = None
             continue
         code = getattr(r, "status_code", 200)
-        if code not in EYES_BUSY or "PerDay" in str(getattr(r, "text", "")):   # a used-up daily quota: waiting won't help
+        if code not in EYES_BUSY or _day_out(r):            # a used-up daily quota: waiting won't help
             break
     return r
 
@@ -854,21 +868,25 @@ def _eyes_answer(im, q: str) -> str:
     image, key = base64.b64encode(buf.getvalue()).decode(), os.environ["GEMINI_API_KEY"]
     today = dt.datetime.now(dt.timezone.utc).date().isoformat()
     r = None
-    for model in EYES_MODELS:                      # the next model checks when one is used up for today or stays busy
+    groq = [GROQ_EYES] if os.environ.get("GROQ_API_KEY") else []
+    for model in (EYES_MODEL, *groq, *EYES_MODELS[1:]):
         if _EYES_OUT.get(model) == today:
             continue
         r = _eyes_ask(model, key, image, q)
         code = getattr(r, "status_code", None)
         if code == 200:
             break
-        if code == 429 and "PerDay" in str(getattr(r, "text", "")):
+        if code == 429 and _day_out(r):
             _EYES_OUT[model] = today
             continue
         if code is not None and code not in EYES_BUSY:     # refused (bad request): another model would refuse too
             break
     if r is None or getattr(r, "status_code", 200) != 200:
         raise RuntimeError(f"eyes check unavailable ({getattr(r, 'status_code', 'no answer')})")
-    parts = r.json()["candidates"][0]["content"]["parts"]
+    said = r.json()
+    if "choices" in said:
+        return str(said["choices"][0]["message"]["content"] or "")
+    parts = said["candidates"][0]["content"]["parts"]
     return "".join(str(p.get("text") or "") for p in parts if not p.get("thought"))   # Gemma thinks first
 
 

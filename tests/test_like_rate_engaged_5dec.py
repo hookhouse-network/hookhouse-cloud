@@ -2,7 +2,6 @@
 since 24 Aug 2026); its engaged views keep the old count the 2 % like benchmark was made for. On raw views nearly
 every Short was a 'few likes' weak point. And the Brain Snack format bandit now scores formats by views on both
 platforms (stayed % alone rated the quiz ladder like the physics loops)."""
-import json
 
 from engine import analytics, content_tuning as ct, daily_review
 
@@ -46,13 +45,12 @@ def test_the_writers_like_signal_uses_engaged_views_too(tmp_path):
 
 def test_brain_snack_formats_are_scored_by_views_on_both_platforms(tmp_path, monkeypatch):
     labels = {"m1": "multiply", "m2": "multiply", "l1": "ladder", "l2": "ladder", "young": "ladder"}
-    f = tmp_path / "snack_formats.json"
-    f.write_text(json.dumps(labels))
-    monkeypatch.setattr(ct, "FORMATS_FILE", f)
+    monkeypatch.setattr(ct, "made_as", lambda cid: labels)
     rows = []
     for iid, yt, ig in (("m1", 1000, 2400), ("m2", 1100, 2000), ("l1", 170, 240), ("l2", 160, 260)):
         rows += [{"channel": "brain_snack", "platform": "youtube", "format": "short", "posted_at": 1.0,
-                  "item_id": iid, "video_id": iid.upper(), "hours_after": 72, "views": yt, "stayed_pct": 45.0},
+                  "item_id": iid, "video_id": iid.upper(), "hours_after": 72, "views": yt, "stayed_pct": 45.0,
+                  "engaged_views": round(yt * 0.45)},
                  {"channel": "brain_snack", "platform": "instagram", "format": "short", "posted_at": 1.0,
                   "item_id": iid, "video_id": iid + "i", "hours_after": 72, "views": ig}]
     rows.append({"channel": "brain_snack", "platform": "youtube", "format": "short", "posted_at": 1.0,

@@ -99,8 +99,11 @@ def test_a_person_as_the_subject_needs_a_framing_that_hides_the_face():
 
 def test_face_shot_patterns():
     for see in ("A close-up of the star's face", "Medium shot of the captain raising the trophy",
-                "the coach's tense expression on the bench", "close-up of a young rookie at the line"):
+                "the coach's tense expression on the bench", "close-up of a young rookie at the line",
+                "A medium shot of a golfer raising a trophy", "Low angle medium shot of teammates slapping hands",
+                "A medium tracking shot of a kicker walking onto the turf", "Medium close-up of a pitcher"):
         assert sb.FACE_SHOT.search(see), see
     for see in ("Close-up of the batsman's gloves on the handle", "A wide shot of the stadium at dusk",
-                "Tiny distant silhouettes against bright floodlights", "close-up of the ball spinning off the pitch"):
+                "Tiny distant silhouettes against bright floodlights", "close-up of the ball spinning off the pitch",
+                "A wide shot of a medium sized stadium"):
         assert not sb.FACE_SHOT.search(see), see

@@ -23,7 +23,7 @@ def test_quality_scorecard_on_a_real_video(tmp_path):
 def test_todo_auto_ticks_and_manual_tick(tmp_path, monkeypatch):
     from engine import todo
     f = tmp_path / "todo.yaml"
-    f.write_text('- {id: tg, platform: "Telegram", task: "Token", why: "x", auto: "env:TELEGRAM_BOT_TOKEN", done: false}\n'
+    f.write_text('# top\n- {id: tg, platform: "Telegram", task: "Token", why: "x", auto: "env:TELEGRAM_BOT_TOKEN", done: false}\n'
                  '- {id: kdp, platform: "Books & music", task: "Publish book", why: "y", done: false}\n')
     monkeypatch.setattr(todo, "FILE", f)
     monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
@@ -31,7 +31,11 @@ def test_todo_auto_ticks_and_manual_tick(tmp_path, monkeypatch):
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "t")
     assert todo.progress() == (1, 2)                                     # the system ticked it itself
     todo.tick("kdp", True)
-    assert todo.progress() == (2, 2) and "done: true}" in f.read_text()
+    assert todo.progress() == (2, 2) and f.read_text().startswith("# top\n")
+    todo.tick("kdp", False)
+    assert todo.progress() == (1, 2)
+    todo.tick("kdp", True)
+    assert todo.progress() == (2, 2)
     txt, kb = todo.telegram_text()
     assert "Telegram" in txt and "Books & music" in txt and kb["inline_keyboard"] == []
 

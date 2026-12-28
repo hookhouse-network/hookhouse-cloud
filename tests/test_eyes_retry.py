@@ -27,6 +27,7 @@ def ok(score):
 @pytest.fixture
 def pic(tmp_path, monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
     monkeypatch.setattr(sb, "_EYES_OUT", {})
     p = tmp_path / "a.jpg"
     Image.new("RGB", (32, 32)).save(p)
@@ -99,6 +100,36 @@ def test_a_dropped_connection_is_asked_again(pic, monkeypatch):
     calls = _answers(monkeypatch, [requests.ConnectionError("reset"), ok(6)])
     v = sb.eyes(p, "n", "s")
     assert v["score"] == 6 and not v["ok"] and len(calls) == 2
+
+
+def test_groq_looks_when_google_is_busy(pic, monkeypatch):
+    p, waits = pic
+    monkeypatch.setenv("GROQ_API_KEY", "g")
+    asked = []
+    said = '```json\n{"shows": "a fish", "score": 9, "text": false, "wrong": "none"}\n```'
+
+    def post(url, headers, timeout, json):
+        asked.append((url.split("/")[2], headers))
+        return R(503, {}) if "googleapis" in url else R(200, {"choices": [{"message": {"content": said}}]})
+    monkeypatch.setattr(sb.requests, "post", post)
+    assert sb.eyes(p, "n", "s")["score"] == 9 and len(asked) == 4
+    assert asked[-1] == ("api.groq.com", {"Authorization": "Bearer g"})
+
+
+def test_groqs_daily_limit_rests_it_and_a_silent_model_is_left_at_once(pic, monkeypatch):
+    p, waits = pic
+    monkeypatch.setenv("GROQ_API_KEY", "g")
+    used_up = R(429, {}, text="Rate limit reached for model on requests per day (RPD): Limit 100, Used 100")
+    left = [requests.Timeout(), used_up, ok(8), requests.Timeout(), ok(7)]
+
+    def post(url, **k):
+        x = left.pop(0)
+        if isinstance(x, Exception):
+            raise x
+        return x
+    monkeypatch.setattr(sb.requests, "post", post)
+    assert sb.eyes(p, "n", "s")["score"] == 8 and sb._EYES_OUT.get(sb.GROQ_EYES)
+    assert sb.eyes(p, "n", "s")["score"] == 7 and waits == [] and not left
 
 
 def test_a_per_minute_limit_is_asked_again(pic, monkeypatch):

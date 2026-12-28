@@ -66,4 +66,4 @@ def test_spirals_fit_the_best_length_and_always_end_on_a_real_win():
     for seed, rule, n in ((12, "size", 3), (5, "speed", 4), (7, "boost", 4)):
         at = spiral.plan_attempts(segs, rule, n, seed)
         total = sum(a.duration for a in at) + (n - 1) * 1.0 + 1.85
-        assert at[-1].outcome == 1 and all(a.outcome != 1 for a in at[:-1]) and 8 <= total <= 45
+        assert at[-1].outcome == 1 and all(a.outcome != 1 for a in at[:-1]) and 12 <= total <= 29

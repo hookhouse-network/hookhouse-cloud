@@ -97,7 +97,7 @@ def test_the_quiz_is_about_the_ideas_category(monkeypatch, tmp_path):
 def test_the_judge_reads_what_is_on_screen_at_0_00():
     # 17 Dec: the card names the goal and the fail rule (comment: "Rules unclear. Failure condition not specified.")
     assert maker.screen_hook({"format": "spiral", "rule": "speed"}) == \
-        "Which try reaches the center? Each try, the ball starts FASTER. 9 s per try."
+        "Which try reaches the center? Each try, the ball starts FASTER. 6 s per try."
     assert maker.screen_hook({"format": "multiply", "shape": "heart"}) == "1 BOUNCE = 2 BALLS Can it fill the heart?"
     assert maker.screen_hook({"format": "versus", "pair": "Lava|Ice"}) == "WHO WINS? Lava or Ice? Comment now"
     assert maker.screen_hook({"format": "ladder", "quiz": {"hook": "Can you climb all 7?"}}) == "Can you climb all 7?"

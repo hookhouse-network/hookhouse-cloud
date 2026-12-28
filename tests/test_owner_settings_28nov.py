@@ -36,6 +36,12 @@ def test_current_reads_the_merged_value():
     assert os_.current("data_story", {"settings": {"data_story": "on"}}) == "on"
 
 
+def test_a_question_to_the_owner_is_off_until_they_say_yes(state):
+    assert os_.current("connect_brain_snack", {"settings": {}}) == "off"
+    os_.choose("connect_brain_snack", "on")
+    assert os_.current("connect_brain_snack", {"settings": os_.apply({}, "settings")}) == "on"
+
+
 def test_telegram_settings_menu_and_choice(state, monkeypatch):
     from engine import telegram_bot as tb
     monkeypatch.setattr(os_, "rows", lambda: [{"key": "data_story", "label": "Chart Shorts when pictures run out",

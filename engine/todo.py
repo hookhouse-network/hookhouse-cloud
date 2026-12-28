@@ -91,18 +91,15 @@ def grouped() -> "OrderedDict[str, list[dict]]":
 
 
 def tick(task_id: str, value: bool | None = None) -> dict | None:
-    """Set (or toggle) a manual task's checkbox in owner_todo.yaml, keeping the file's layout."""
+    """Set (or toggle) a manual task's checkbox in owner_todo.yaml; the comments at its top stay."""
     tasks = load()
     t = next((x for x in tasks if x.get("id") == task_id), None)
     if not t:
         return None
-    new = (not t.get("done")) if value is None else bool(value)
-    lines = FILE.read_text(encoding="utf-8").splitlines()
-    for i, ln in enumerate(lines):
-        if ln.lstrip().startswith("- {id: " + task_id + ","):
-            lines[i] = ln.replace("done: true}", "done: false}").replace("done: false}", f"done: {'true' if new else 'false'}}}")
-    FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    t["done"] = new
+    t["done"] = (not t.get("done")) if value is None else bool(value)
+    top = [ln for ln in FILE.read_text(encoding="utf-8").splitlines() if ln.startswith("#")]
+    FILE.write_text("\n".join([*top, "", yaml.safe_dump(tasks, allow_unicode=True, sort_keys=False, width=1000)]),
+                    encoding="utf-8")
     return t
 
 

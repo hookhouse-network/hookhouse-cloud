@@ -23,7 +23,8 @@ def test_spiral_story_always_ends_with_the_winning_try():
         atts = spiral.plan_attempts(segs, rule, 4, seed=3)
         assert atts[-1].outcome == 1, rule                      # last try reaches the center
         assert all(a.outcome != 1 for a in atts[:-1]), rule     # earlier tries fail
-        assert all(a.duration >= 5 for a in atts)
+        assert all(3.5 <= a.duration <= spiral.CAP_S + 0.1 for a in atts)
+        assert spiral.nearest(atts[-2]) < spiral.nearest(atts[0])
 
 
 def test_every_multiply_shape_is_a_usable_container():

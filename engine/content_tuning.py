@@ -98,18 +98,18 @@ def label_scores(cid: str, labels: dict[str, str], db: Path | None = None) -> di
     return out
 
 
-FORMATS_FILE = ROOT / "data" / "state" / "snack_formats.json"   # item id -> Brain Snack format (memory bundle)
+def made_as(cid: str) -> dict[str, str]:
+    """item id -> Brain Snack format: the last word of the finished video's folder, which the plan keeps. 28 Dec: a file
+    written on the PC was replaced by the cloud's copy on every loop and held one label, so the rotation was pure chance."""
+    from . import autopilot
+    return {it["id"]: str(it["out_dir"]).rsplit("_", 1)[-1] for _, it in autopilot.items(60, 0)
+            if it.get("channel") == cid and it.get("out_dir")}
 
 
-def record_format(item_id: str, fmt: str) -> None:
-    import json
-    try:
-        d = json.loads(FORMATS_FILE.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        d = {}
-    d[item_id] = fmt
-    from .core.atomic import write_json
-    write_json(FORMATS_FILE, d)
+def watched(r: dict) -> float | None:
+    """Viewers who did not swipe away. YouTube says so 2-3 days late (None until then); Instagram only counts plays."""
+    seen = r.get("engaged_views") if r["platform"] == "youtube" else r.get("views")
+    return None if seen is None else float(seen)
 
 
 FORMAT_MIN_H = 48            # a Brain Snack video's views count for its format once it is 2 days old
@@ -117,31 +117,28 @@ FORMAT_PLATFORMS = ("youtube", "instagram")
 
 
 def format_scores(cid: str = "brain_snack", db: Path | None = None) -> dict[str, list[float]]:
-    """Brain Snack format -> one score per labelled video: its views relative to its platform's median (YouTube and
+    """Brain Snack format -> one score per video: the viewers who stayed relative to the platform's median (YouTube and
     Instagram, videos at least FORMAT_MIN_H old), averaged over the platforms it was measured on.
     5 Dec: the bandit used YouTube 'stayed %' alone, which rated the quiz ladder (42 %) like the physics loops
     (45-54 %) while ladder videos got about a sixth of their views on both platforms (median 169 / 244 vs ~1,000 /
-    1,500-2,400). Views are where every signal (swipes, loops, watch time, likes) ends up."""
-    import json
-    try:
-        labels = json.loads(FORMATS_FILE.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        labels = {}
+    1,500-2,400). 28 Dec: plain views hide who swiped at once: colorsort 863 views, 196 of them watched; multiply 1,075
+    and 490."""
+    labels = made_as(cid)
     latest: dict[tuple[str, str], dict] = {}
     for r in _rows(cid, db):
         if r["item_id"] not in labels or r["platform"] not in FORMAT_PLATFORMS \
-                or float(r["hours_after"] or 0) < FORMAT_MIN_H:
+                or float(r["hours_after"] or 0) < FORMAT_MIN_H or watched(r) is None:
             continue
         key = (r["item_id"], r["platform"])
         if key not in latest or float(r["hours_after"] or 0) >= float(latest[key]["hours_after"] or 0):
             latest[key] = r
     views: dict[str, list[float]] = {}
     for (_iid, plat), r in latest.items():
-        views.setdefault(plat, []).append(float(r["views"] or 0))
+        views.setdefault(plat, []).append(watched(r))
     med = {p: (statistics.median(v) or 1.0) for p, v in views.items()}
     rel: dict[str, list[float]] = {}
     for (iid, plat), r in latest.items():
-        rel.setdefault(iid, []).append(float(r["views"] or 0) / med[plat])
+        rel.setdefault(iid, []).append(watched(r) / med[plat])
     out: dict[str, list[float]] = {}
     for iid, xs in rel.items():
         out.setdefault(labels[iid], []).append(round(100.0 * sum(xs) / len(xs), 1))

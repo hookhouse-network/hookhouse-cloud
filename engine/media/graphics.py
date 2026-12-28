@@ -53,7 +53,7 @@ def _wrap2(draw, text: str, family: str, max_w: int, size: int, min_size: int = 
     best = None
     for k in range(1, len(words)):
         a, b = " ".join(words[:k]), " ".join(words[k:])
-        f = _fit(draw, max(a, b, key=len), family, max_w, size, min_size)
+        f = min((_fit(draw, x, family, max_w, size, min_size) for x in (a, b)), key=lambda x: x.size)
         if max_h and f.size * 2 * tall > max_h:
             f = _font(family, max(min_size, int(max_h / (2 * tall))))
         if best is None or f.size > best[1].size:

@@ -11,7 +11,7 @@ The rules, all from settings `local_pictures`:
 - a video STARTS on local pictures only while the PC is idle (no keyboard/mouse for `idle_min` minutes) and plugged
   in; once started, its pictures finish at below-normal priority (a half-drawn video would only become word cards);
 - while someone uses the PC, a started video goes on drawing with IN_USE_THREADS threads at below-normal priority, so the
-  person's own programs keep the processor;
+  person's own programs keep the processor; with under IN_USE_FREE_MB of memory free it draws nothing (crowded);
 - at most `max_day` pictures a day; `threads` CPU threads, one picture at a time.
 
 Benchmark 22 Nov on this PC (i5-10210U, 4 cores/8 threads, no usable GPU), 512x896, 4 LCM steps, below-normal
@@ -43,6 +43,7 @@ SOURCE = "ai_sd15_local"
 CREDIT = "Own (DreamShaper 8 LCM, CreativeML OpenRAIL-M; drawn on our PC)"
 DEFAULTS = {"enabled": False, "max_day": 60, "idle_min": 3, "threads": 6, "steps": 4, "timeout_s": 600}
 IN_USE_THREADS = 3
+IN_USE_FREE_MB = 5000
 _LOCK = threading.Lock()                     # one picture at a time: two would only fight for the same CPU cores
 _SAID: set[str] = set()                      # reasons already written to the log (once each until it draws again)
 DROPPED: list[str] = []                      # 25 Nov: why local drawing dropped out during the current video (the
@@ -87,6 +88,25 @@ def plugged_in() -> bool:
     if not ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(st)):
         return True
     return st.ACLineStatus != 0
+
+
+def free_mb() -> float:
+    """Free memory of this PC in MB (Windows); elsewhere 'enough'."""
+    if not sys.platform.startswith("win"):
+        return 1e9
+    import ctypes
+
+    class MEMORY(ctypes.Structure):
+        _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong)] + [(n, ctypes.c_ulonglong) for n in (
+            "ullTotalPhys", "ullAvailPhys", "ullTotalPageFile", "ullAvailPageFile", "ullTotalVirtual",
+            "ullAvailVirtual", "ullAvailExtendedVirtual")]
+    m = MEMORY(dwLength=ctypes.sizeof(MEMORY))
+    return m.ullAvailPhys / 2 ** 20 if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)) else 1e9
+
+
+def crowded() -> bool:
+    """Someone works on this PC and little memory is free: no video is started and no picture is drawn here then."""
+    return idle_s() < float(cfg()["idle_min"]) * 60 and free_mb() < IN_USE_FREE_MB
 
 
 def battery() -> tuple[bool, int] | None:
@@ -139,6 +159,8 @@ def why_not(start: bool = False) -> str | None:
         return f"today's {c['max_day']} local pictures are drawn"
     if not plugged_in():
         return "the PC runs on its battery"
+    if crowded():
+        return "the PC is in use and short of memory"
     if start and idle_s() < float(c["idle_min"]) * 60:
         return "the PC is in use"
     return None

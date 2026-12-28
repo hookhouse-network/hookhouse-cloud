@@ -159,6 +159,17 @@ def _items_by_id(days: int) -> dict:
         return {}
 
 
+def _length(conn, video_id: str) -> float:
+    """Seconds, from YouTube's own averages (seconds watched / share watched); 0 = not known yet, so it is read later.
+    28 Dec: the finished video's folder is not in the cloud, so 200 of 201 curves counted as 60 s long."""
+    try:
+        got = conn.execute("SELECT MAX(100.0 * avg_view_s / avg_pct_viewed) FROM video_metrics WHERE video_id = ? "
+                           "AND avg_view_s > 0 AND avg_pct_viewed > 0", (video_id,)).fetchone()[0]
+    except sqlite3.OperationalError:
+        return 0.0
+    return round(float(got or 0), 1)
+
+
 def run(session=HTTP, log=print, conn=None, memory=None, now: float | None = None, videos=None,
         items: dict | None = None) -> int:
     """Reads the curves that are due (4-30 days old, not read yet), at most PER_DAY a day."""
@@ -166,6 +177,9 @@ def run(session=HTTP, log=print, conn=None, memory=None, now: float | None = Non
     now = now or time.time()
     conn = conn or connect()
     conn.execute("DELETE FROM retention WHERE fetched_at < ?", (now - KEEP_DAYS * 86400,))   # API data: 30 days max
+    for vid, secs in conn.execute("SELECT video_id, duration_s FROM retention").fetchall():
+        if abs(secs - (_length(conn, vid) or secs)) > max(3, 0.1 * secs):
+            conn.execute("DELETE FROM retention WHERE video_id = ?", (vid,))
     done = {r[0] for r in conn.execute("SELECT video_id FROM retention")}
     tries = {r[0]: (r[1], r[2]) for r in conn.execute("SELECT video_id, tried_at, tries FROM retention_tries")}
     items = items if items is not None else _items_by_id(MAX_AGE_DAYS + 2)
@@ -204,7 +218,9 @@ def run(session=HTTP, log=print, conn=None, memory=None, now: float | None = Non
                 meta = {}
         fmt = meta.get("format") or v.get("format") or it.get("kind") or "short"
         fmt = "long" if fmt == "long" else "short"
-        duration = float(meta.get("duration_s") or it.get("duration_s") or (60 if fmt == "short" else 600))
+        duration = float(_length(conn, v["id"]) or meta.get("duration_s") or it.get("duration_s") or 0)
+        if not duration:
+            continue
         a = analyse(curve, duration, fmt)
         text = lesson(meta.get("title") or v.get("title") or v["id"], fmt, a, lambda t: caption_at(out_dir, t))
         conn.execute("INSERT OR REPLACE INTO retention VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",

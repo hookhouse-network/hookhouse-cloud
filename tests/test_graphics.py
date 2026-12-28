@@ -2,7 +2,9 @@
 import numpy as np
 import pytest
 
-from engine.media.graphics import STYLES, count_frames, text_graphic
+from PIL import Image, ImageDraw
+
+from engine.media.graphics import STYLES, _wrap2, count_frames, text_graphic
 from engine.media.shaping import needs_shaping, text_rgba, text_width
 from engine.media.fonts import font_file
 
@@ -21,6 +23,12 @@ def test_every_style_renders_a_full_frame(tmp_path, style):
     import cv2
     img = cv2.imread(str(p))
     assert img.shape == (960, 540, 3) and img.std() > 5
+
+
+def test_the_widest_line_sets_the_size_not_the_one_with_the_most_letters():
+    d = ImageDraw.Draw(Image.new("RGB", (10, 10)))
+    lines, f = _wrap2(d, "ITS HEAD IS SEE-THROUGH", "Poppins Black", 817, 200, 70, max_h=508)
+    assert lines == ["ITS HEAD IS", "SEE-THROUGH"] and max(d.textlength(x, font=f) for x in lines) <= 817
 
 
 def test_hindi_is_shaped_not_broken():

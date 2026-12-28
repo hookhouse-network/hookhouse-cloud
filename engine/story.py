@@ -22,6 +22,7 @@ import soundfile as sf
 from .policy import never_rules_text, topic_flags
 from .config import ROOT
 from . import human_story
+from .brain.router import plain_text
 from .humanize import humanize_script, script_tells
 from .media import anime_motion, compose, ffmpeg, footage, sfx, stickers, visuals
 from .media.captions import BigText, HookStyle, Label, build_ass
@@ -73,7 +74,8 @@ STEP 3 - BEATS (the structure top story Shorts use in 2026).
   story ("Eight months earlier, the same man had been fired for ..."). Every line starts its own way, never with
   "You see", "It started", "It all started" or "The story starts".
 - Middle = escalation; every 6-10 seconds a new question, number or reveal. Around 40-60% a "But..." twist.
-- End = the payoff, ideally ironic or surprising. NO call to action, no "follow for more", no "subscribe".
+- End = the payoff, ideally ironic or surprising. The last two lines are statements, never a question to the viewer
+  (that belongs in "pinned_comment"). NO call to action, no "follow for more", no "subscribe".
   The last line should flow back into the first line so the Short loops: it finishes beat 1's thought in new words,
   never a stock line such as "which brings us back".
 - One line of speech per beat (about 2-3 seconds, 3-14 words), said the way a person tells a friend, so the lines
@@ -512,6 +514,7 @@ def _too_plain(path, strict: bool = False, drawn: bool = False) -> bool:
         return False
 
 
+LOOKS_BACK = re.compile(r"\b(earlier|ago|back (in|then|when)|rewind|go back)\b", re.I)
 _NUM = re.compile(r"\d+(?:,\d+)*(?:\.\d+)?")
 _COUNTED = re.compile(r"([$₹€£]?)\s?\d+(?:,\d+)*(?:\.\d+)?[\s\-]*([A-Za-z]{2,4})")
 
@@ -1224,8 +1227,6 @@ META_CHARS = 20000       # a long video's whole narration (~1,500 words), so a f
 META_STOP = frozenset("a an and are as at be by for from has have in is it its of on or that the their this to was "
                       "were with vs".split())
 META_LABEL = re.compile(r"^\s*(?:\d+\.\s*)?(?:another title|title|description|caption|on-screen hook)\s*:\s*", re.I)
-ODD_SPACES = str.maketrans({"\u00a0": " ", "\u2007": " ", "\u2009": " ", "\u200a": " ", "\u202f": " ",
-                            "\u2010": "-", "\u2011": "-", "\u2012": "-"})
 
 
 def _same_word(a: str, b: str) -> bool:
@@ -1336,7 +1337,7 @@ def check_meta(brain, script: dict, log=print, names=(), sources=()) -> dict:
                 k = redo[int(f.get("n")) - 1]
             except (AttributeError, IndexError, TypeError, ValueError):
                 continue
-            text = re.sub(r"[ \t]+", " ", str(f.get("text") or "").translate(ODD_SPACES)).strip()
+            text = re.sub(r"[ \t]+", " ", plain_text(str(f.get("text") or ""))).strip()
             text = META_LABEL.sub("", text, count=1).strip()     # 7 Dec: 'description: The Starbucks bank ...'
             if text and text != items[k][2]:
                 script[items[k][0]] = text
@@ -1401,7 +1402,7 @@ def write_script(brain, channel: dict, topic: str, fmt: str = "short", memory=No
             f["words"] = channel["spec"]["long_words"]
             f["beats"] = f"{lo[0] // 11}-{lo[1] // 9}"
         # longer targets: first draft at the default 1,800-2,300 words; make() expands it step by step
-    mem_text = memory.context_block(topic, channel["id"]) if memory else ""
+    mem_text = memory.context_block(topic, channel["id"], kinds=("hook", "title", "viral_example")) if memory else ""
     prompt = human_story.writer_template(WRITER_PROMPT, channel).format(   # human-story channels: their own STEP 3
         fmt="vertical YouTube Short" if fmt == "short" else "long horizontal YouTube video with chapters",
         channel=channel["name"], niche=channel["niche"], topic=topic,
@@ -2928,8 +2929,9 @@ def _toon_clips(channel: dict, script: dict, beats: list, starts: list, duration
 
 
 def _picture_stop(beats: list[dict], out_dir: Path) -> None:
-    """Owner 15 Nov: a storyboard video whose pictures ran out (free daily limit) became word cards and was still
-    sent. Stop instead: the item is retried after the picture limits reset.
+    """Asked after every shot, so a video that can no longer pass stops at once.
+    Owner 15 Nov: a storyboard video whose pictures ran out (free daily limit) became word cards and was still sent.
+    Stop instead: the item is retried after the picture limits reset.
     22 Nov: this stop used its own count (scenes only, over 30 %) while the quality gate blocks over 20 % word cards
     of all shots, so a video between the two (Cosmos Unboxed 23 Nov 05:00: 3 of 13 shots) was finished, blocked, and
     its redo spent. One count now, the gate's own (quality.card_count / CARD_MAX). The error carries the folder: the
@@ -2944,6 +2946,7 @@ def _picture_stop(beats: list[dict], out_dir: Path) -> None:
     from .media import local_sd
     dropped = sorted(set(local_sd.DROPPED))
     if shots and cards / len(shots) > quality.CARD_MAX and (storyboard.images_blocked() or dropped):
+        (out_dir / "shots.json").write_text(json.dumps(shots, indent=1, ensure_ascii=False), encoding="utf-8")
         e = storyboard.NoPictures(f"{cards}/{len(shots)} shots would be word cards (the gate allows "
                                   f"{quality.CARD_MAX:.0%}): " + (f"local pictures dropped out ({', '.join(dropped)}); "
                                   if dropped else "free picture limit reached; ") + "this video is made after the "
@@ -3157,8 +3160,8 @@ def render(channel: dict, script: dict, out_dir: Path, fmt: str = "short", log=p
         whip_is = set([k for k in twists if k != flash_i][:2])
     else:                                          # long videos: a whip into each chapter (section change)
         whip_is = {k for k, b in enumerate(beats) if k > 0 and b.get("chapter")}
-    # 15 Dec: the sports rewind moved to beat 3 (beat 2 raises the stakes first; the 0:05-0:08 drop)
-    rewind_i = 2 if (fmt == "short" and channel["id"] in ("clutch_tales", "cricket_ke_kisse") and len(beats) > 4) else -1
+    rewind_i = next((k for k, x in enumerate(beats) if k > 1 and LOOKS_BACK.search(str(x.get("narration") or ""))), -1) \
+        if fmt == "short" and channel["id"] in ("clutch_tales", "cricket_ke_kisse") else -1
     big_trans = "leak" if channel["id"] == "itihaas_ke_raaz" else "flash"
     swells, drops, ai_spans, quiet, cut_n = [], [], [], [], 0
     hook_in_card = False
@@ -3295,6 +3298,7 @@ def render(channel: dict, script: dict, out_dir: Path, fmt: str = "short", log=p
         if vis.get("credit") and not vis.get("reused"):
             credits.append(vis["credit"])
         b["_visual"] = {k2: str(v) for k2, v in vis.items() if k2 in ("kind", "source", "path", "frame", "match", "credit")}
+        _picture_stop(beats, out_dir)
         emph = {re.sub(r"[^\w]", "", e.lower()) for e in b.get("emphasis", []) if e}
         punch_times = [w.start for w in beat_words[i] if re.sub(r"[^\w]", "", w.text.lower()) in emph]
         moment = b.get("moment", "normal")

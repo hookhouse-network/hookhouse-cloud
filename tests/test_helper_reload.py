@@ -1,6 +1,13 @@
 """21 Nov: the PC helper is one long process; pushed fixes never reached the PC maker until someone restarted it.
 It now stops between videos when the code moved to a new commit, and scripts/pc_maker.cmd starts it again."""
+import pytest
+
 from engine.cloud import runner
+
+
+@pytest.fixture(autouse=True)
+def _this_process_keeps_its_priority(monkeypatch):
+    monkeypatch.setattr(runner, "_low_priority", lambda: None)
 
 
 def _repo(tmp_path, head="ref: refs/heads/main", main="abc123", packed=None):

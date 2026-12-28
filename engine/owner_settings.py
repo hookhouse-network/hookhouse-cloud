@@ -29,6 +29,15 @@ SWITCHES: dict[str, dict] = {
         "label": "Automatic approval", "file": "gates", "path": ["auto_approve", "enabled"],
         "values": {"on": (True, "a video that passes every gate is approved by the system; you get a Stop it button"),
                    "off": (False, "every video waits for your Approve tap before it posts")}},
+    "connect_brain_snack": {
+        "label": "Connect Brain Snack to Content Rewards", "file": "settings", "path": ["owner_yes", "connect_brain_snack"],
+        "values": {"off": (False, "Brain Snack cannot earn from campaigns"),
+                   "on": (True, "Claude connects the channel and presses Google's Allow button for you")}},
+    "delete_two_old_shorts": {
+        "label": "Delete 2 old Shorts with wrong figures", "file": "settings",
+        "path": ["owner_yes", "delete_two_old_shorts"],
+        "values": {"off": (False, "two old Money Cheat Codes Shorts stay public: gold price, and $30M a year"),
+                   "on": (True, "Claude deletes both from YouTube, for good")}},
 }
 
 

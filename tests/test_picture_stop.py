@@ -44,6 +44,19 @@ def test_cosmos_23_nov_is_stopped_and_carries_its_folder(tmp_path, monkeypatch):
     assert autopilot.free_limit_wait(e.value)                                   # waits for the reset, keeps its tries
 
 
+def test_the_stop_comes_as_soon_as_too_many_shots_are_cards(tmp_path, monkeypatch):
+    monkeypatch.setattr(storyboard, "images_blocked", lambda: True)
+    beats = _beats(3, 14)
+    for b in beats[5:]:
+        del b["_visual"]
+    with pytest.raises(storyboard.NoPictures):
+        story._picture_stop(beats, tmp_path)
+    assert [s.get("path") for s in json.loads((tmp_path / "shots.json").read_text(encoding="utf-8"))][:6] == [
+        None, None, None, "p3.jpg", "p4.jpg", None]
+    beats[0]["_visual"] = dict(beats[3]["_visual"])
+    assert story._picture_stop(beats, tmp_path) is None
+
+
 def test_with_pictures_available_the_render_goes_on(tmp_path, monkeypatch):
     from engine.media import local_sd
     monkeypatch.setattr(local_sd, "DROPPED", [])

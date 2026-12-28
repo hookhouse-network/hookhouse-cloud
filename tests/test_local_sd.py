@@ -77,6 +77,13 @@ def test_rules_that_stop_every_picture(pc, monkeypatch, change, reason):
     assert local_sd.draw("p", 1) is None and runs == []
 
 
+def test_a_crowded_pc_draws_nothing_while_someone_works_on_it(pc, monkeypatch):
+    monkeypatch.setattr(local_sd, "free_mb", lambda: 900.0)
+    assert local_sd.why_not() is None and not local_sd.crowded()
+    monkeypatch.setattr(local_sd, "idle_s", lambda: 30.0)
+    assert local_sd.crowded() and "short of memory" in local_sd.why_not() and local_sd.draw("p", 1) is None and not pc[1]
+
+
 def test_a_video_starts_only_while_the_pc_is_idle_but_finishes_its_pictures(pc, monkeypatch):
     monkeypatch.setattr(local_sd, "idle_s", lambda: 30.0)                # the owner is typing
     assert not local_sd.available() and "in use" in local_sd.why_not(start=True)

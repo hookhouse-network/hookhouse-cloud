@@ -808,7 +808,7 @@ HELP = ("👋 HookHouse, in short\n\n"
         "If something stops working, I tell you here with ⚠️ and what to do. More commands: /more")
 
 MORE = ("Extra commands (you rarely need these):\n"
-        "/settings: your switches (chart Shorts, PC pictures, automatic approval), one tap to change\n"
+        "/settings: your switches (chart Shorts, PC pictures, automatic approval) and open questions, one tap each\n"
         "/retry: posts that gave up on a platform (after you fix a login/permission), one tap to try again\n"
         "/approveall: approve every video you were already shown\n"
         "/source <link>: give me campaign footage (Google Drive / Dropbox link)\n"

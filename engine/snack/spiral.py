@@ -14,17 +14,17 @@ from . import audio as au
 from .canvas import W, add_glow, blit, fit_size, hue_bgr, radial_bg, text_sprite, zoom
 
 CX, CY = 540.0, 960.0
-R_GUIDE, R_WIN = 486.0, 62.0
+R_GUIDE, R_WIN = 486.0, 118.0
 THICK = 24.0
 SUB = 240                     # physics steps per second
 # 8 Dec: a viewer wrote "Rules unclear. Failure condition not specified." A try ends when its time runs out
 # (CAP_S) or the ball stops; the screen now shows the seconds left and why a try failed.
 # 15 Dec: 4-6 tries of up to 12 s made 50-75 s Shorts; spiral kept viewers at the start (47 % stayed) but they watched
-# 34 % of it, and several were held for "Short is 52 s (best 8-45 s)". 9 s tries and 3-4 of them: about 30-40 s.
-CAP_S = 9.0
+# 34 % of it, and several were held for "Short is 52 s (best 8-45 s)".
+CAP_S = 6.0
 
 
-def build_spiral(n_target: int = 260, r0: float = 70.0, pitch: float = 58.0, r_max: float = 470.0) -> np.ndarray:
+def build_spiral(n_target: int = 190, r0: float = 150.0, pitch: float = 80.0, r_max: float = 470.0) -> np.ndarray:
     """Segments [x0, y0, x1, y1, hue] along r = r0 + pitch*theta/2pi, roughly equal arc length."""
     th_max = (r_max - r0) / pitch * 2 * math.pi
     ths = np.linspace(0, th_max, 6000)
@@ -92,7 +92,7 @@ def _simulate(segs, alive, x, y, vx, vy, r, mult, vcap, cap_s, stuck_s, traj, br
                 break
         traj[step, 0], traj[step, 1] = x, y
         dx, dy = x - 540.0, y - 960.0
-        if math.sqrt(dx * dx + dy * dy) < 62.0:
+        if math.sqrt(dx * dx + dy * dy) < R_WIN:
             return nb, step + 1, 1
         if t - last_break > stuck_s:
             return nb, step + 1, -1
@@ -117,9 +117,9 @@ class Attempt:
 # 17 Dec: viewers asked for the rules ("Rules unclear. Failure condition not specified."): the opening card now says
 # the goal and how a try fails (the CAP_S clock), not only what changes per try. Line 2 fits the card (747 of ~760 px).
 RULES = {
-    "speed": {"label": "start speed", "unit": "px/s", "values": (300, 900),
+    "speed": {"label": "start speed", "unit": "px/s", "values": (400, 1000),
               "hook": "Each try, the ball starts FASTER."},
-    "size": {"label": "ball size", "unit": "px", "values": (26, 10),
+    "size": {"label": "ball size", "unit": "px", "values": (32, 14),
              "hook": "Each try, the ball gets SMALLER."},
     "boost": {"label": "boost per break", "unit": "%", "values": (1.0, 4.0),
               "hook": "Each try, the speed boost GROWS."},
@@ -133,7 +133,7 @@ def hook_lines(spec: dict) -> tuple[str, str]:
 
 def run_attempt(segs: np.ndarray, rule: str, value: float, seed: int, cap_s: float = CAP_S) -> Attempt:
     rng = np.random.default_rng(seed)
-    speed, r, mult = 520.0, 13.0, 1.025
+    speed, r, mult = 520.0, 16.0, 1.025
     if rule == "speed":
         speed = value
     elif rule == "size":
@@ -151,25 +151,30 @@ def run_attempt(segs: np.ndarray, rule: str, value: float, seed: int, cap_s: flo
     return Attempt(value, int(outcome), traj[:steps].copy(), [(float(bt[k]), int(bi[k])) for k in range(nb)], r)
 
 
-def plan_attempts(segs: np.ndarray, rule: str, n: int, seed: int, tries: int = 60) -> list[Attempt]:
-    """Fails for attempts 1..n-1 (at least 6 s each) and a success on attempt n (5-12 s)."""
+def nearest(a: Attempt) -> float:
+    return float(np.hypot(a.traj[:, 0] - CX, a.traj[:, 1] - CY).min())
+
+
+def quiet(a: Attempt) -> float:
+    """The longest stretch of a try in which the ball hits nothing."""
+    ts = [0.0, *(t for t, _ in a.breaks), a.duration]
+    return max(b - c for b, c in zip(ts[1:], ts))
+
+
+def plan_attempts(segs: np.ndarray, rule: str, n: int, seed: int, tries: int = 600) -> list[Attempt]:
+    """Fails for attempts 1..n-1 (the first breaks the most, the one before the last nearly makes it) and a success on
+    attempt n, 3.5 s or later. In no try does the ball hit nothing for longer than 0.8 s."""
     lo, hi = RULES[rule]["values"]
-    values = [lo + (hi - lo) * k / (n - 1) for k in range(n)]
     out = []
-    for k, v in enumerate(values):
-        last = k == n - 1
-        best = None
-        for s in range(tries * 5 if last else tries):   # 15 Dec: 1 in 36 plans found no win in 60 seeds, and the
-            a = run_attempt(segs, rule, v, seed * 1000 + k * 100 + s)   # banner said "MADE IT" anyway
-            good = (a.outcome == 1 and 5.0 <= a.duration <= 12.0) if last else (a.outcome != 1 and a.duration >= 6.0)
-            if good:
-                best = a
+    for k in range(n):
+        last, found = k == n - 1, []
+        for s in range(tries):
+            a = run_attempt(segs, rule, lo + (hi - lo) * k / (n - 1), seed * 1000 + k * tries + s)
+            if (a.outcome == 1) == last and a.duration >= 3.5 and quiet(a) <= 0.8:
+                found.append(a)
+            if len(found) == (1 if last else 12):
                 break
-            if last and a.outcome == 1 and (best is None or abs(a.duration - 8) < abs(best.duration - 8)):
-                best = a
-        if best is None:
-            best = a                         # very unlikely; keep the story going with whatever happened
-        out.append(best)
+        out.append(min(found, key=nearest) if k >= n - 2 else max(found, key=lambda a: len(a.breaks)))
     return out
 
 
@@ -301,7 +306,7 @@ def render(spec: dict, writer, fps: int, log=print) -> dict:
             alive[:shown] = True
         frame = static_frame(alive).copy()
         if goal is not None:
-            blit(frame, goal, CX, CY, scale=0.19 + 0.012 * math.sin(tv * 5))
+            blit(frame, goal, CX, CY, scale=0.36 + 0.015 * math.sin(tv * 5))
         dyn = np.zeros_like(frame)
         for j in broken_now:
             x0, y0, x1, y1, _h = segs[j]
@@ -310,12 +315,15 @@ def render(spec: dict, writer, fps: int, log=print) -> dict:
             note_i += 1
         parts.step(1.0 / fps)
         parts.draw(dyn)
-        if not in_gap:
+        rolling = not in_gap and not (is_win and tv >= arrive)
+        if rolling:
             bx, by = cur.traj[step]
             hue = segs[int(np.argmin(np.hypot(segs[:, 0] - bx, segs[:, 1] - by))), 4]
-            cv2.circle(dyn, (int(bx), int(by)), int(cur.radius + 7), hue_bgr(hue, 0.7, 0.9), -1, cv2.LINE_AA)
+            trail = cur.traj[[max(0, step - 4 * k) for k in range(24, -1, -1)]].astype(int).tolist()
+            for k, (a, b) in enumerate(zip(trail, trail[1:]), 1):
+                cv2.line(dyn, a, b, hue_bgr(hue, 0.7, 0.9 * k / 24), max(1, int(2 * (cur.radius + 7) * k / 24)), cv2.LINE_AA)
         add_glow(frame, dyn, passes=((8, 0.6), (24, 0.3)))
-        if not in_gap:
+        if rolling:
             cv2.circle(frame, (int(bx), int(by)), int(cur.radius), (255, 255, 255), -1, cv2.LINE_AA)
         if in_gap:                                          # fail moment: white flash, then rebuild
             g = local - cur.duration
@@ -339,7 +347,7 @@ def render(spec: dict, writer, fps: int, log=print) -> dict:
             frame = zoom(frame, 1 + 0.35 * (1 - (1 - p) ** 3), CX, CY)
             bt_ = tv - arrive
             if goal is not None and bt_ > 0:
-                blit(frame, goal, CX, CY - 60, scale=min(1.0, 0.25 + 2.2 * bt_))
+                blit(frame, goal, CX, CY - 60, scale=min(1.0, 0.36 + 2.2 * bt_))
             if bt_ > 0:
                 from .canvas import pop_scale
                 blit(frame, win_banner, W / 2, 1180 if goal is None else 1290, scale=pop_scale(bt_, 0.25, 1.12))

@@ -68,3 +68,11 @@ def test_a_reply_that_is_not_json_moves_on_to_the_next_model(monkeypatch, tmp_pa
     b = Brain(providers={"groq": groq, "lite": P("lite", '{"ok": 1}')}, routes={"writer": ["groq", "lite"]},
               cooldown_minutes={"error": 5}, cooldown_file=tmp_path / "cool.json")
     assert b.ask_json("writer", "x")[0] == {"ok": 1}
+
+
+def test_special_hyphens_and_spaces_of_a_reply_become_plain_ones(tmp_path):
+    raw = '{"line": "Vikings\u2011Cowboys", "see": "Close\\u2011up", "price": "$1.8\u202fB on\\u00a0the apps", "hi": "\u0928\u092e \u2013 1"}'
+    b = Brain(providers={"lite": P("lite", raw)}, routes={"writer": ["lite"]}, cooldown_minutes={},
+              cooldown_file=tmp_path / "cool.json")
+    assert b.ask_json("writer", "x")[0] == {"line": "Vikings-Cowboys", "see": "Close-up", "price": "$1.8 B on the apps",
+                                            "hi": "\u0928\u092e \u2013 1"}

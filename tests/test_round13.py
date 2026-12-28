@@ -189,6 +189,24 @@ def test_retention_run_reads_each_video_once_and_feeds_memory(tmp_path, monkeypa
     assert s["short"]["videos"] == 1 and abs(s["short"]["drop_at"] - 0.4) < 0.01
 
 
+def test_retention_knows_the_true_length_and_reads_a_wrong_one_again(tmp_path, monkeypatch):
+    import engine.publish as pub
+    monkeypatch.setattr(pub, "yt_access_token", lambda cid, s=None: "tok")
+    conn = retention.connect(tmp_path / "a.db")
+    now = time.time()
+    conn.execute("CREATE TABLE video_metrics (video_id TEXT, avg_view_s REAL, avg_pct_viewed REAL)")
+    conn.execute("INSERT INTO video_metrics VALUES ('v1', 12.0, 80.0)")
+    conn.execute("INSERT INTO retention VALUES ('v1', 'i1', 'brain_snack', 'short', 60, ?, '[]', 1, 1, 1, '[]', '[]', 'x')", (now,))
+    videos = [{"platform": "youtube", "channel": "brain_snack", "id": v, "item": v, "posted_at": now - 6 * 86400} for v in ("v1", "v2")]
+
+    class S:
+        def get(self, url, **k):
+            return R({"rows": [list(x) for x in _curve()]})
+    assert retention.run(session=S(), conn=conn, now=now, videos=videos, items={}) == 1
+    assert conn.execute("SELECT video_id, duration_s FROM retention").fetchall() == [("v1", 15.0)]
+    assert "at 0:06" in conn.execute("SELECT lesson FROM retention").fetchone()[0]
+
+
 def test_retention_retries_an_empty_curve_later(tmp_path, monkeypatch):
     import engine.publish as pub
     monkeypatch.setattr(pub, "yt_access_token", lambda cid, s=None: "tok")

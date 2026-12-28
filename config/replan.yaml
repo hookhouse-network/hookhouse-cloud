@@ -838,3 +838,25 @@ requests:
         attempts: 0
         retry_at: 1798445100
         error: null
+  - id: "2026-12-28-tonight-waits-for-pictures"
+    set:
+      1228_2230_clutch_tales_short:
+        status: planned
+        publish_at: "2026-12-29T06:30:00+05:30"
+        topic: "1975-76 NFL playoffs: the throw that became the Hail Mary pass, and the bottle that knocked out an official"
+        angle: "28 December 1975, a playoff game between the Dallas Cowboys and the Minnesota Vikings. The Cowboys trail 14 to 10. Their receiver Drew Pearson had not caught one pass until this last drive. With 24 seconds to play quarterback Roger Staubach throws the ball to him. Defender Nate Wright falls as the ball comes down, Pearson catches it at the 4-yard line and runs into the end zone: a 50-yard touchdown. The Vikings argue that Pearson pushed off, but no penalty is called. Angry fans throw objects onto the field, and a liquor bottle strikes official Armen Terzian in the head and knocks him unconscious. He needs 11 stitches. Later the NFL banned glass bottles from being sold at stadiums, and the fan who threw the bottle got a $100 fine. After the game Staubach called his throw a Hail Mary pass, and the name stuck."
+        note: "The first line is one short sentence with the strangest true fact: after this pass a bottle from the crowd knocked out an official. Then the story goes in order: the score, the receiver who had not caught a pass, the throw, the catch, the argument, the bottle, the 11 stitches, the ban on glass bottles. The last line lands on the name Hail Mary. Every spoken line stands in the article. The pictures show football players in plain old uniforms from behind or far away, the ball high in the air, things landing on the grass; no blood, no injury, no team logo, no writing."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: 1798481100
+        error: null
+      1229_0630_clutch_tales_short: {publish_at: "2026-12-29T14:30:00+05:30"}
+      1229_1430_clutch_tales_short: {publish_at: "2027-01-04T14:30:00+05:30"}
+      1228_2230_deep_blue_files_short: {publish_at: "2026-12-29T22:30:00+05:30", retry_at: 1798495500}
+      1229_2230_deep_blue_files_short: {publish_at: "2027-01-01T06:00:00+05:30"}
+      0101_0600_deep_blue_files_short: {publish_at: "2027-01-04T06:00:00+05:30"}

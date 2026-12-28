@@ -2,7 +2,7 @@
 renders it, and writes upload.json + script.json + cover.jpg like the other makers.
 
 Formats (research: Report 1, Brain Snack specs):
-  spiral    "Attempt Spiral"    escalating escape, 55-70 s
+  spiral    "Attempt Spiral"    three tries to reach the picture in the middle, about 20 s
   multiply  "Multiply & Reveal" seamless loop, 15-20 s
   versus    "Snack Squad VS"    original-character battle with a running season table, 35-50 s
   ladder    "Brain Quiz Ladder" 10 timed questions, 45-65 s
@@ -170,7 +170,7 @@ def new_spec(fmt: str, history: list[dict], seed: int) -> dict:
                 "melody": rng.choice(list(au.MELODIES)), "instrument": rng.choice(list(au.INSTRUMENTS) + ["pluck"]),
                 "transpose": rng.choice([0, 2, 5, -3])}
         if fmt == "spiral":
-            spec.update(rule=rng.choice(["speed", "size", "boost"]), attempts=rng.choice([3, 4, 4]),   # 15 Dec: was 4-6
+            spec.update(rule=rng.choice(["speed", "size", "boost"]), attempts=3,
                         hue_shift=round(rng.random(), 3), shape=new_shape(rng, fmt, history),
                         palette=rng.randrange(len(PALETTES)))
         elif fmt == "multiply":
@@ -338,7 +338,7 @@ MADE_WITH = {   # the description's "how it was made" line (true per format)
     "strings": "Simulated and rendered from scratch with our own physics engine; in the big layers one drawn string stands for many.",
 }
 CTA_DEFAULT = ("Which rule should we try next? 👇",)
-CAP_S_TEXT = "9-second"           # spiral.CAP_S: the per-try clock the viewer sees
+CAP_S_TEXT = "6-second"           # spiral.CAP_S: the per-try clock the viewer sees
 
 
 def cta_for(fmt: str) -> tuple[str, ...]:
