@@ -743,7 +743,7 @@ def _campaign_footage(store, log=_log) -> int:
         log(f"picked campaigns: {e}")
     n = cr_footage.merge(store, log)
     if n:
-        log(f"campaigns: {n} joined, footage queued for clips")
+        log(f"campaigns: what the PC read on {n} page(s) is taken over")
     try:
         cr_footage.recover_sources(store, log)             # footage already in storage, back in the clip list
     except Exception as e:  # noqa: BLE001

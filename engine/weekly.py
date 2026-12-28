@@ -850,11 +850,15 @@ MAX_CLIPS = re.compile(r"\bmax(?:imum|\.)?\s*(?:of\s*)?(\d+)\s+(?:clips|videos|p
 
 
 def clips_left(campaign_id: str | None) -> int:
-    """How many more clips the campaign's brief accepts from one creator (99 when it names no limit)."""
+    """How many more clips the campaign's brief accepts from one creator (99 when it names no limit); 0 when it pays
+    only from more views on one clip than we reach (auto_max_views_needed, the limit for joining too)."""
     if not campaign_id:
         return 99
     from . import db
+    from .campaign_auto import views_needed
     c = db.get_campaign(db.connect(), campaign_id) or {}
+    if views_needed(c) > float((settings().get("campaigns") or {}).get("auto_max_views_needed", 500)):
+        return 0
     m = MAX_CLIPS.search(str(c.get("brief") or c.get("materials") or ""))
     return max(0, int(m.group(1)) - (clip_state().get("cut") or {}).get(campaign_id, 0)) if m else 99
 

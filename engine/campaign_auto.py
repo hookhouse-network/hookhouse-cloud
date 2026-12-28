@@ -137,9 +137,10 @@ def eligible(c: dict, rules: dict, now: float) -> tuple[bool, str]:
 def _footage_left() -> dict[str, int]:
     """campaign id -> footage files in the clip list not cut yet."""
     import collections
-    from .weekly import _read_sources, clip_state
+    from .weekly import _read_sources, clip_state, clips_left
     used = set(clip_state().get("used") or [])
-    return collections.Counter(s["campaign"] for s in _read_sources() if s.get("campaign") and s["source"] not in used)
+    return collections.Counter(s["campaign"] for s in _read_sources()
+                               if s.get("campaign") and s["source"] not in used and clips_left(s["campaign"]))
 
 
 def _failed(c: dict) -> bool:
