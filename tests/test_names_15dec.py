@@ -64,3 +64,21 @@ def test_the_story_maker_checks_names_before_the_voice():
     from engine import story
     src = inspect.getsource(story.make)
     assert src.index("names.learn(") < src.index("meta = render(channel, script, out_dir")
+
+
+def test_the_voice_still_shows_its_lexicon(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    from engine.media import names, voice
+
+    class Sounds:
+        lexicon = {"curry": "k"}
+
+        def __call__(self, text):
+            return text, [text]
+    monkeypatch.setitem(sys.modules, "kokoro", SimpleNamespace(KPipeline=lambda **k: SimpleNamespace(g2p=Sounds())))
+    voice._pipeline.cache_clear()
+    try:
+        assert names._lexicon() is Sounds.lexicon and voice._pipeline("a").g2p("Curry") == ("Curry", ["Curry"])
+    finally:
+        voice._pipeline.cache_clear()

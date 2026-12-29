@@ -42,6 +42,7 @@ def _pipeline(lang_code: str):
     def one_at_a_time(text):
         with _ONE:
             return sounds(text)
+    one_at_a_time.lexicon = getattr(sounds, "lexicon", None)
     pipe.g2p = one_at_a_time
     return pipe
 

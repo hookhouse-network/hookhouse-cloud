@@ -228,6 +228,9 @@ def test_an_opening_the_article_does_not_say_gives_way_to_a_proven_one(monkeypat
         routes = {"script": [], "writer": []}
 
         def ask_json(self, role, prompt, **kw):
+            if "made_up" in prompt:
+                assert role == "checker" and "2. In 1806 he bought a ship." in prompt and notes in prompt
+                return {"made_up": [] if "What if" in prompt else [{"line": 1, "fact": "bankrupt twice"}]}, None
             assert role == "script" and "went bankrupt" not in prompt and "2. In 1806 he bought a ship." in prompt and notes in prompt
             assert "refused by the fact checker: the article says debtor's prison" in prompt
             return {"openings": [{"line": a, "proof": b} for a, b in offers]}, None
@@ -241,6 +244,9 @@ def test_an_opening_the_article_does_not_say_gives_way_to_a_proven_one(monkeypat
     assert story.true_opening(Brain(), script, log=lambda m: None)["beats"][0]["narration"].startswith("Twelve months")
     del offers[3]
     assert story.true_opening(Brain(), script, log=lambda m: None) is script
+    offers.append(("Ice sent Frederic Tudor to debtor's prison.", "He spent parts of 1812 and 1813 in debtor's prison"))
+    asks = dict(script, beats=[{"narration": "What if ice was your gold?"}, script["beats"][1]])
+    assert story.true_opening(Brain(), asks, log=lambda m: None) is asks
 
 
 def test_an_invented_detail_gives_way_to_what_the_article_tells(monkeypatch):
@@ -251,15 +257,18 @@ def test_an_invented_detail_gives_way_to_what_the_article_tells(monkeypatch):
         known.update({story._claim_key(c): "" if "train" in c else "not mentioned" for c in script["claims"]})
         return {"problems": [], "warnings": []}
     monkeypatch.setattr(story, "fact_check", check)
-    lines = ["Nobody filmed his 100 points.", "He came in party clothes, eyes red and heavy.", "That was only the start.",
-             "The scoreboard flickered and the arena shook.", "There is still no film of it."]
+    lines = ["Nobody filmed his 100 points.", "He came in party clothes, eyes red and heavy.", "It was like a dream.",
+             "The scoreboard flickered and the arena shook.", "He ran eighty feet in three seconds."]
     offers = [(lines[1], "He took the 8 am train with a hangover.", "suffering from a hangover, he boarded the train at 8 am"),
-              (lines[3], "Over 500 fans ran for the door.", "Over 200 spectators stormed the floor"),
-              (lines[0], "He took the train.", "he boarded the train at 8 am")]
+              (lines[3], "Over 500 fans ran for the door.", "Over 200 spectators left the floor"),
+              (lines[2], "He took the train.", "he boarded the train at 8 am")]
+    facts = [{"line": 1, "fact": "no film"}, {"line": 2, "fact": "party clothes"}, {"line": 4, "fact": "it flickered"}, {"line": 9, "fact": "x"}]
 
     class Brain:
         def ask_json(self, role, prompt, **kw):
-            assert f"- {lines[1]} - not mentioned" in prompt and notes in prompt and f"- {lines[2]}" not in prompt
+            if "made_up" in prompt:
+                return {"made_up": facts}, None
+            assert f"- {lines[1]} (made up: party clothes)" in prompt and notes in prompt and f"- {lines[2]}" not in prompt
             return {"lines": [{"old": a, "new": b, "proof": c} for a, b, c in offers]}, None
     script = {"beats": [{"narration": x, "query": "red eyes", "emphasis": ["red"]} for x in lines], "grounded": ["The game"],
               "_fact_check": {"ok": True, "warnings": [f"{x} - not mentioned" for x in (lines[0], lines[1], lines[3])]}}
@@ -268,8 +277,13 @@ def test_an_invented_detail_gives_way_to_what_the_article_tells(monkeypatch):
     assert out["beats"][1]["query"] == "" and out["beats"][2]["query"] == "red eyes"
     assert out["_fact_check"]["warnings"] == [f"{lines[0]} - not mentioned"]
     assert script["beats"][1]["narration"] == lines[1]
-    clean = dict(script, _fact_check={"ok": True, "warnings": []})
-    assert story.true_details(None, script) is script and story.true_details(Brain(), clean) is clean
+
+    class Last:
+        def ask_json(self, role, prompt, **kw):
+            return ({"made_up": [{"line": 5, "fact": "eighty feet"}]} if "made_up" in prompt else {"lines": []}), None
+    assert [b["narration"] for b in story.true_details(Last(), script, log=lambda m: None)["beats"]] == lines[:4]
+    facts.clear()
+    assert story.true_details(None, script) is script and story.true_details(Brain(), script) is script
 
 
 def test_a_strong_word_says_no_more_than_the_article(monkeypatch):

@@ -931,9 +931,9 @@ def _quoted(proof, notes: str) -> bool:
 def true_opening(brain, script: dict, log=print) -> dict:
     """The first line says only what the story's article says. 28 Dec: three Shorts of one night opened on an
     exaggeration no check had read ("He went bankrupt shipping ice, twice"; the article: debtor's prison). An opening
-    the checker does not confirm gives way to one that quotes its proof (plain code finds the quote in the article):
-    first one the checker confirms, else one it does not contradict. Without one the old line stays and the gate
-    decides as before."""
+    the checker contradicts, or that tells a made-up fact, gives way to the strongest new one that quotes its proof
+    (plain code finds the quote in the article) and is not contradicted. Without one the old line stays and the gate
+    decides as before. A question or a comparison tells no fact: it stays."""
     from .brain import main_route
     from .quality import said
     from .script_structure import WARMUP
@@ -942,10 +942,12 @@ def true_opening(brain, script: dict, log=print) -> dict:
     if brain is None or not own or not lines or not lines[0]:
         return script
     try:
-        fine, _, why = _told(brain, script, lines[:1])
+        fine, unmentioned, why = _told(brain, script, lines[:1])
         if fine:
             return script
         notes = wikipedia_summaries(own, focus=" ".join(lines), chars=12000)
+        if unmentioned and 0 not in made_up(brain, lines, notes):
+            return script
         phrase = str(script.get("search_phrase") or "").strip()
         data, _ = brain.ask_json(main_route(brain), OPENING_PROMPT.format(
             lines="\n".join(f"{n}. {x}" for n, x in enumerate(lines[1:], 2)), why=why, notes=notes, phrase=phrase or "none"),
@@ -955,7 +957,7 @@ def true_opening(brain, script: dict, log=print) -> dict:
         fit = [x for x, proof in found if 5 <= len(x.split()) <= 16 and "?" not in x and not WARMUP.search(x)
                and _quoted(proof, notes)]
         fine, unmentioned, _ = _told(brain, script, fit) if fit else ([], [], "")
-        good = fine or unmentioned
+        good = [x for x in fit if x in fine or x in unmentioned]
     except Exception as e:  # noqa: BLE001
         log(f"Opening: not checked ({type(e).__name__}: {str(e)[:80]})")
         return script
@@ -971,19 +973,44 @@ def true_opening(brain, script: dict, log=print) -> dict:
     return script
 
 
-DETAILS_PROMPT = """This narration tells a true story. The fact checker did not find these lines in the article:
+MADE_UP_PROMPT = """A narrator tells this true story:
+{lines}
+The article, the only source:
+{notes}
+Find the facts that were made up. A fact is something a camera or a notebook could have recorded: what a person did, said,
+wore or felt at that moment, what a thing or a crowd did, a number, a date, a place, a cause, a result. It is made up when
+the article does not tell it and the listener would take it as true.
+Not made up, leave these lines out:
+- a question, a comparison ("like winning the lottery"), a joke, an opinion, a comment, a link to the next line;
+- the article's own fact in livelier or simpler words, rounded, or summed up;
+- what follows from the article, or what everybody knows.
+Most stories have none to three such lines. For each give the line's number, the made-up fact in a few words, and what the
+article tells instead (or "nothing").
+Return JSON only: {{"made_up": [{{"line": 4, "fact": "...", "article": "..."}}]}}"""
+
+
+def made_up(brain, lines: list[str], notes: str) -> dict[int, str]:
+    """The lines (0 = the first) that tell a fact the article does not have. 29 Dec: the fact check's "not mentioned" also
+    names every question, comparison and joke; giving those up made a night's stories dull ("What if your head was made
+    of glass?" became "Macropinna microstoma has a transparent fluid-filled shield on its head")."""
+    data, _ = brain.ask_json("checker", MADE_UP_PROMPT.format(
+        lines="\n".join(f"{n}. {x}" for n, x in enumerate(lines, 1)), notes=notes), temperature=0)
+    return {int(e["line"]) - 1: str(e["fact"]) for e in (data if isinstance(data, dict) else {}).get("made_up") or []
+            if e.get("fact") and 0 < int(e["line"]) <= len(lines)}
+
+
+DETAILS_PROMPT = """This narration tells a true story. These lines tell something the article does not have:
 {lines}
 The whole narration:
 {story}
 The article, the only source:
 {notes}
-A line that only links, sums up or comments is fine: leave it out of your answer. A line that invents a detail (what
-somebody wore, looked like, felt, thought, said or did, or what a crowd, a place or a thing did) gets a new line in its
-place: one plain spoken sentence in everyday words, in the language of the story and no longer than the old one, that
-tells what the article tells about this moment: something that happened, was said or was counted. Never a definition,
-another name for the subject, or only who took part. At the end of the story it tells how things ended. It fits between
-its neighbours and says nothing that another line says already. When the article tells nothing more about this moment,
-"new" is empty and the old line is cut: never go back to an earlier part of the story there.
+Each gets a new line in its place: the old one without what was made up, just as lively, one spoken sentence in everyday
+words, in the language of the story and no longer than the old one. Where nothing is left of it, the new line tells what
+else the article tells about this moment: something that happened, was said or was counted. Never a definition, another
+name for the subject, or only who took part. At the end of the story it tells how things ended. It fits between its
+neighbours and says nothing that another line says already. When the article tells nothing more about this moment, "new"
+is empty and the old line is cut: never go back to an earlier part of the story there.
 "proof": the words of the article that show the new line is true, copied exactly (at least 5 words).
 Return JSON only: {{"lines": [{{"old": "the old line, copied exactly", "new": "...", "proof": "..."}}]}}"""
 
@@ -999,32 +1026,34 @@ def _says_again(line: str, other: str) -> bool:
 def true_details(brain, script: dict, log=print) -> dict:
     """An invented detail gives way to a real one. 28 Dec: Wilt Chamberlain walked in "wearing his party clothes, eyes
     red and heavy" and "the scoreboard flickered": the check only warns when an article does not mention something. A
-    new line stands only when its quote is in the article, the checker confirms it and no other line says it already;
-    an invented line without one is cut (at most a quarter of the words); every other line stays."""
+    new line stands only when its quote is in the article, the checker finds nothing against it and no other line says it
+    already; an invented line without one is cut (at most a quarter of the words); every other line stays."""
     beats = script.get("beats") or []
     lines = [" ".join(str(b.get("narration") or "").split()) for b in beats]
     own = list(script.get("grounded") or [])
-    warnings = (script.get("_fact_check") or {}).get("warnings") or []
-    warned = {x: w for b, x in list(zip(beats, lines))[1:-1] for w in warnings
-              if x and w.startswith(x) and not b.get("chart")}
-    if brain is None or not own or not warned:
+    if brain is None or not own or len(lines) < 3:
         return script
     try:
-        notes = wikipedia_summaries(own, focus=" ".join(warned), chars=12000)
+        notes = wikipedia_summaries(own, focus=" ".join(lines), chars=12000)
+        facts = {lines[n]: fact for n, fact in made_up(brain, lines, notes).items() if n and not beats[n].get("chart")}
+        if not facts:
+            return script
         data, _ = brain.ask_json("writer", DETAILS_PROMPT.format(
-            lines="\n".join(f"- {w}" for w in warned.values()), story="\n".join(lines), notes=notes), temperature=0.3)
-        new = {}
+            lines="\n".join(f"- {x} (made up: {fact})" for x, fact in facts.items()), story="\n".join(lines), notes=notes),
+            temperature=0.3)
+        new = dict.fromkeys(facts, "")
         for e in (data if isinstance(data, dict) else {}).get("lines") or []:
             old, line = (" ".join(str((e if isinstance(e, dict) else {}).get(k) or "").split()) for k in ("old", "new"))
-            if old in warned:
-                fits = 4 <= len(line.split()) <= len(old.split()) + 6 and _quoted(e.get("proof"), notes)
-                new[old] = line if fits and not any(_says_again(line, x) for x in (*lines, *new.values()) if x != old) else ""
+            if old in facts:
+                fits = 3 <= len(line.split()) <= len(old.split()) + 6 and _quoted(e.get("proof"), notes)
+                new[old] = line if fits and not any(_says_again(line, x) and not _says_again(old, x)
+                                                    for x in (*lines, *new.values()) if x != old) else ""
         found = [x for x in new.values() if x]
-        fine = _told(brain, script, found)[0] if found else []
+        fine, unmentioned, _ = _told(brain, script, found) if found else ([], [], "")
     except Exception as e:  # noqa: BLE001
         log(f"Details: not checked ({type(e).__name__}: {str(e)[:80]})")
         return script
-    new = {old: line if line in fine else "" for old, line in new.items()}
+    new = {old: line if line in fine or line in unmentioned else "" for old, line in new.items()}
     if sum(len(new.get(x, x).split()) for x in lines) < 0.75 * sum(len(x.split()) for x in lines):
         new = {old: line for old, line in new.items() if line}
     script = copy.deepcopy(script)
@@ -1032,9 +1061,10 @@ def true_details(brain, script: dict, log=print) -> dict:
         if new.get(line):
             b.update(narration=new[line], query="", ai_prompt="", big_text="", label="", sub="", emphasis=[])
     script["beats"] = [b for b, line in zip(script["beats"], lines) if line not in new or new[line]]
-    script["_fact_check"]["warnings"] = [w for w in warnings if not any(w.startswith(x) for x in new)]
-    log(f"Details: {len(warned)} line(s) the article does not mention, {sum(map(bool, new.values()))} now tell what it "
-        "says" + "".join(f"\n    '{old}' -> " + (f"'{line}'" if line else "cut") for old, line in new.items()))
+    check = script.get("_fact_check") or {}
+    check["warnings"] = [w for w in check.get("warnings") or [] if not any(w.startswith(x) for x in new)]
+    log(f"Details: {len(facts)} line(s) told something made up" + "".join(
+        f"\n    '{old}' ({facts[old]}) -> " + (f"'{line}'" if line else "cut") for old, line in new.items()))
     return script
 
 
