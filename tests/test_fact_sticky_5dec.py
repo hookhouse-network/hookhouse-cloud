@@ -21,7 +21,7 @@ class Brain:
         self.checks, self.writes, self.asked = list(checks), list(writes), []
 
     def ask_json(self, route, prompt, temperature=0.0, **kw):
-        if route == "checker":
+        if route == "facts":
             self.asked.append(re.findall(r"^\d+\. (.*)$", prompt, re.M))
             return self.checks.pop(0), R()
         return self.writes.pop(0), R()

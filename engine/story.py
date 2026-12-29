@@ -1731,7 +1731,7 @@ def fact_check(brain, script: dict, deep: bool = False, news: str = "", known: d
         from datetime import date
         refs = (f"[This week's news headline (today is {date.today():%d %B %Y}), newer than the articles below] "
                 f"{news}\n\n{refs}")
-    verdict, result = brain.ask_json("checker", CHECKER_PROMPT.format(
+    verdict, result = brain.ask_json("facts", CHECKER_PROMPT.format(
         claims="\n".join(f"{n}. {c}" for n, c in enumerate(ask, 1)), refs=refs[:90000 if deep else 40000]),
         temperature=0.0)
     raw_c, raw_u = _entries(verdict.get("contradicted")), _entries(verdict.get("unsupported"))

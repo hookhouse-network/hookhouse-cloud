@@ -1149,12 +1149,31 @@ def _low_priority(low: bool = True) -> None:
                            subprocess.BELOW_NORMAL_PRIORITY_CLASS if low else subprocess.NORMAL_PRIORITY_CLASS)
 
 
+def _ffmpeg_priority(low: bool) -> None:
+    """A running ffmpeg keeps the priority it was started with: one that began while the owner worked got 16 seconds of
+    processor time in an hour (29 Dec). The local picture model stays at low priority, as the owner wants it."""
+    if sys.platform.startswith("win"):
+        import subprocess
+        try:
+            subprocess.run(["powershell", "-NoProfile", "-Command",
+                            f"Get-CimInstance Win32_Process -Filter \"ParentProcessId={os.getpid()} AND Name='ffmpeg.exe'\" | "
+                            f"Invoke-CimMethod -MethodName SetPriority -Arguments @{{Priority={16384 if low else 32}}}"],
+                           creationflags=subprocess.CREATE_NO_WINDOW, capture_output=True, timeout=120)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+
+
 def _give_way(every_s: float = 20) -> None:
     """Low priority while someone works on this PC, normal priority while nobody does. Always at low priority the maker
     got 13 seconds of processor time in half an hour beside the owner's idle programs, and its connections broke."""
     from ..media.local_sd import cfg, idle_s
+    was = None
     while True:
-        _low_priority(idle_s() < float(cfg()["idle_min"]) * 60)
+        low = idle_s() < float(cfg()["idle_min"]) * 60
+        _low_priority(low)
+        if was not in (None, low):
+            _ffmpeg_priority(low)
+        was = low
         time.sleep(every_s)
 
 
