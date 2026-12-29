@@ -73,6 +73,7 @@ DAY_OUT = R(429, {}, text='{"quotaId": "GenerateRequestsPerDayPerProjectPerModel
 def test_a_used_up_daily_quota_hands_the_check_to_the_next_model_for_the_day(pic, monkeypatch):
     """24 Nov: gemini-3.5-flash-lite was out from ~05:30 to the 13:30 reset and every picture went out unchecked."""
     p, waits = pic
+    monkeypatch.setattr(sb, "EYES_MODELS", (sb.EYES_MODEL, *sb.EYES_MODELS[-2:]))
     urls = []
     gemma = R(200, {"candidates": [{"content": {"parts": [{"text": '```json\n{"shows": "a pitch", "score": 8, '
                                                                     '"text": false, "wrong": "none"}\n```'}]}}]})
@@ -112,13 +113,14 @@ def test_groq_looks_when_google_is_busy(pic, monkeypatch):
         asked.append((url.split("/")[2], headers))
         return R(503, {}) if "googleapis" in url else R(200, {"choices": [{"message": {"content": said}}]})
     monkeypatch.setattr(sb.requests, "post", post)
-    assert sb.eyes(p, "n", "s")["score"] == 9 and len(asked) == 4
+    assert sb.eyes(p, "n", "s")["score"] == 9 and len(asked) == 3 * 3 + 1        # the three light Gemini models first
     assert asked[-1] == ("api.groq.com", {"Authorization": "Bearer g"})
 
 
 def test_groqs_daily_limit_rests_it_and_a_silent_model_is_left_at_once(pic, monkeypatch):
     p, waits = pic
     monkeypatch.setenv("GROQ_API_KEY", "g")
+    monkeypatch.setattr(sb, "EYES_MODELS", (sb.EYES_MODEL, *sb.EYES_MODELS[-2:]))
     used_up = R(429, {}, text="Rate limit reached for model on requests per day (RPD): Limit 100, Used 100")
     left = [requests.Timeout(), used_up, ok(8), requests.Timeout(), ok(7)]
 

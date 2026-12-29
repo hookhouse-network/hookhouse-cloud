@@ -31,11 +31,11 @@ QUOTA = ROOT / "data" / "state" / "image_quota.json"
 ACTIONS = ("push_in", "pan_left", "pan_right", "drift_up")
 TYPES = ("scene", "real", "number", "clip")
 NO_TEXT = "no text, no letters, no words, no captions, no signs, no logos, no watermark"
-EYES_MODEL = "gemini-3.5-flash-lite"
+EYES_MODEL = "gemini-3.1-flash-lite"
 # 24 Nov: gemini-3.5-flash-lite's free daily quota ran out at ~05:30 IST, and from then until the 13:30 reset every
 # picture went out unchecked (an unchecked picture also counts as matching at the quality gate). The Gemma models have
 # their own, larger free quota and see pictures too (probe: gemma-4-26b-a4b-it gave a sensible JSON verdict).
-EYES_MODELS = (EYES_MODEL, "gemma-4-26b-a4b-it", "gemma-4-31b-it")
+EYES_MODELS = (EYES_MODEL, "gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemma-4-26b-a4b-it", "gemma-4-31b-it")
 GROQ_EYES = "qwen/qwen3.8-27b"
 _EYES_OUT: dict[str, str] = {}      # model -> the UTC day its daily quota ran out (this process): asked again tomorrow
 # 23 Nov: in a burst of test calls 21 of 36 came back unchecked (Gemini: 503 "currently experiencing high demand"), and
@@ -909,7 +909,7 @@ def _eyes_answer(im, q: str) -> str:
     today = dt.datetime.now(dt.timezone.utc).date().isoformat()
     r = None
     groq = [GROQ_EYES] if os.environ.get("GROQ_API_KEY") else []
-    for model in (EYES_MODEL, *groq, *EYES_MODELS[1:]):
+    for model in (*EYES_MODELS[:-2], *groq, *EYES_MODELS[-2:]):
         if _EYES_OUT.get(model) == today:
             continue
         r = _eyes_ask(model, key, image, q)
