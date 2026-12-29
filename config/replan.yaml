@@ -980,3 +980,49 @@ requests:
         attempts: 0
         retry_at: 1798531500
         error: null
+  - id: "2026-12-29-block-barreleye-pelican-again"
+    replace_scheduled: true
+    redo: [1229_2230_clutch_tales_short, 1228_2230_deep_blue_files_short, 1230_0600_deep_blue_files_short]
+    set:
+      1229_2230_clutch_tales_short:
+        status: redo
+        publish_at: "2026-12-31T18:30:00+05:30"
+        topic: "The Block (basketball): how LeBron James ran down a sure basket and saved Cleveland"
+        angle: "Game 7 of the 2016 NBA Finals, 89 to 89, less than two minutes left. Cleveland misses. Andre Iguodala of the Warriors takes the ball and runs. He passes to Stephen Curry and gets the ball back, and only J.R. Smith is still in his way. LeBron James starts in the far corner and runs the whole length of the floor behind them. Smith makes Iguodala wait a few tenths of a second, and James knocks the ball off the glass with 1:50 left. The Warriors do not score again. Kyrie Irving hits a three with 53 seconds left, and Cleveland wins 93 to 89."
+        note: "Tell it as one scene in the order it happened: the level score, the miss, the run, the pass and the return pass, the chase from behind, the block, then how the game ended and what it meant. The numbers: 89 to 89, 1:56 left at the miss, 1:50 left at the block, 53 seconds left at Irving's three, 93 to 89. Cleveland is the first team that came back from three games to one down in the NBA Finals, and it was the city's first big title since 1964, 52 years. While he ran, James thought: J.R., please don't foul him. He did not say it out loud. Iguodala called the sound of the block one of the loudest he ever heard. No distance and no speed of the run is known. What the crowd did is not known."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: 1798576200
+        error: null
+      1228_2230_deep_blue_files_short:
+        status: redo
+        publish_at: "2026-12-31T14:30:00+05:30"
+        angle: "The barreleye is a fish about 6 inches long that hangs nearly still 2,000 to 2,600 feet down. The top of its head is see-through, and inside it sit two bright green eyes shaped like tubes. The two dark spots on its face that look like eyes are its nose. It was found in 1939, but nets often destroy the clear part of its head, and everybody believed that its eyes could only look up. In 2008 scientists filmed living fish with diving robots and saw the eyes turn forward like binoculars when the fish spots food. It is believed to steal food from siphonophores, stinging animals that look like jellyfish, and the clear part of its head protects its eyes from the stings."
+        note: "Its name in every line, in the title and on the thumbnail is barreleye; the Latin name is never said. The first line makes the viewer look at the fish: you can see straight into its head. The surprise that its eyes are really its nose comes early. In every picture: one small dark brown fish with big scales and a small mouth, brightly lit in clear blue water. The top half of its head is soft clear jelly that grows out of its brown skin, and the two green tubes inside it are its eyes and point up. Its head is a living part of the fish: no glass, no bowl, no helmet, no bubble around it. It hangs level and nearly still."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: 1798576200
+        error: null
+      1230_0600_deep_blue_files_short:
+        status: redo
+        angle: "The pelican eel is a deep-sea eel about two and a half feet long. Its jaw is about a quarter of its whole length, and its mouth is much larger than its body. Most of the time the mouth lies folded. When the eel hunts, its head unfolds sideways and then the skin stretches and the mouth swells up. The mouth opens wide enough to swallow a fish much larger than the eel itself. The water leaves through the gills. It is ultra-black: its skin gives back less than half a percent of the light. Its eyes are tiny, about a tenth of an inch, and the end of its long tail glows pink with red flashes, presumably to lure prey."
+        note: "Its name is pelican eel. The first line makes the viewer see the mouth swell up. Comparisons with things everybody knows are welcome: a pelican's beak, a balloon, an umbrella. Say each fact only once. In every picture: one long black eel with a thin tail and a huge loose mouth like a pelican's pouch, tiny eyes at the very front, brightly lit in blue water; no teeth to be seen, no scales, no person."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: 1798576200
+        error: null

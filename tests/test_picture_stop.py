@@ -23,7 +23,7 @@ def _beats(cards: int, total: int) -> list[dict]:
 def test_the_stop_and_the_gate_use_one_count(tmp_path, monkeypatch):
     monkeypatch.setattr(storyboard, "images_blocked", lambda: True)
     for cards, total in ((2, 13), (3, 13), (2, 10), (3, 10), (9, 11)):
-        beats = _beats(cards, total)
+        beats = _beats(cards, total)[::-1]
         shots = [{"see": b["see"], **b["_visual"]} for b in beats]
         (tmp_path / "shots.json").write_text(json.dumps(shots), encoding="utf-8")
         gate_blocks = any(sev == "bad" for sev, _ in quality.story_issues(tmp_path))
@@ -146,7 +146,12 @@ def test_local_drawing_that_dropped_out_mid_video_stops_it(tmp_path, monkeypatch
         story._picture_stop(_beats(8, 15), tmp_path)
     assert "local pictures dropped out (the PC runs on its battery)" in str(e.value)
     monkeypatch.setattr(local_sd, "DROPPED", ["TimeoutExpired"])
-    assert story._picture_stop(_beats(2, 15), tmp_path) is None                # few cards: the video goes on
+    assert story._picture_stop(_beats(2, 15)[::-1], tmp_path) is None          # few cards: the video goes on
+    with pytest.raises(storyboard.NoPictures):                                  # the opening shot waits for its picture
+        story._picture_stop(_beats(1, 15), tmp_path)
+    planned = _beats(1, 15)
+    planned[0]["visual"] = "text"
+    assert story._picture_stop(planned, tmp_path) is None
 
 
 def test_a_failed_local_draw_is_remembered(monkeypatch):

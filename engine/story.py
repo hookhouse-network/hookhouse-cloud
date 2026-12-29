@@ -3085,6 +3085,7 @@ def _picture_stop(beats: list[dict], out_dir: Path) -> None:
     """Asked after every shot, so a video that can no longer pass stops at once.
     Owner 15 Nov: a storyboard video whose pictures ran out (free daily limit) became word cards and was still sent.
     Stop instead: the item is retried after the picture limits reset.
+    The first shot is never a word card for want of a picture: it decides whether a viewer stays.
     22 Nov: this stop used its own count (scenes only, over 30 %) while the quality gate blocks over 20 % word cards
     of all shots, so a video between the two (Cosmos Unboxed 23 Nov 05:00: 3 of 13 shots) was finished, blocked, and
     its redo spent. One count now, the gate's own (quality.card_count / CARD_MAX). The error carries the folder: the
@@ -3092,16 +3093,17 @@ def _picture_stop(beats: list[dict], out_dir: Path) -> None:
     from . import quality, storyboard
     shots = [{"see": b.get("see", ""), **(b.get("_visual") or {})} for b in beats]
     cards = quality.card_count(shots)
+    opener = beats[0].get("visual") != "text" and quality.card_count(shots[:1]) if shots else 0
     # 25 Nov: Clutch Tales went on battery mid-video (local drawing off) and Cricket's local pictures timed out, so 8
     # of 15 shots became word cards, yet the stop did not fire (a cloud source still counted as open): the video was
     # finished, blocked by the gate and its one remake spent. Local drawing that dropped out during THIS video
     # (battery, daily cap, timeout) clears by itself, so that video waits too.
     from .media import local_sd
     dropped = sorted(set(local_sd.DROPPED))
-    if shots and cards / len(shots) > quality.CARD_MAX and (storyboard.images_blocked() or dropped):
+    if shots and (opener or cards / len(shots) > quality.CARD_MAX) and (storyboard.images_blocked() or dropped):
         (out_dir / "shots.json").write_text(json.dumps(shots, indent=1, ensure_ascii=False), encoding="utf-8")
         e = storyboard.NoPictures(f"{cards}/{len(shots)} shots would be word cards (the gate allows "
-                                  f"{quality.CARD_MAX:.0%}): " + (f"local pictures dropped out ({', '.join(dropped)}); "
+                                  f"{quality.CARD_MAX:.0%}, never the first one): " + (f"local pictures dropped out ({', '.join(dropped)}); "
                                   if dropped else "free picture limit reached; ") + "this video is made after the "
                                   "daily reset")
         e.out_dir = out_dir

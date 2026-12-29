@@ -201,7 +201,7 @@ def _size(size: tuple[int, int]) -> tuple[int, int]:
 
 def draw(prompt: str, seed: int, size: tuple[int, int] = (1080, 1920)) -> bytes | None:
     """One local picture as PNG bytes, or None (not allowed now, or the drawing failed)."""
-    reason = why_not()
+    reason = why_not() or ("the last one ran out of time" if "TimeoutExpired" in DROPPED else None)
     if reason:
         DROPPED.append(reason)
         if reason not in _SAID:                       # 22 Nov: the PC went on battery mid-video and every scene

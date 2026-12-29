@@ -102,7 +102,10 @@ def test_a_failed_drawing_returns_none_and_is_not_counted(pc, monkeypatch):
     def slow(args, **k):
         raise subprocess.TimeoutExpired(args, 600)
     monkeypatch.setattr(local_sd.subprocess, "run", slow)
-    assert local_sd.draw("p", 1) is None
+    monkeypatch.setattr(local_sd, "DROPPED", [])
+    assert local_sd.draw("p", 1) is None and local_sd.DROPPED == ["TimeoutExpired"]
+    monkeypatch.setattr(local_sd.subprocess, "run", None)
+    assert local_sd.draw("p", 1) is None and local_sd.DROPPED[-1] == "the last one ran out of time"
 
 
 def test_off_by_default_without_settings(monkeypatch):
