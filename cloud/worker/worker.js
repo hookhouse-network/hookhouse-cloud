@@ -6,6 +6,7 @@
 // - A cron every 15 minutes starts the scheduled runs at Indian times (GitHub's own timer can be late).
 // Secrets (wrangler secret put): TG_TOKEN, TG_SECRET, OWNER_CHAT, GH_TOKEN. Vars: GH_REPO, TICK_SLOTS, RENDER_SLOT.
 
+import { PRIVACY } from "./privacy.js";
 import { LedgerDO, api } from "./ledger_do.js";   // Phase 1 (20 Nov): shared truth, /api/* signed with HH_API_KEY
 export { LedgerDO };
 
@@ -331,6 +332,7 @@ export default {
     if (["/d", "/cmd", "/res", "/live", "/pv"].includes(url.pathname)) return dash(request, env, url);
     if (url.pathname.startsWith("/api/")) return env.LEDGER ? api(request, env, url, hmacHex) : new Response("no", { status: 404 });
     if ((request.method === "GET" || request.method === "HEAD") && url.pathname.startsWith("/v/")) return media(request, env, url);
+    if (url.pathname === "/privacy") return new Response(PRIVACY, { headers: { "content-type": "text/html; charset=utf-8" } });
     if (request.method !== "POST" || url.pathname !== "/tg") return new Response("ok");
     if (request.headers.get("x-telegram-bot-api-secret-token") !== env.TG_SECRET) return new Response("no", { status: 401 });
     const update = await request.json();

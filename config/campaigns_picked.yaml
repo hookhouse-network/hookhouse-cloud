@@ -78,13 +78,15 @@ campaigns:
     board: Content Rewards
     source: contentrewards
     niche: business
-    status: eligible
+    status: joined
     own_work: true
     fit: OK
     account: hot_take_hq
     platforms: [youtube, instagram]
     score: 100
     fit_reasons: ["$10 for each approved video, however many views it gets", "new and unproven shop page: one test video first"]
+    joined: "2026-12-29"
+    # 2026-12-29: Superstore: Your Shop in One Link | joined: True | no source links visible
   - id: bunch-o-balloons-clipping
     name: "Bunch O Balloons Clipping"
     brand: Bunch O Balloons
@@ -92,7 +94,7 @@ campaigns:
     board: Content Rewards
     source: contentrewards
     niche: toys
-    status: eligible
+    status: joined
     own_work: true
     fit: OK
     account: brain_snack
@@ -102,3 +104,6 @@ campaigns:
     budget_left_pct: 90
     score: 99
     fit_reasons: ["pays from 1,000 views on a video; about half of our animations get that", "at most five videos"]
+
+    joined: "2026-12-29"
+    # 2026-12-29: Bunch O Balloons Clipping | joined: True | CLIPPABLE (files shared)
