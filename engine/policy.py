@@ -21,12 +21,21 @@ def _load() -> dict:
             "writer_rules": [" ".join(str(r).split()) for r in data.get("writer_rules") or []]}
 
 
-def topic_flags(text: str, mode: str = "trend") -> list[str]:
-    """Names of the never-categories the text touches ([] = fine). mode: trend (strict) | topic | campaign."""
+def _touched(text: str, mode: str) -> dict[str, str]:
     d = _load()
     allowed = set(d["modes"].get(mode) or d["categories"])
-    t = text or ""
-    return [k for k, c in d["categories"].items() if k in allowed and any(p.search(t) for p in c["patterns"])]
+    found = {k: next((m[0] for p in c["patterns"] if (m := p.search(text or ""))), "") for k, c in d["categories"].items()}
+    return {k: word for k, word in found.items() if k in allowed and word}
+
+
+def topic_flags(text: str, mode: str = "trend") -> list[str]:
+    """Names of the never-categories the text touches ([] = fine). mode: trend (strict) | topic | campaign."""
+    return list(_touched(text, mode))
+
+
+def flagged_words(text: str, mode: str = "trend") -> list[str]:
+    """The words by which the text touches them, one a category."""
+    return list(_touched(text, mode).values())
 
 
 def never_rules_text() -> str:

@@ -19,7 +19,7 @@ import numpy as np
 import requests
 import soundfile as sf
 
-from .policy import never_rules_text, topic_flags
+from .policy import flagged_words, never_rules_text, topic_flags
 from .config import ROOT
 from . import human_story
 from .brain.router import plain_text
@@ -1456,6 +1456,9 @@ def check_meta(brain, script: dict, log=print, names=(), sources=()) -> dict:
             misread.append(f"{items[k][1]} '{words[:40]}'")
             continue
         wrong.setdefault(k, []).append(fact)
+    for k, (_, _, text) in enumerate(items):
+        wrong.setdefault(k, []).extend(f"the word '{w}'" for w in flagged_words(text, "topic"))
+    wrong = {k: v for k, v in sorted(wrong.items()) if v}
     script = dict(script, _meta_check={"checked": True,
                                        "wrong": [f"{items[k][1]}: {v}" for k, fs in wrong.items() for v in fs],
                                        **({"ignored": misread} if misread else {})})

@@ -120,3 +120,14 @@ def test_a_label_the_writer_puts_before_its_text_is_dropped():
     assert out["summary"] == "Starbucks holds $1.8 billion on its apps."
     assert story.META_LABEL.sub("", "1. on-screen hook: Is it a bank?") == "Is it a bank?"
     assert story.META_LABEL.sub("", "Titles that sell: why") == "Titles that sell: why"
+
+
+def test_a_never_topic_word_in_the_description_is_rewritten_before_the_gate_sees_it():
+    """29 Dec: a finished video about a couple who found a flaw in a state lottery was refused and made again, only because
+    its description said "betting on state lottery rules"."""
+    s = _script("Jerry Selbee found a flaw in the rules of a state lottery.", title="Jerry Selbee: Lottery Loophole",
+                title_options=[], summary="They won millions by betting on state lottery rules.")
+    brain = _Brain([{"wrong": []}, {"fixes": [{"n": 1, "text": "They won millions with a flaw in state lottery rules."}]}])
+    out = story.check_meta(brain, s, log=lambda *a: None)
+    assert out["summary"] == "They won millions with a flaw in state lottery rules." and "the word 'betting'" in brain.prompts[1][1]
+    assert story.topic_flags(s["summary"], mode="topic") == ["gambling"] and not story.topic_flags(out["summary"], mode="topic")
