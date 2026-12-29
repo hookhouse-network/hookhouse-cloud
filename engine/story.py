@@ -278,18 +278,20 @@ def _slug(text: str) -> str:
 
 
 def _relevant(text: str, focus: str, chars: int) -> str:
-    """Keep the intro plus the paragraphs that share the most words with `focus`, in article order."""
+    """Keep the article's opening (what fits in a third of the room: it holds the main facts) plus the paragraphs that
+    share the most words with `focus`, in article order."""
     if len(text) <= chars or not focus:
         return text[:chars]
     words = {w for w in re.findall(r"[a-z0-9]{3,}", focus.lower())}
     paras = [x for x in text.split("\n") if x.strip()]
     scored = sorted(range(1, len(paras)), key=lambda i: -len(words & set(re.findall(r"[a-z0-9]{3,}", paras[i].lower()))))
+    opening = next((i for i, p in enumerate(paras) if p.startswith("==")), 1)
     keep, size = {0}, len(paras[0])
-    for i in scored:
-        if size + len(paras[i]) > chars:
-            continue
-        keep.add(i)
-        size += len(paras[i])
+    for order, room in ((range(1, opening), chars / 3), (scored, chars)):
+        for i in order:
+            if i not in keep and size + len(paras[i]) <= room:
+                keep.add(i)
+                size += len(paras[i])
     return "\n".join(paras[i] for i in sorted(keep))
 
 
