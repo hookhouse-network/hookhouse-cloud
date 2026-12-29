@@ -374,7 +374,7 @@ def describe(spec: dict, info: dict) -> str:
         return (f"0:00 Big words on screen: \"{line1}\" and \"{line2}\" over a bright {name} that shrinks into one "
                 f"ball inside its own outline. Every bounce makes a new ball, so the count keeps doubling, a meter counts "
                 f"up to 100% and the {name} fills up live. At {_mmss(info.get('t_fill'))} it is full with "
-                f"{info.get('balls')} balls and they turn back into the {name}.{tune} {total:.0f} s.")
+                f"{info.get('balls') or 0:,} balls and they turn back into the {name}.{tune} {total:.0f} s.")
     if fmt == "versus":
         a, b = str(spec.get("pair", "Red|Blue")).split("|")
         return (f"0:00 {a} vs {b}: two spinning fighters battle in an arena, each with a health bar; every hit makes "
@@ -414,7 +414,7 @@ def describe(spec: dict, info: dict) -> str:
                 f"rolls along the inside of a big toothed ring. Colorful balls pour in, the gear crushes every ball it "
                 f"catches (each one plays a note and bursts) and grows a little each time; two counters show its size in "
                 f"percent and the balls crushed. At {_mmss(info.get('t_fit'))} its teeth lock into the ring after "
-                f"{info.get('crushed')} balls: a flash, a chord and the words IT FITS!, then it shrinks back so the Short "
+                f"{info.get('crushed') or 0:,} balls: a flash, a chord and the words IT FITS!, then it shrinks back so the Short "
                 f"loops. {total:.0f} s.")
     if fmt == "swarm":
         line1, line2 = screen_lines(spec)

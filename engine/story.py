@@ -3230,11 +3230,23 @@ def render(channel: dict, script: dict, out_dir: Path, fmt: str = "short", log=p
             return [read(*j) for j in jobs]
         with side_by_side() as pool:
             return list(pool.map(lambda j: read(*j), jobs))
+
+    def pause_after(i: int) -> float:
+        b, big = beats[i], ("reveal", "twist")
+        pause = breath_after(b["narration"], pz["base"])                # follows the punctuation
+        if b.get("moment") in big:
+            pause = max(pause, pz["after_reveal"])
+        if i + 1 < len(beats) and beats[i + 1].get("moment") in big:
+            pause = max(pause, pz["before_reveal"])                 # a breath before the big moment
+        if i == 0 and b["narration"].strip().endswith("?"):
+            pause = max(pause, pz["after_question"])                # let the opening question land
+        return pause
+
     if target_wpm:                                       # calibrate on a few beats, then read everything at that speed
         sample = beats[:min(8, len(beats))]
         secs = sum(read_all([(i, b, work / f"cal_{i:02d}.wav", speed, 0.0) for i, b in enumerate(sample)]))
         n_words = sum(len(b["narration"].split()) for b in sample)
-        secs += pz["base"] * len(sample) + 0.04 * len(sample)   # the real read adds a pause after every beat
+        secs += sum(pause_after(i) for i in range(len(sample))) + 0.65 * len(sample) / len(beats)   # as in the real read
         measured = n_words / max(secs, 0.1) * 60
         # 21 Nov: the 1.12 cap left Unsolved After Dark at 139 wpm against its research target of 180 (held at 71/100
         # "too slow: viewers swipe"); 1.25 reaches the target band without sounding rushed
@@ -3245,17 +3257,9 @@ def render(channel: dict, script: dict, out_dir: Path, fmt: str = "short", log=p
         jobs = []
         for i, b in enumerate(beats):
             wav = work / f"voice_{i:02d}.wav"
-            big = ("reveal", "twist")
-            pause = breath_after(b["narration"], pz["base"])                # follows the punctuation
-            if b.get("moment") in big:
-                pause = max(pause, pz["after_reveal"])
-            if i + 1 < len(beats) and beats[i + 1].get("moment") in big:
-                pause = max(pause, pz["before_reveal"])                 # a breath before the big moment
-            if i == 0 and b["narration"].strip().endswith("?"):
-                pause = max(pause, pz["after_question"])                # let the opening question land
             # a human narrator slows down for the big moment and leans in on twists (flat, even pacing = "AI voice")
             beat_speed = speed * {"reveal": 0.97, "twist": 0.98}.get(b.get("moment", "normal"), 1.0)
-            jobs.append((i, b, wav, beat_speed, pause))
+            jobs.append((i, b, wav, beat_speed, pause_after(i)))
         durations = read_all(jobs)
         parts = [sf.read(j[2], dtype="float32")[0] for j in jobs]
         if not target_wpm or attempt:
