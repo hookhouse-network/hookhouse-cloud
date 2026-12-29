@@ -960,3 +960,23 @@ requests:
         attempts: 0
         retry_at: 1798494894
         error: null
+  - id: "2026-12-29-curry-again-beckham-first"
+    replace_scheduled: true
+    redo: [1229_0630_clutch_tales_short]
+    set:
+      1230_0630_clutch_tales_short: {publish_at: "2026-12-29T14:30:00+05:30"}
+      1229_0630_clutch_tales_short:
+        status: redo
+        publish_at: "2026-12-30T06:30:00+05:30"
+        topic: "Stephen Curry: the shot from 38 feet that won in overtime and tied the record of 12 threes"
+        angle: "February 2016 in Oklahoma City, overtime. Two days earlier Curry had scored 51 points. Now he has 11 threes, one short of the record that Kobe Bryant and Donyell Marshall share. With 0.6 seconds left he makes a jump shot from 38 feet: 121 to 118. It is his 12th three and his 46th point, and in the same game he breaks his own record for threes in a season."
+        note: "Tell it as one scene that builds up to the shot, then what that shot meant. The numbers: 38 feet, 0.6 seconds left, overtime, 121 to 118, 46 points, 12 threes, the record shared by Kobe Bryant and Donyell Marshall, a new season record of 288 threes that night, 402 at the end of the season, 73 wins, the first unanimous MVP. The three-point line is about 24 feet away from the basket. The announcer Mike Breen shouted bang twice, so the shot is called the Double Bang. Curry is the first player with at least 10 threes in two games in a row. Name no player of the Thunder. What the crowd and the defenders did, said or felt is not known."
+        refreshed: true
+        why: null
+        now_hook: null
+        feeling: null
+        demand: null
+        news: null
+        attempts: 0
+        retry_at: 1798531500
+        error: null
