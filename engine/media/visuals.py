@@ -147,16 +147,18 @@ def license_ok(short_name: str) -> bool:
 
 
 def wikimedia(query: str, limit: int = 8, min_width: int = 900, download: bool = True,
-              width: int = 1280) -> list[Visual]:
+              width: int = 1280, article: str = "") -> list[Visual]:
     """Free-licence photos. download=False returns candidates only (call fetch() on the one you pick).
-    width uses Wikimedia's standard thumbnail sizes (1280/1920) — odd sizes get rate-limited."""
+    width uses Wikimedia's standard thumbnail sizes (1280/1920) — odd sizes get rate-limited.
+    article: the pictures this English Wikipedia article shows, instead of a search."""
     params = {
-        "action": "query", "format": "json", "generator": "search", "gsrnamespace": 6,
-        "gsrsearch": f"{query} filetype:bitmap", "gsrlimit": limit, "prop": "imageinfo",
+        "action": "query", "format": "json", "prop": "imageinfo",
         "iiprop": "url|size|mime|extmetadata", "iiurlwidth": width,
+        **({"generator": "images", "titles": article, "redirects": 1, "gimlimit": 50} if article else {
+            "generator": "search", "gsrnamespace": 6, "gsrsearch": f"{query} filetype:bitmap", "gsrlimit": limit}),
     }
     try:
-        data = commons(params)
+        data = commons(params, "en.wikipedia.org" if article else "commons.wikimedia.org")
     except (requests.RequestException, ValueError):
         return []
     results = []
@@ -183,6 +185,30 @@ def wikimedia(query: str, limit: int = 8, min_width: int = 900, download: bool =
         results.append(Visual(dest, "wikimedia", f'"{title}" by {artist} ({lic}), Wikimedia Commons', lic,
                               {"page": info.get("descriptionurl"), "text": f"{Path(title).stem} {desc}", "url": url}))
     return results
+
+
+SPECIES = "|".join(f"Template:{t}" for t in ("Speciesbox", "Automatic taxobox", "Taxobox", "Subspeciesbox"))
+
+
+def animal_pictures(article: str, limit: int = 8) -> list[Visual]:
+    """Free pictures of the animal of a Wikipedia article (one with a species table): the article's own first."""
+    pages = commons({"action": "query", "format": "json", "redirects": 1, "titles": article, "prop": "templates",
+                     "tltemplates": SPECIES}, "en.wikipedia.org").get("query", {}).get("pages", {})
+    if not any(p.get("templates") for p in pages.values()):
+        return []
+    found = {v.credit: v for kw in ({"article": article}, {}) for v in wikimedia(article, min_width=300, download=False, **kw)}
+    return list(found.values())[:limit]
+
+
+def small_copy(url: str) -> Path:
+    """A library picture as a small JPEG to draw after (cached): klein takes only pictures smaller than 512x512."""
+    name = hashlib.md5(url.encode()).hexdigest()
+    dest = CACHE / f"small_{name}.jpg"
+    if not dest.exists():
+        im = Image.open(_download(url, CACHE / f"wm_{name}{Path(url.split('?')[0]).suffix}")).convert("RGB")
+        im.thumbnail((496, 496))
+        im.save(dest, quality=92)
+    return dest
 
 
 def fetch(v: Visual) -> Path | None:

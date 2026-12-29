@@ -58,6 +58,18 @@ def cf(monkeypatch):
     return calls, answers, order
 
 
+def test_a_real_picture_goes_to_klein_only(cf, tmp_path):
+    calls, answers, order = cf
+    answers += [Resp(500), Resp(image=_jpeg((720, 1280)))]
+    ref = tmp_path / "ref.jpg"
+    ref.write_bytes(b"eel")
+    assert sb._cloudflare("an eel", 7, (1080, 1920), str(ref)) is None and len(calls) == 1
+    assert calls[0]["model"] == KLEIN and calls[0]["form"]["input_image_0"] == b"eel"
+    assert sb._cloudflare("an eel", 7, (1080, 1920)) and "input_image_0" not in calls[1]["form"]
+    order["cf_picture_models"] = ["flux"]
+    assert sb._cloudflare("an eel", 7, (1080, 1920), str(ref)) is None and len(calls) == 2 and sb._open("cloudflare")
+
+
 def test_the_default_order_is_flux_alone(monkeypatch):
     monkeypatch.setattr(config, "settings", lambda: {})
     assert sb.cf_models() == [("flux", FLUX)]

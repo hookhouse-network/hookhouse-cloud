@@ -47,7 +47,9 @@ def test_the_first_shot_of_a_short_is_drawn():
         assert sc["beats"][1]["visual"] == "chart"
 
 
-def test_a_channel_that_shows_only_its_subject_has_no_charts_and_cards_between():
+def test_a_channel_that_shows_only_its_subject_has_no_charts_and_cards_between(monkeypatch):
+    monkeypatch.setattr(storyboard, "reference", lambda *a: None)
+    monkeypatch.setattr(story, "wikipedia_summaries", lambda *a, **k: "")
     sc = dict(_script(), grounded=["Barreleye", "Fish"])
     sc["beats"][3]["query"] = "strange fish"
     ch = dict(CH, style=dict(CH["style"], only_subject=True))

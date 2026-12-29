@@ -1,6 +1,7 @@
 """Storyboard (owner 15 Nov 2026: shots must SHOW what is said; light, fast, accurate). All network calls are fakes."""
 import json
 import time
+from pathlib import Path
 
 import pytest
 from PIL import Image
@@ -105,6 +106,48 @@ def test_scene_redraws_until_eyes_pass(tmp_path, monkeypatch):
     v = sb.scene({"_prompt": "x", "narration": "n", "see": "s"}, "", (1080, 1920), log=lambda *a: None)
     assert pics == [0, 1] and v["path"].name == "p1.jpg" and v["match"] == 0.9 and v["frame"] == "full"
     assert v["credit"] == "AI-generated image"                   # AI label path stays on
+
+
+def test_an_animal_is_drawn_after_its_real_picture_and_never_shown_as_another(tmp_path, monkeypatch):
+    from engine import story
+    from engine.media import local_sd, visuals
+    dead, eel = (visuals.Visual(tmp_path / f"{n}.png", "wikimedia", f"{n}.png by Ryder", meta={"url": f"https://c/{n}.png?utm=x.org", "text": n})
+                 for n in ("dead", "eel"))
+    for v in (dead, eel):
+        Image.new("RGB", (1200, 700), "black").save(v.path)
+    page = {"templates": [{"title": "Template:Speciesbox"}]}
+    monkeypatch.setattr(visuals, "commons", lambda *a, **k: {"query": {"pages": {"1": page}}})
+    monkeypatch.setattr(visuals, "wikimedia", lambda q, article="", **k: [dead] if article else [eel])
+    monkeypatch.setattr(visuals, "_download", lambda url, dest: eel.path if "eel" in url and dest.suffix == ".png" else pytest.fail(url))
+    monkeypatch.setattr(visuals, "CACHE", tmp_path)
+    monkeypatch.setattr(sb, "compare", lambda paths, said, see: [3, 9] if paths == [dead.path, eel.path] and "are black" in said
+                        and see.endswith("1: dead; 2: eel") else pytest.fail(see))
+    monkeypatch.setattr(story, "wikipedia_summaries", lambda t, **k: "Pelican eels are black.")
+    monkeypatch.setattr(sb, "CACHE", tmp_path / "scenes")
+    monkeypatch.setattr(local_sd, "DROPPED", [])
+    br = FakeBrain({"bible": {"era": "deep sea", "cast": {"EEL": "black eel"}},
+                    "shots": [{"i": k, "type": "scene", "see": f"the eel {k}", "cast": ["EEL"]} for k in (1, 2, 3)]})
+    s = dict(_script(), grounded=["Pelican eel"])
+    assert sb.plan(br, s, dict(CH, style={"ai_style": "photoreal", "only_subject": True}), log=lambda *a: None)
+    b = s["beats"][1]
+    assert "Pelican eels are black." in br.prompts[0] and b["_prompt"].startswith(sb.AFTER_REAL)
+    assert b["_ref"] == ["https://c/eel.png?utm=x.org", "eel.png by Ryder"]
+    refs, answers = [], iter(['{"score": 9, "same_animal": false}', '{"score": 9, "same_animal": true}', '{"score": 9, "same_animal": false}'])
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setattr(sb, "_eyes_answer", lambda im, q: refs.append((im.size, q[:4])) or next(answers))
+    monkeypatch.setattr(sb, "_cloudflare", lambda p, seed, size, ref="": refs.append(ref) or eel.path.read_bytes())
+    got = sb.scene(b, "", (1080, 1920), log=lambda *a: None)
+    assert got["match"] == 0.9 and got["credit"] == "AI-generated image, drawn after eel.png by Ryder"
+    assert Image.open(refs[0]).size[0] < 512 and refs[1][1] == "LEFT" and refs[1][0][0] > 1000 and len(refs) == 4
+    assert sb.reuse(b, [{"see": b["see"] + " swims", "path": str(eel.path), "source": "ai_scene_cloudflare"}], log=lambda *a: None) is None
+    monkeypatch.setattr(sb, "_cloudflare", lambda *a: None)
+    monkeypatch.setattr(sb, "_local", lambda *a: pytest.fail("the PC cannot draw after a picture"))
+    assert sb.scene(dict(b, _prompt="new"), "", (1080, 1920), log=lambda *a: None) is None and local_sd.DROPPED
+    for scores in (None, [3, 4]):
+        monkeypatch.setattr(sb, "compare", lambda *a, s=scores: s)
+        assert sb.reference("Pelican eel", "") is None
+    page.pop("templates")
+    assert visuals.animal_pictures("Great Barrier Reef") == []
 
 
 def test_scene_none_when_no_free_picture_left(monkeypatch):

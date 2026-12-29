@@ -598,7 +598,8 @@ def _due_to_make(kinds: set | None, skip: set, connected_only: bool = False,
             continue
         if it.get("kind") == "long" and _long_paused(it["channel"]):
             continue                                       # 4 Dec: this channel makes no long videos for now
-        if pictures_out and it.get("kind") in ("short", "long", "story") and _storyboarded(it["channel"]) \
+        if it.get("kind") in ("short", "long", "story") and _storyboarded(it["channel"]) \
+                and (pictures_out or pictures and _animals(it["channel"]) and storyboard.images_blocked(local=False)) \
                 and not _clip_slot(it) and not (it.get("kind") == "short" and _data_story(it["channel"])) \
                 and not (outage_ok and it.get("kind") == "short" and _outage_ok(it["channel"])
                          and (not _pc_nopics_today(it["id"]) or _photo_rewrite_due(it))):
@@ -687,6 +688,12 @@ def _storyboarded(channel_id: str) -> bool:
     except Exception as _swallowed:  # noqa: BLE001
         noted("cloud/runner.py:553", _swallowed)
         return False
+
+
+def _animals(channel_id: str) -> bool:
+    """Its drawings follow a real picture (storyboard.reference), which the PC's own model cannot do."""
+    from ..config import channel
+    return bool((channel(channel_id).get("style") or {}).get("only_subject"))
 
 
 def _toon(it: dict) -> bool:

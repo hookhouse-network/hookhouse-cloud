@@ -280,6 +280,27 @@ def enabled(channel: dict) -> bool:
     return bool(((channel.get("style") or {}).get("ai_style"))) and (channel.get("storyboard", True) is not False)
 
 
+LOOK_WORDS = "colour color black skin scales body shape head mouth jaw teeth eyes fins tail arms legs shell length size looks"
+LOOK_RULE = ('\nWhat the article says about {name}:\n"""{look}"""\nIts cast entry has the ID "{name}" and is its look in the words of this text '
+             'and nothing else: skin and colour, the shape of body, head, mouth, eyes and tail, its size. Never guess a colour or a part '
+             'the text does not give, and leave out what the text calls tiny.')
+WHOLE_ANIMAL = ("a grown animal of exactly the species and kind the story tells of, its shape and skin clear to see: a photo of a living one where "
+                "it lives or a fine old drawing of all of it, both are equally good; low scores for another species or kind, a young one, a dead one "
+                "on a table, a dried or torn one, an x-ray, a fossil, a cut-off part or a book page with writing")
+AFTER_REAL = "the animal of image 0, alive in a new scene, keeping exactly its species, body shape, skin, head and mouth"
+
+
+def reference(article: str, look: str):
+    """The real picture (visuals.Visual) an animal is drawn after: of the free ones the one that shows it best. The files'
+    names tell the species apart: by the pictures alone a conger eel got 10 of 10 as a pelican eel."""
+    from .media import visuals
+    got = [(v, p) for v in visuals.animal_pictures(article) if (p := visuals.fetch(v))]
+    names = "; ".join(f"{n + 1}: {v.meta['text'][:90]}" for n, (v, _) in enumerate(got))
+    scores = compare([p for _, p in got], f"This is what the {article} looks like. {look[:400]}",
+                     f"{WHOLE_ANIMAL}. The files' names, trust them for the species: {names}") or [0]
+    return got[scores.index(max(scores))][0] if max(scores) >= PASS else None
+
+
 def _rules(channel: dict) -> str:
     from .ip_guard import RULE                      # 20 Nov: no franchise characters / real faces, every channel
     out = [RULE]
@@ -305,12 +326,20 @@ def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chun
     the planner's search words replace the beat's query, so the library is searched for the photo that is checked.
     style only_subject: the story's subject is drawn in every shot (no charts, number cards or library clips between);
     its one real photo is searched by the title of the story's own article.
-    The first shot of a Short is always drawn, never a number card, a chart or a library picture."""
+    The first shot of a Short is always drawn, never a number card, a chart or a library picture.
+    An animal is drawn after its real picture (reference) and described in the words of its article."""
     beats = script.get("beats") or []
     if not beats or all(b.get("see") for b in beats):
         return bool(beats)
     style = channel.get("style") or {}
     only = bool(style.get("only_subject")) and not photos
+    animal = str((script.get("grounded") or [""])[0]) if only else ""
+    look, real = "", None
+    if animal:
+        from .story import wikipedia_summaries
+        look = wikipedia_summaries([animal], focus=LOOK_WORDS, chars=2500)
+        real = reference(animal, f"{script.get('title', '')}: {look}")
+        log(f"  storyboard: {animal} is drawn after {real.credit if real else 'the words of its article (no free picture shows it well)'}")
     bible = dict(script.get("bible") or {})
     t0 = time.time()
     from .human_story import speaker as _speaker
@@ -324,6 +353,8 @@ def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chun
             channel=channel.get("name", channel["id"]), fmt=fmt, title=script.get("title", ""),
             lang=channel.get("language", "en"), era=style.get("visual_era") or "from the story", rules=_rules(channel),
             beats=lines, max_numbers=0 if only else max(1, round(len(part) * (0.12 if fmt == "short" else 0.06))))
+        if look:
+            prompt += LOOK_RULE.format(name=animal, look=look)
         if photos:
             prompt += PHOTO_RULE
         elif clips_on(channel):
@@ -402,6 +433,8 @@ def plan(brain, script: dict, channel: dict, fmt: str = "short", log=print, chun
     done = sum(1 for b in beats if b.get("see"))
     for b in beats:
         if b.get("see"):
+            if real:
+                b["_ref"] = [real.meta["url"], real.credit]
             b["_prompt"] = prompt_for(b, bible, style, people=not sports)
             if b.get("see2"):
                 b["_prompt2"] = prompt_for(dict(b, see=b["see2"]), bible, style, people=not sports)
@@ -437,7 +470,8 @@ def prompt_for(beat: dict, bible: dict, style: dict, people: bool = True) -> str
     if not people:     # a bare cast ID ("STAR_PLAYER") with no description would be drawn as lettering: plain words
         for c in sorted(cast, key=len, reverse=True):
             see = re.sub(rf"\b{re.escape(c)}\b", str(c).replace("_", " ").lower(), see)
-    parts = [see, who, bible.get("era", ""), style.get("ai_style", ""), "vertical composition", NO_TEXT]
+    parts = [AFTER_REAL if beat.get("_ref") else "", see, who, bible.get("era", ""), style.get("ai_style", ""),
+             "vertical composition", NO_TEXT]
     return ", ".join(p for p in parts if p)
 
 
@@ -537,12 +571,15 @@ class NoPictures(RuntimeError):
     """Both free picture sources are used up for today: make this video after the reset, never as word cards."""
 
 
-def images_blocked() -> bool:
+def images_blocked(local: bool = True) -> bool:
     """True when no picture source can draw now: the free cloud ones are used up (or have no key) and the PC can't
-    draw locally (22 Nov: engine/media/local_sd.py, PC only, idle + plugged in, capped)."""
+    draw locally (22 Nov: engine/media/local_sd.py, PC only, idle + plugged in, capped). local=False: for animals, which
+    only the cloud's klein can draw after their real picture."""
     cf = bool(os.environ.get("CLOUDFLARE_ACCOUNT_ID") and os.environ.get("CLOUDFLARE_API_TOKEN")) and _open("cloudflare")
     hf = bool(os.environ.get("HF_TOKEN")) and _open("hf")
     po = bool(os.environ.get("POLLINATIONS_KEY")) and _open("pollinations")
+    if not local:
+        return not cf
     if cf or hf or po:
         return False
     from .media import local_sd
@@ -620,7 +657,7 @@ def cf_models() -> list[tuple[str, str]]:
 
 
 def _cf_post(short: str, model: str, prompt: str, seed: int, size: tuple[int, int], steps: int = 4,
-             timeout: int = 120):
+             timeout: int = 120, ref: str = ""):
     """One Cloudflare picture request in the model's own format. FLUX.2 [klein] takes multipart form data even for a
     prompt alone (Cloudflare changelog, 15 Jan 2026), with a size and a seed; FLUX-schnell takes JSON with only
     prompt + steps (its schema has no seed and no size)."""
@@ -630,6 +667,8 @@ def _cf_post(short: str, model: str, prompt: str, seed: int, size: tuple[int, in
     if short == "klein":
         form = {"prompt": (None, prompt[:2048]), "width": (None, str(size[0])), "height": (None, str(size[1])),
                 "seed": (None, str(seed % 2_000_000_000))}
+        if ref:
+            form["input_image_0"] = ("reference.jpg", Path(ref).read_bytes(), "image/jpeg")
         return requests.post(url, headers=head, files=form, timeout=timeout)
     return requests.post(url, headers=head, json={"prompt": prompt[:2048], "steps": steps}, timeout=timeout)
 
@@ -657,11 +696,11 @@ def _retired(model: str, status: int, errs: str) -> None:
         print(f"heal queue: {type(e).__name__}: {e}")
 
 
-def _cloudflare(prompt: str, seed: int, size: tuple[int, int] = (1080, 1920)) -> bytes | None:
+def _cloudflare(prompt: str, seed: int, size: tuple[int, int] = (1080, 1920), ref: str = "") -> bytes | None:
     acct, token = os.environ.get("CLOUDFLARE_ACCOUNT_ID"), os.environ.get("CLOUDFLARE_API_TOKEN")
     if not (acct and token) or not _open("cloudflare"):
         return None
-    models = cf_models()
+    models = [m for m in cf_models() if not ref or m[0] == "klein"]
     gone = 0
     for short, model in models:
         if not _open(f"cf_{short}"):
@@ -671,7 +710,7 @@ def _cloudflare(prompt: str, seed: int, size: tuple[int, int] = (1080, 1920)) ->
         want = KLEIN_SIZE["vertical" if size[1] > size[0] else "landscape"] if short == "klein" else (1024, 1024)
         for attempt in range(3):
             try:
-                r = _cf_post(short, model, prompt, seed, want)
+                r = _cf_post(short, model, prompt, seed, want, ref=ref)
             except requests.RequestException:
                 break
             if "image" in (r.headers.get("content-type") or ""):
@@ -702,7 +741,7 @@ def _cloudflare(prompt: str, seed: int, size: tuple[int, int] = (1080, 1920)) ->
                 print(f"AI pictures: Cloudflare {short} gave no picture (HTTP {r.status_code}: {errs[:160]}); "
                       "trying the next model", flush=True)
             break
-    if gone == len(models):
+    if models and gone == len(models):
         _block("cloudflare")
     return None
 
@@ -755,19 +794,20 @@ def _hf(prompt: str, seed: int, size: tuple[int, int]) -> bytes | None:
         return None
 
 
-def draw(prompt: str, seed: int, size: tuple[int, int], variant: int = 0) -> tuple[Path, str] | None:
+def draw(prompt: str, seed: int, size: tuple[int, int], variant: int = 0, ref: str = "") -> tuple[Path, str] | None:
+    """ref: the real picture to draw after; then only klein draws (no other source can look at a picture)."""
     from .ip_guard import scrub                     # 20 Nov: never draw a copyrighted character (strike risk)
     prompt, _ = scrub(prompt)
     if variant:                                    # Cloudflare takes no seed: a redraw changes the composition words
         prompt = f"{prompt}, {('different camera angle', 'closer framing', 'wider framing')[variant % 3]}"
-    key = hashlib.md5(f"{prompt}|{seed}|{size}".encode()).hexdigest()
+    key = hashlib.md5(f"{prompt}|{seed}|{size}{Path(ref).stem}".encode()).hexdigest()
     dest = CACHE / f"{key}.jpg"
     if dest.exists():
         enlarge_small(dest)
         return dest, "cache"
-    for name, fn in (("cloudflare", lambda: _cloudflare(prompt, seed, size)),
+    for name, fn in (("cloudflare", lambda: _cloudflare(prompt, seed, size, ref)),
                      ("pollinations", lambda: _pollinations(prompt, seed, size)), ("hf", lambda: _hf(prompt, seed, size)),
-                     ("local_sd", lambda: _local(prompt, seed, size))):       # last: the PC's own, slow and capped
+                     ("local_sd", lambda: _local(prompt, seed, size)))[:1 if ref else None]:  # last: the PC's own, slow and capped
         data = fn()
         if data:
             from PIL import Image
@@ -919,9 +959,15 @@ def compare(paths: list, narration: str, see: str, era: str = "") -> list[int] |
         return None
 
 
-def eyes(path: Path, narration: str, see: str, era: str = "", real: bool = False) -> dict:
+SAME_ANIMAL = ('LEFT: a real picture of the animal, only to compare with. RIGHT: the picture to judge; every question below is about '
+               'the RIGHT one. "same_animal": is the animal on the right the species on the left, with its body shape, skin, head and '
+               'mouth (of a black and white drawing on the left only the shapes count, of a close-up on the right only what it shows)?\n')
+
+
+def eyes(path: Path, narration: str, see: str, era: str = "", real: bool = False, ref: str = "") -> dict:
     """Free Gemini vision check. {"score": 0-10, "text": bool, "wrong": str, "ok": bool}. No key/limit -> ok with
-    score -1 (unchecked) so a video is never blocked by the checker itself. real: a library photo (REAL_Q)."""
+    score -1 (unchecked) so a video is never blocked by the checker itself. real: a library photo (REAL_Q).
+    ref: the real picture the animal was drawn after, shown beside the drawing ("other": it became another animal)."""
     if not os.environ.get("GEMINI_API_KEY"):
         return {"score": -1, "text": False, "wrong": "", "ok": True}
     from PIL import Image
@@ -932,7 +978,15 @@ def eyes(path: Path, narration: str, see: str, era: str = "", real: bool = False
             'Rate how well the picture shows this moment for a viewer (0-10). Report any visible letters/text/garbled '
             'writing, anything clearly wrong (wrong era, wrong place, extra limbs, wrong object), and '
             + SUGGESTIVE_Q + '. JSON only: ')
-         + '{"shows": "8 words", "score": 0, "text": false, "suggestive": false, "wrong": "none"}')
+         + '{"shows": "8 words", "score": 0, "text": false, "suggestive": false, "wrong": "none"'
+         + (', "same_animal": true}' if ref else '}'))
+    if ref:
+        left = Image.open(ref).convert("RGB")
+        left.thumbnail((512, 512))
+        both = Image.new("RGB", (left.width + 20 + im.width, max(left.height, im.height)), (128, 128, 128))
+        both.paste(left, (0, 0))
+        both.paste(im, (left.width + 20, 0))
+        im, q = both, SAME_ANIMAL + q
     try:
         j = _verdict(_eyes_answer(im, q))
         score = int(float(j.get("score") or 0))
@@ -944,9 +998,11 @@ def eyes(path: Path, narration: str, see: str, era: str = "", real: bool = False
     wrong = "" if wrong.lower() in ("none", "no", "n/a", "") else wrong
     text = bool(j.get("text"))
     lewd = j.get("suggestive") is True or str(j.get("suggestive")).strip().lower() in ("true", "yes")
-    return {"score": score, "text": text, "wrong": wrong or ("suggestive framing" if lewd else ""),
-            "shows": j.get("shows", ""), "suggestive": lewd,
-            "ok": score >= PASS and not text and not lewd and (not wrong or score >= 8)}   # light: nitpicks pass
+    other = bool(ref) and str(j.get("same_animal")).strip().lower() in ("false", "no")
+    return {"score": score, "text": text, "wrong": ("another animal than the real one" if other else "") or wrong or (
+                "suggestive framing" if lewd else ""),
+            "shows": j.get("shows", ""), "suggestive": lewd, "other": other,
+            "ok": score >= PASS and not text and not lewd and not other and (not wrong or score >= 8)}   # light: nitpicks pass
 
 
 # ---------------------------------------------------------------- one shot
@@ -984,11 +1040,15 @@ def scene(beat: dict, era: str, size: tuple[int, int], log=print, i: int = 0, tr
     prompt = beat.get("_prompt")
     if not prompt:
         return None
+    after = _after(beat)
     best, base = None, seed if seed is not None else (int(hashlib.md5(prompt.encode()).hexdigest()[:6], 16) % 100000)
     scores, faces, lewds, kept = [], 0, 0, 0
     for t in range(tries):
-        got = draw(prompt, base + t * 977, size, variant=t)
+        got = draw(prompt, base + t * 977, size, variant=t, **after)
         if not got:
+            if after:
+                from .media import local_sd
+                local_sd.DROPPED.append("an animal is drawn only after its real picture")
             break
         path, src = got
         if faceless and _shows_face(path):
@@ -999,10 +1059,10 @@ def scene(beat: dict, era: str, size: tuple[int, int], log=print, i: int = 0, tr
             log(f"  beat {i + 1}: redraw (a real-looking face; sports rule: no likeness)")
             prompt = prompt if prompt.endswith(faceless) else prompt + faceless
             continue
-        verdict = eyes(path, beat.get("narration", ""), beat.get("see", ""), era)
+        verdict = eyes(path, beat.get("narration", ""), beat.get("see", ""), era, **after)
         scores.append(verdict["score"])
         lewd = bool(verdict.get("suggestive"))
-        if not lewd and (best is None or _keep_rank(verdict) > _keep_rank(best[1])):   # suggestive: never kept
+        if not lewd and not verdict.get("other") and (best is None or _keep_rank(verdict) > _keep_rank(best[1])):   # suggestive: never kept
             best = (path, verdict, src)
             kept = len(scores)
         if verdict["ok"]:
@@ -1024,7 +1084,7 @@ def scene(beat: dict, era: str, size: tuple[int, int], log=print, i: int = 0, tr
             log(f"  beat {i + 1}: the drawings were suggestive (never used); real pictures next")
         return None
     path, verdict, src = best
-    return {"kind": "image", "path": path, "frame": "full", "credit": "AI-generated image",
+    return {"kind": "image", "path": path, "frame": "full", "credit": _drawn(beat),
             "source": f"ai_scene_{src}", "match": max(0.0, verdict["score"]) / 10 if verdict["score"] >= 0 else 0.85,
             "eyes": verdict}
 
@@ -1071,6 +1131,15 @@ def _stored_match(s: dict) -> float:
         return 0.0
 
 
+def _after(beat: dict) -> dict:
+    from .media import visuals
+    return {"ref": str(visuals.small_copy(beat["_ref"][0]))} if beat.get("_ref") else {}
+
+
+def _drawn(beat: dict) -> str:
+    return "AI-generated image" + (f", drawn after {beat['_ref'][1]}" if beat.get("_ref") else "")
+
+
 def reuse(beat: dict, bank: list[dict], era: str = "", log=print, i: int = 0) -> dict | None:
     """The best picture of the video's last version for this beat, if the eyes check says it shows THIS moment (one
     check per beat). A reused picture leaves the bank (never twice in one video). The caller keeps the opening shot
@@ -1093,16 +1162,16 @@ def reuse(beat: dict, bank: list[dict], era: str = "", log=print, i: int = 0) ->
     if same_shot(see, s.get("see")) and _stored_match(s) >= SAME_SHOT_MATCH:
         bank.remove(s)
         log(f"  beat {i + 1}: the same shot's picture from the stopped try reused (stored match {_stored_match(s):.2f})")
-        return {"kind": "image", "path": p, "frame": "full", "credit": "AI-generated image", "source": "ai_scene_reuse",
+        return {"kind": "image", "path": p, "frame": "full", "credit": _drawn(beat), "source": "ai_scene_reuse",
                 "match": _stored_match(s), "eyes": {"score": round(_stored_match(s) * 10), "ok": True, "stored": True}}
-    verdict = eyes(p, beat.get("narration", ""), see, era)
+    verdict = eyes(p, beat.get("narration", ""), see, era, **_after(beat))
     if not (verdict["ok"] and (verdict["score"] >= 0 or sim >= REUSE_BLIND)):
         log(f"  beat {i + 1}: last version's closest picture doesn't fit (overlap {sim:.2f}, eyes {verdict['score']});"
             " drawing a new one")
         return None
     bank.remove(s)
     log(f"  beat {i + 1}: picture from the last version reused (overlap {sim:.2f}, eyes {verdict['score']})")
-    return {"kind": "image", "path": p, "frame": "full", "credit": "AI-generated image", "source": "ai_scene_reuse",
+    return {"kind": "image", "path": p, "frame": "full", "credit": _drawn(beat), "source": "ai_scene_reuse",
             "match": max(0.0, verdict["score"]) / 10 if verdict["score"] >= 0 else 0.85, "eyes": verdict}
 
 

@@ -15,7 +15,7 @@ def _setup(monkeypatch, its):
     monkeypatch.setattr(autopilot, "items", lambda *a, **k: its)
     monkeypatch.setattr(autopilot, "_connected", lambda cid: {"youtube": True, "meta": False})
     from engine import storyboard
-    monkeypatch.setattr(storyboard, "images_blocked", lambda: False)
+    monkeypatch.setattr(storyboard, "images_blocked", lambda **k: False)
 
 
 def test_channels_without_recent_videos_go_first(monkeypatch):
@@ -283,7 +283,7 @@ def test_campaign_clip_slots_go_first_even_without_pictures(monkeypatch):
     monkeypatch.setattr(runner, "_storyboarded", lambda cid: True)
     assert [it["id"] for _, it in runner._due_to_make(None, set())][:2] == ["s1", "s2"]
     from engine import storyboard
-    monkeypatch.setattr(storyboard, "images_blocked", lambda: True)
+    monkeypatch.setattr(storyboard, "images_blocked", lambda **k: True)
     monkeypatch.setattr(runner, "_data_story", lambda cid: False)
     assert [it["id"] for _, it in runner._due_to_make(None, set())] == ["s1", "s2"]   # pictures out: clips still made
     monkeypatch.setattr(runner, "_data_story", lambda cid: cid == "deep_blue_files")
