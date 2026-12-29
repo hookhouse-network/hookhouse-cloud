@@ -1199,7 +1199,7 @@ def helper(once: bool = False, every_s: int = 300, log=_log, videos_only: bool =
         hb = start_pc_heartbeat(log)
     said_paused = False
     from ..autopilot import keep_awake
-    from ..media.local_sd import crowded, plugged_in
+    from ..media.local_sd import crowded, full, plugged_in
     while True:
         if plugged_in():
             keep_awake()
@@ -1303,6 +1303,8 @@ def helper(once: bool = False, every_s: int = 300, log=_log, videos_only: bool =
                 raise _SkipClaim("disk low")
             if crowded():
                 raise _SkipClaim("the PC is in use and short of memory")
+            if full():
+                raise _SkipClaim("the PC is in use and its processor is full")
             taken = set(claims(store)) | {r["id"] for r in pc_outbox.pending()}
             # clips stay in the cloud: their spare-clip pool lives in the cloud memory, which the PC only reads
             pic_wait: set = set()                          # due, but waiting only for pictures (5 Dec)

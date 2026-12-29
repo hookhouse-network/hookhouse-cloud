@@ -1,5 +1,5 @@
 """The string cutter: every bounce cuts two to five times as many strings as the one before, and the ball grows. Behind the
-strings stands the picture of the video; it is free after the last cut. The cut strings are simulated ropes that whip back and
+strings stands the picture of the video, a dark shape until the last cut turns its light on. The cut strings are simulated ropes that whip back and
 hang on their wall. At the end they fly back to their places, so the last frame equals the first. About 18 s."""
 from __future__ import annotations
 
@@ -296,7 +296,8 @@ def render(spec: dict, writer, fps: int, log=print) -> dict:
         if 0 < free < 0.5:
             cv2.circle(frame, (W // 2, int(mid)), int(260 + 900 * free), (255, 255, 255), max(1, int(26 * (1 - free / 0.5))), cv2.LINE_AA)
         fx, fy = int(round(W / 2 - face.shape[1] / 2)), int(round(mid - face.shape[0] / 2))
-        _mix(frame[fy:fy + face.shape[0], fx:fx + face.shape[1]], face[..., :3].copy(), face[..., 3].copy())
+        light = float(np.clip(0.05 + max(0.0, free) / 0.2, 0.05, 1.0))
+        _mix(frame[fy:fy + face.shape[0], fx:fx + face.shape[1]], cv2.convertScaleAbs(face[..., :3], alpha=light), face[..., 3].copy())
         landing = [(t - h - took, k) for k, (h, took) in enumerate(hits) if h + took <= t]
         if cut[f] < H:
             dip = 0.0

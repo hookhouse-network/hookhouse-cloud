@@ -19,7 +19,7 @@ def test_the_script_route_tries_every_full_model_before_any_lite_one():
 
 def test_the_small_jobs_leave_the_strong_models_alone():
     routes = yaml.safe_load((ROOT / "config" / "settings.yaml").read_text(encoding="utf-8"))["brain"]["routes"]
-    for task in ("writer", "checker", "manager"):
+    for task in ("writer", "checker", "facts", "manager"):
         order = {n: i for i, n in enumerate(routes[task])}
         assert max(order[n] for n in LITE) < min(order[n] for n in ("gemini37", "gemini36", "gemini35", "gemini", "gemini3")), task
         assert set(order) == set(routes["script"]), task

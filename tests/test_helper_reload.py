@@ -110,6 +110,10 @@ def test_scheduler_on_with_an_empty_answer_still_makes_due_work(monkeypatch):
     with pytest.raises(Done):
         runner.helper(once=False, videos_only=True, log=lines.append)
     assert made == ["1127_0500_x_short"] and any("claim files this round" in ln for ln in lines)
+    from engine.media import local_sd
+    monkeypatch.setattr(local_sd, "full", lambda: True)
+    runner.helper(once=True, videos_only=True, log=lines.append)
+    assert len(made) == 1 and "its processor is full" in lines[-1]
 
 
 def test_the_scheduler_setting_is_a_string():

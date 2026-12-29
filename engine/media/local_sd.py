@@ -109,6 +109,23 @@ def crowded() -> bool:
     return idle_s() < float(cfg()["idle_min"]) * 60 and free_mb() < IN_USE_FREE_MB
 
 
+def full(seconds: float = 5.0) -> bool:
+    """Someone works on this PC and less than a tenth of its processor was free during the next seconds: no video is
+    started then. Beside a full processor a ten-minute video took over two hours and held 2 GB of memory (29 Dec)."""
+    if not sys.platform.startswith("win") or idle_s() >= float(cfg()["idle_min"]) * 60:
+        return False
+    import ctypes
+
+    def times() -> list[int]:
+        got = [ctypes.c_ulonglong() for _ in range(3)]
+        ctypes.windll.kernel32.GetSystemTimes(*map(ctypes.byref, got))
+        return [t.value for t in got]
+    before = times()
+    time.sleep(seconds)
+    idle, kernel_with_idle, user = (b - a for a, b in zip(before, times()))
+    return idle < 0.1 * (kernel_with_idle + user)
+
+
 def battery() -> tuple[bool, int] | None:
     """(running on the battery, charge %) from Windows; None off Windows or when Windows doesn't know."""
     if not sys.platform.startswith("win"):

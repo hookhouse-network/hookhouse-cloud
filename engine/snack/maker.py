@@ -10,7 +10,7 @@ Formats (research: Report 1, Brain Snack specs):
   spot      "Only one text is real" two scams and a real message, about 25 s, only for a campaign
   gear      "The growing gear" crushes balls until it fits its ring, seamless loop, about 36 s
   swarm     "One ball vs 9,999" the crowd wakes up and becomes a picture, seamless loop, about 20 s
-  strings   "Every bounce cuts 3X more" strings; the ball grows, a picture appears behind them, seamless loop, about 18 s
+  strings   "Every bounce cuts 3X more" strings; the ball grows, a dark shape behind them lights up at the last cut, seamless loop, about 18 s
 """
 from __future__ import annotations
 
@@ -428,9 +428,9 @@ def describe(spec: dict, info: dict) -> str:
         return (f"0:00 Big words on screen: \"{line1}\" and \"{line2}\" over a frame full of tight, colorful strings. A small "
                 f"glowing ball drops and cuts 1 string; every bounce cuts {spec['times']} times as many as the one before, the ball "
                 f"grows each time and a big counter shows the number. The cut strings whip back, swing down and hang on both sides "
-                f"like curtains, each cut runs up the scale like a harp, and behind the strings a picture appears bit by bit. Before "
+                f"like curtains, each cut runs up the scale like a harp, and behind the strings a dark shape appears bit by bit. Before "
                 f"the last bounce the counter shows a question mark; at {_mmss(info.get('t_done'))} the ball rips through "
-                f"{info.get('last', 0):,} strings at once and the whole picture is free with a chord. Then all strings fly back to "
+                f"{info.get('last', 0):,} strings at once and the light behind shows the picture with a chord. Then all strings fly back to "
                 f"their places, so the Short loops. {total:.0f} s.")
     if fmt == "colorsort" and spec.get("shape"):
         from .colorsort import hook_for

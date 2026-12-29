@@ -229,7 +229,7 @@ def test_an_opening_the_article_does_not_say_gives_way_to_a_proven_one(monkeypat
 
         def ask_json(self, role, prompt, **kw):
             if "made_up" in prompt:
-                assert role == "checker" and "2. In 1806 he bought a ship." in prompt and notes in prompt
+                assert role == "facts" and "2. In 1806 he bought a ship." in prompt and notes in prompt
                 return {"made_up": [] if "What if" in prompt else [{"line": 1, "fact": "bankrupt twice"}]}, None
             assert role == "script" and "went bankrupt" not in prompt and "2. In 1806 he bought a ship." in prompt and notes in prompt
             assert "refused by the fact checker: the article says debtor's prison" in prompt

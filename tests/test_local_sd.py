@@ -84,6 +84,23 @@ def test_a_crowded_pc_draws_nothing_while_someone_works_on_it(pc, monkeypatch):
     assert local_sd.crowded() and "short of memory" in local_sd.why_not() and local_sd.draw("p", 1) is None and not pc[1]
 
 
+def test_a_full_processor_counts_only_while_someone_works_on_the_pc(monkeypatch, full=local_sd.full):
+    import ctypes
+    import types
+    ticks = iter([(0, 0, 0), (50, 600, 400), (0, 0, 0), (500, 600, 400)])
+
+    def times(*refs):
+        for ref, value in zip(refs, next(ticks)):
+            ref._obj.value = value
+    monkeypatch.setattr(ctypes, "windll", types.SimpleNamespace(kernel32=types.SimpleNamespace(GetSystemTimes=times)),
+                        raising=False)
+    monkeypatch.setattr(local_sd.sys, "platform", "win32")
+    monkeypatch.setattr(local_sd, "idle_s", lambda: 30.0)
+    assert full(0) and not full(0)
+    monkeypatch.setattr(local_sd, "idle_s", lambda: 3600.0)
+    assert not full(0)
+
+
 def test_a_video_starts_only_while_the_pc_is_idle_but_finishes_its_pictures(pc, monkeypatch):
     monkeypatch.setattr(local_sd, "idle_s", lambda: 30.0)                # the owner is typing
     assert not local_sd.available() and "in use" in local_sd.why_not(start=True)

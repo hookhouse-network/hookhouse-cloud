@@ -992,8 +992,9 @@ Return JSON only: {{"made_up": [{{"line": 4, "fact": "...", "article": "..."}}]}
 def made_up(brain, lines: list[str], notes: str) -> dict[int, str]:
     """The lines (0 = the first) that tell a fact the article does not have. 29 Dec: the fact check's "not mentioned" also
     names every question, comparison and joke; giving those up made a night's stories dull ("What if your head was made
-    of glass?" became "Macropinna microstoma has a transparent fluid-filled shield on its head")."""
-    data, _ = brain.ask_json("checker", MADE_UP_PROMPT.format(
+    of glass?" became "Macropinna microstoma has a transparent fluid-filled shield on its head"). The models differ here:
+    of 17 invented lines gemini-3.1-flash-lite finds 15 and gemini-flash-lite 11, so "facts" has its own order."""
+    data, _ = brain.ask_json("facts", MADE_UP_PROMPT.format(
         lines="\n".join(f"{n}. {x}" for n, x in enumerate(lines, 1)), notes=notes), temperature=0)
     return {int(e["line"]) - 1: str(e["fact"]) for e in (data if isinstance(data, dict) else {}).get("made_up") or []
             if e.get("fact") and 0 < int(e["line"]) <= len(lines)}

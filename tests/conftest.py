@@ -49,6 +49,7 @@ def _no_real_clip_records(monkeypatch, tmp_path):
     monkeypatch.setattr(ct, "made_as", lambda cid: {})
     import engine.media.local_sd as local_sd
     monkeypatch.setattr(local_sd, "free_mb", lambda: 9000.0)
+    monkeypatch.setattr(local_sd, "full", lambda: False)
     import engine.owner_settings as owner_set       # 28 Nov: nor the owner's switches (a test could turn one off)
     monkeypatch.setattr(owner_set, "STATE", tmp_path / "owner_settings_test.json")
     import engine.mail_watch as mail_w              # 28 Nov: never the real inbox (the HookHouse Chrome runs on the PC)

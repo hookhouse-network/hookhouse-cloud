@@ -118,6 +118,7 @@ brain:
     writer:   [gemini_lite, gemini31_lite, gemini35_lite, groq20, groq, gemma31, gemma26, groq_qwen, gemini3, gemini35, gemini36, gemini, gemini37, cerebras, github, nvidia, openrouter, cf_oss, cf_llama, claude_cli]   # small jobs: titles, trims, rewrites
     editor:   [gemini, gemini35, groq, gemini_lite, groq20, gemini3, gemini36, gemini37, gemini31_lite, gemini35_lite, gemma31, gemma26, groq_qwen, cerebras, github, nvidia, openrouter, cf_oss, cf_llama, claude_cli]   # picks clip moments
     checker:  [groq, gemini_lite, gemini31_lite, gemini35_lite, groq20, gemma31, gemma26, groq_qwen, gemini3, gemini35, gemini36, gemini, gemini37, cerebras, github, nvidia, openrouter, cf_oss, cf_llama, claude_cli]   # rules / fact checks
+    facts:    [gemini31_lite, groq, gemini_lite, gemini35_lite, groq20, gemma31, gemma26, groq_qwen, gemini3, gemini35, gemini36, gemini, gemini37, cerebras, github, nvidia, openrouter, cf_oss, cf_llama, claude_cli]
     manager:  [gemini_lite, gemini31_lite, gemini35_lite, groq20, groq, gemma31, gemma26, groq_qwen, gemini3, gemini35, gemini36, gemini, gemini37, cerebras, github, nvidia, openrouter, cf_oss, cf_llama, claude_cli]   # daily review
     reader:   [groq, gemini_lite, gemini35, groq20, gemini, gemini3, gemini36, gemini37, gemini31_lite, gemini35_lite, gemma31, gemma26, groq_qwen, cerebras, github, nvidia, openrouter, cf_oss, cf_llama, claude_cli]   # campaign pages
   providers:
