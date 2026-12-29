@@ -31,6 +31,16 @@ def test_the_widest_line_sets_the_size_not_the_one_with_the_most_letters():
     assert lines == ["ITS HEAD IS", "SEE-THROUGH"] and max(d.textlength(x, font=f) for x in lines) <= 817
 
 
+def test_a_long_hook_stays_on_the_card_and_a_counting_number_never_moves_the_lines():
+    d = ImageDraw.Draw(Image.new("RGB", (10, 10)))
+    lines, f = _wrap2(d, "Everyone thought Beckham ruined England", "Poppins Black", 817, 200, 70, max_h=508)
+    assert " ".join(lines) == "Everyone thought Beckham ruined England" and f.size > 80 and len(lines) * f.size * 1.05 <= 508
+    assert max(d.textlength(x, font=f) for x in lines) <= 817
+    laid = [_wrap2(d, x, "Poppins Black", 817, 200, 70, max_h=508) for x in count_frames("$200 MILLION ON A BOARD GAME", 9)]
+    assert {([len(x.split()) for x in lines] == [2, 2, 2], f.size) for lines, f in laid} == {(True, laid[0][1].size)}
+    assert count_frames("$700,008.50", 2) == ["$612,507.44", "$700,008.50"]
+
+
 def test_hindi_is_shaped_not_broken():
     path = str(font_file("Mukta ExtraBold"))
     assert needs_shaping("पुत्र") and not needs_shaping("hello")

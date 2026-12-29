@@ -11,6 +11,8 @@ All drawn by our own code with free commercial-use fonts (OFL / Apache-2.0).
 from __future__ import annotations
 
 import re
+from functools import lru_cache
+from itertools import combinations
 from pathlib import Path
 
 import cv2
@@ -28,6 +30,7 @@ STYLE_BY_CHANNEL = {
 }
 
 
+@lru_cache(maxsize=512)
 def _font(family: str, size: int) -> ImageFont.FreeTypeFont:
     return ImageFont.truetype(str(font_file(family)), size)
 
@@ -44,22 +47,31 @@ def _fit(draw: ImageDraw.ImageDraw, text: str, family: str, max_w: int, size: in
 
 
 def _wrap2(draw, text: str, family: str, max_w: int, size: int, min_size: int = 60, max_h: int | None = None):
-    """One or two balanced lines at the biggest size that fits the width and (two lines) the panel height."""
-    words = text.split()
-    one = _fit(draw, text, family, max_w, size, min_size)
+    """One to four balanced lines at the biggest size that fits the width and the panel height; a line more must make
+    the words clearly bigger, and a number stays with its next word where it can. With two lines at most a hook of 39
+    letters ran off both sides of the card (29 Dec). Every digit is measured as a 0: a number that counts up never
+    moves the lines."""
+    words, flat = text.split(), re.sub(r"\d", "0", text).split()
+    one = _fit(draw, " ".join(flat), family, max_w, size, min_size)
     if one.size >= size * 0.8 or len(words) < 2:
         return [text], one
     tall = 1.3 if any("\u0900" <= ch <= "\u097F" for ch in text) else 1.05     # Devanagari matras need room
-    best = None
-    for k in range(1, len(words)):
-        a, b = " ".join(words[:k]), " ".join(words[k:])
-        f = min((_fit(draw, x, family, max_w, size, min_size) for x in (a, b)), key=lambda x: x.size)
-        if max_h and f.size * 2 * tall > max_h:
-            f = _font(family, max(min_size, int(max_h / (2 * tall))))
-        if best is None or f.size > best[1].size:
-            best = ([a, b], f)
-    if best[1].size <= one.size * 1.15:                 # two lines barely bigger: one line reads better
-        return [text], one
+    ref = _font(family, 100)
+    wide, space = [pil_text_length(draw, w, ref) for w in flat], pil_text_length(draw, " ", ref)
+
+    def widest(cuts: tuple) -> tuple[float, int, int]:
+        return max((sum(wide[i:j]) + space * (j - i - 1), i, j) for i, j in zip((0, *cuts), (*cuts, len(words))))
+
+    best, big = ([text], one), one.size if widest(())[0] * one.size <= max_w * 100 else 0
+    for n in range(2, min(4, len(words)) + 1):
+        cuts = min(combinations(range(1, len(words)), n - 1),
+                   key=lambda c: widest(c)[0] * (1.15 if any(words[k - 1][-1].isdigit() for k in c) else 1))
+        _, i, j = widest(cuts)
+        f = _fit(draw, " ".join(flat[i:j]), family, max_w, size, min_size)
+        if max_h and f.size * n * tall > max_h:
+            f = _font(family, max(min_size, int(max_h / (n * tall))))
+        if f.size > big * 1.15:
+            best, big = ([" ".join(words[i:j]) for i, j in zip((0, *cuts), (*cuts, len(words)))], f), f.size
     return best
 
 
@@ -288,7 +300,7 @@ def poster(big: str, sub: str, size, rng, language="hi", accent="#E63946") -> np
     total_h = int(len(lines) * f.size * 0.95)
     portrait = H > W
     mid = (top_f + bot_f) / 2 - (room / H / 2 if (portrait and sub) else 0.0)   # Shorts: headline centred above the sub
-    y = int(H * mid) - total_h // 2
+    y = int(H * mid) - total_h // 2 - int(f.size * 0.1)
     for ln in lines:
         w = pil_text_length(d, ln, f)
         pil_draw_text(img, ((W - w) / 2 + 8, y + 8), ln, f, (r, g, b, 255))
@@ -335,7 +347,7 @@ def count_frames(big: str, n: int) -> list[str]:
             raw = m.group(0)
             val = float(raw.replace(",", ""))
             cur = val * p
-            txt = (f"{cur:,.0f}" if "," in raw else f"{cur:.0f}") if "." not in raw else f"{cur:.1f}"
+            txt = f"{cur:0{len(raw)}{',' if ',' in raw else ''}.{len(raw.partition('.')[2])}f}"
             s += big[last:m.start()] + txt
             last = m.end()
         out.append(s + big[last:])
